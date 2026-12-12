@@ -3,7 +3,7 @@ from datetime import date
 from .liturgical_calendar import resolve_observance
 
 
-def format_services(services):
+def format_services(services, *, long_date=False):
     formatted = []
     for service in services:
         updated_at = None
@@ -13,7 +13,11 @@ def format_services(services):
         parsed_date = None
         try:
             parsed_date = date.fromisoformat(service["service_date"])
-            display_date = f"{parsed_date.month}/{parsed_date.day}/{parsed_date.year}"
+            display_date = (
+                parsed_date.strftime("%A, %B %-d, %Y")
+                if long_date
+                else f"{parsed_date.month}/{parsed_date.day}/{parsed_date.year}"
+            )
         except (TypeError, ValueError):
             pass
         title = None

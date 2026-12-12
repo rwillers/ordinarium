@@ -94,7 +94,7 @@ def test_home_page_shows_up_to_three_upcoming_services(auth_client, service_fact
             user_id=user_id,
             service_id=1001 + index,
             title=f"Upcoming {index + 1}",
-            service_date=(today + timedelta(days=index + 1)).isoformat(),
+            service_date=(today + timedelta(days=index + 7)).isoformat(),
         )
     service_factory(
         user_id=user_id,

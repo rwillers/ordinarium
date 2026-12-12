@@ -94,7 +94,7 @@ def test_login_rehashes_legacy_scrypt_password(app, client, user_factory):
     )
 
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/services")
+    assert response.headers["Location"] == "/"
     with app.app_context():
         password_hash = (
             get_db()
@@ -198,15 +198,13 @@ def test_last_access_migration_seeds_from_last_login(tmp_path):
     db_path = tmp_path / "migration-test.db"
     conn = sqlite3.connect(db_path)
     try:
-        conn.execute(
-            """
+        conn.execute("""
             create table users (
               id integer primary key,
               email text not null,
               last_login_at text
             )
-            """
-        )
+            """)
         conn.execute(
             "insert into users (id, email, last_login_at) values (?, ?, ?)",
             (1, "user@example.com", "2025-02-03T09:15:00"),
@@ -250,3 +248,26 @@ def test_account_update_persists_changes(app, auth_client):
         assert user["email"] == "updated@example.com"
         assert user["password_hash"].startswith("$argon2id$")
         assert verify_password(user["password_hash"], "new-password").valid
+
+
+def test_login_returns_to_requested_page(client, user_factory):
+    user_factory()
+    response = client.post(
+        "/login",
+        data={
+            "email": "user@example.com",
+            "password": "password123",
+            "next": "/services?add=1",
+        },
+    )
+    assert response.headers["Location"] == "/services?add=1"
+
+
+def test_login_falls_back_to_home_for_external_destination(client, user_factory):
+    user_factory()
+    response = client.post(
+        "/login?next=https://example.org/",
+        data={"email": "user@example.com", "password": "password123"},
+    )
+    assert response.headers["Location"] == "/"
+    assert client.get("/login").headers["Location"] == "/"
