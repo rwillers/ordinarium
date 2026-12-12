@@ -443,7 +443,6 @@ footer {
 	.colophon a {
 		flex-direction: column;
 		font: 500 21px/1 var(--book);
-		color: var(--wine);
 	}
 	.colophon::before, .colophon::after {
 		content: "";
