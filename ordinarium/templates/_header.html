@@ -30,10 +30,14 @@
 					<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.account') }}">Account</a>
 					<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.logout') }}">Log out</a>
 			{% endcall %}
+			{% set menu_icon %}
+				<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">
+					<path d="M2 6h20M2 12h20M2 18h20"/>
+				</svg>
+			{% endset %}
 			{% call dropdown_menu(
 				variant='regular',
-				toggle_text='Menu',
-				toggle_text_class='nav-toggle-label',
+				toggle_text=menu_icon,
 				show_toggle_icon=false,
 				toggle_aria_label='Open navigation menu',
 				regular_toggle_base_class='',

@@ -182,6 +182,7 @@
 	}
 
 	const closeMenus = ({ exceptMenu = null, group = null, restoreFocus = false } = {}) => {
+		const previousToggle = activeToggle
 		listMenus().forEach((menu) => {
 			if (menu === exceptMenu) {
 				return
@@ -192,8 +193,8 @@
 			closeMenu(menu)
 		})
 		if (!exceptMenu) {
-			if (restoreFocus && activeToggle) {
-				activeToggle.focus()
+			if (restoreFocus && previousToggle) {
+				previousToggle.focus()
 			}
 			activeMenu = null
 			activeToggle = null
