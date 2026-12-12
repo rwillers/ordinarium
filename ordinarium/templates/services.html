@@ -10,26 +10,28 @@
 		<h2>Services</h2>
 	</div>
 
-	<h3>Upcoming services</h3>
-	<form class="shared-table-bulk" id="services-upcoming-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-upcoming-table" data-bulk-confirm="Delete the selected services? This cannot be undone.">
-		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-		<div class="shared-table-bulk-actions">
-			<button class="plan-submit" type="button" id="service-add-toggle" aria-expanded="false" aria-controls="service-add-modal">Add service</button>
-			{% if current_services %}
-			{% if pco_enabled %}
-			<button
-				class="plan-submit"
-				type="button"
-				id="services-pco-batch-toggle"
-				aria-expanded="false"
-				aria-controls="service-pco-batch-modal"
-				{% if pco_connected %}data-bulk-submit disabled{% else %}disabled title="Connect Planning Center in Settings first."{% endif %}
-			>PCO sync</button>
-			{% endif %}
-			<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
-			{% endif %}
-		</div>
-	</form>
+	<div class="table-toolbar">
+		<h3>Upcoming services</h3>
+		<form class="shared-table-bulk" id="services-upcoming-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-upcoming-table" data-bulk-confirm="Delete the selected services? This cannot be undone.">
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+			<div class="shared-table-bulk-actions">
+				<button class="plan-submit" type="button" id="service-add-toggle" aria-expanded="false" aria-controls="service-add-modal">Add service</button>
+				{% if current_services %}
+				{% if pco_enabled %}
+				<button
+					class="plan-submit"
+					type="button"
+					id="services-pco-batch-toggle"
+					aria-expanded="false"
+					aria-controls="service-pco-batch-modal"
+					{% if pco_connected %}data-bulk-submit disabled{% else %}disabled title="Connect Planning Center in Settings first."{% endif %}
+				>PCO sync</button>
+				{% endif %}
+				<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
+				{% endif %}
+			</div>
+		</form>
+	</div>
 	{% if pco_enabled and not pco_connected %}
 	<p class="plan-meta">Connect Planning Center in Settings to enable batch sync.</p>
 	{% endif %}
@@ -117,14 +119,18 @@
 	<p>No upcoming services.</p>
 	{% endif %}
 
-	<h3>Past services</h3>
+	<div class="table-toolbar">
+		<h3>Past services</h3>
+		{% if past_services %}
+		<form class="shared-table-bulk" id="services-past-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-past-table" data-bulk-confirm="Delete the selected services? This cannot be undone.">
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+			<div class="shared-table-bulk-actions">
+				<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
+			</div>
+		</form>
+		{% endif %}
+	</div>
 	{% if past_services %}
-	<form class="shared-table-bulk" id="services-past-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-past-table" data-bulk-confirm="Delete the selected services? This cannot be undone.">
-		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-		<div class="shared-table-bulk-actions">
-			<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
-		</div>
-	</form>
 	<div class="shared-table-wrap">
 	<table class="shared-table" id="services-past-table" data-pagination="true" data-page-size="25" data-page-size-options="10,25,50,100">
 		<thead>

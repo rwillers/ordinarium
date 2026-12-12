@@ -8,14 +8,18 @@
 		<h2>Admin</h2>
 	</div>
 
-	<h3>Users</h3>
+	<div class="table-toolbar">
+		<h3>Users</h3>
+		{% if users %}
+		<form class="shared-table-bulk" id="admin-users-bulk" method="post" action="{{ url_for('main.admin_users_bulk_delete') }}" data-bulk-actions data-bulk-target="#admin-users-table" data-bulk-confirm="Delete the selected users? This cannot be undone.">
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+			<div class="shared-table-bulk-actions">
+				<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
+			</div>
+		</form>
+		{% endif %}
+	</div>
 	{% if users %}
-	<form class="shared-table-bulk" id="admin-users-bulk" method="post" action="{{ url_for('main.admin_users_bulk_delete') }}" data-bulk-actions data-bulk-target="#admin-users-table" data-bulk-confirm="Delete the selected users? This cannot be undone.">
-		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-		<div class="shared-table-bulk-actions">
-			<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
-		</div>
-	</form>
 	<div class="shared-table-wrap">
 	<table class="shared-table" id="admin-users-table" data-pagination="true" data-page-size="25" data-page-size-options="10,25,50,100">
 		<thead>
