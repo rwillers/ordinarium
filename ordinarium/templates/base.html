@@ -21,7 +21,7 @@
 		<link rel="stylesheet" href="{{ url_for('static', filename='styles/style.css') }}">
 	</head>
 	<body id="top" tabindex="-1">
-		<div id="inner-body">
+		<div id="inner-body"{% if page_layout %} class="{{ page_layout }}"{% endif %}>
 			{% include '_header.html' %}
 			<main>
 				{% with messages = get_flashed_messages(with_categories=true) %}

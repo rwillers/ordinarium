@@ -28,7 +28,9 @@
 	/* Workspace roles */
 	--header-font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif;
 	--body-font-family: var(--book);
-	--header-height: 70px;
+	--header-height: 78px;
+	--workspace-width: 1080px;
+	--page-gutter: 5%;
 	--radius-xsm: 4px;
 	--radius-sm: 6px;
 	--radius-lg: 12px;
@@ -197,6 +199,10 @@ a { text-underline-offset: 0.2em; }
 	mask: url("../images/cross.svg") center / contain no-repeat;
 }
 
+@media (max-width: 800px) {
+	:root { --header-height: 64px; }
+}
+
 header {
 	position: fixed;
 	inset: 0 0 auto;
@@ -212,10 +218,10 @@ header {
 		gap: 26px;
 	}
 	.inner {
-		max-width: 820px;
+		max-width: var(--workspace-width);
 		height: 100%;
 		margin: auto;
-		padding: 0 20px;
+		padding: 0 var(--page-gutter);
 		justify-content: space-between;
 	}
 	h1 {
@@ -286,19 +292,30 @@ header {
 		.account-menu .dropdown-menu-panel { right: -54px; }
 	}
 	@media (max-width: 380px) {
-		.inner { padding-inline: 12px; }
 		.inner, .header-actions { gap: 10px; }
 		h1 { font-size: 21px; }
-		.account-link-name { max-width: calc(100vw - 256px); }
+		.account-link-name { max-width: calc(90vw - 232px); }
 	}
 }
 
-main {
+main, footer {
 	max-width: 820px;
 	margin: 0 auto;
+	padding-inline: 20px;
+}
 
-	/* Fixed navbar code */
-	padding: var(--header-height) 20px 20px 20px;
+main {
+	padding-block: var(--header-height) 20px;
+}
+
+.workspace > :is(main, footer) {
+	max-width: var(--workspace-width);
+	padding-inline: var(--page-gutter);
+}
+
+.prose > :is(main, footer) {
+	max-width: 46rem;
+	padding-inline: var(--page-gutter);
 }
 
 .flash-list {
@@ -406,9 +423,7 @@ div#page .share-modal-card > h3 {
 }
 
 footer {
-	max-width: 820px;
-	margin: 0 auto;
-	padding: 8px 20px 28px;
+	padding-block: 8px 28px;
 	font: 14px/1.45 var(--header-font-family);
 	color: var(--muted);
 

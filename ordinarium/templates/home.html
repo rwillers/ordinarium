@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% set page_layout = 'workspace' if user else 'prose' %}
 
 {% from '_dropdown_menu.html' import dropdown_menu %}
 {% from '_seasons.html' import season_icon %}
