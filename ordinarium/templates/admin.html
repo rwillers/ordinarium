@@ -67,10 +67,10 @@
 							toggle_classes='plan-menu-toggle',
 							layered=true
 						) %}
-							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.admin_user_edit', user_id=user.id) }}">{{ dropdown_item_icon('✎') }}Edit</a>
+							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.admin_user_edit', user_id=user.id) }}">{{ dropdown_item_icon('edit') }}Edit</a>
 							<form action="{{ url_for('main.admin_user_delete', user_id=user.id) }}" method="post" onsubmit="return confirm('Delete this user? This cannot be undone.')">
 								<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-								<button class="dropdown-menu-item dropdown-menu-delete" type="submit" role="menuitem">{{ dropdown_item_icon('✕') }}Delete</button>
+								<button class="dropdown-menu-item dropdown-menu-delete" type="submit" role="menuitem">{{ dropdown_item_icon('delete') }}Delete</button>
 							</form>
 						{% endcall %}
 					</td>

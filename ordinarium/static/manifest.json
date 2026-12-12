@@ -21,8 +21,8 @@
 		}
 	],
 	"start_url": "/",
-	"background_color": "#f4f2f0",
-	"theme_color": "#d7cec7",
+	"background_color": "#faf8f3",
+	"theme_color": "#f1ece4",
 	"display": "standalone",
 	"scope": "/"
 }

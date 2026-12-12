@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_dropdown_menu.html' import dropdown_menu %}
+{% from '_dropdown_menu.html' import dropdown_menu, dropdown_item_icon %}
 
 {% block content %}
 
@@ -463,10 +463,10 @@
 			<td class="shared-table-actions">
 				<div class="plan-row-actions">
 					{% if ordinary.type == 'custom' %}
-					<button class="plan-icon-button plan-row-action-icon" type="button" data-custom-edit aria-label="Edit custom element">✎</button>
+					<button class="plan-icon-button plan-row-action-icon" type="button" data-custom-edit aria-label="Edit custom element">{{ dropdown_item_icon('edit') }}</button>
 					<form class="plan-row-action-form" action="{{ url_for('main.service_delete_custom_element', service_id=service_id, custom_id=ordinary.id) }}" method="post" data-custom-delete onsubmit="return confirm('Remove this custom element from the service plan?')">
 						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-						<button class="plan-icon-button plan-row-action-icon plan-row-action-delete" type="submit" aria-label="Delete custom element">✕</button>
+						<button class="plan-icon-button plan-row-action-icon plan-row-action-delete" type="submit" aria-label="Delete custom element">{{ dropdown_item_icon('delete') }}</button>
 					</form>
 					{% endif %}
 					{% if lesson_kind or proper_key or is_offertory or service_option_key %}
@@ -3201,7 +3201,7 @@
 			editButton.type = 'button'
 			editButton.setAttribute('data-custom-edit', '')
 			editButton.setAttribute('aria-label', 'Edit custom element')
-			editButton.textContent = '✎'
+			editButton.innerHTML = {{ dropdown_item_icon('edit') | tojson }}
 
 				const deleteForm = document.createElement('form')
 				deleteForm.className = 'plan-row-action-form'
@@ -3229,7 +3229,7 @@
 			deleteButton.className = 'plan-icon-button plan-row-action-icon plan-row-action-delete'
 			deleteButton.type = 'submit'
 			deleteButton.setAttribute('aria-label', 'Delete custom element')
-			deleteButton.textContent = '✕'
+			deleteButton.innerHTML = {{ dropdown_item_icon('delete') | tojson }}
 			deleteForm.appendChild(deleteButton)
 
 			actionWrap.appendChild(editButton)

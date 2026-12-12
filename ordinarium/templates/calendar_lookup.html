@@ -2,6 +2,7 @@
 
 {% block title %}Calendar lookup &mdash; Ordinarium{% endblock %}
 
+{% from "_seasons.html" import season_icons %}
 {% block content %}
 <div id="page">
 	<h2>Calendar lookup</h2>
@@ -82,7 +83,17 @@
 			summary.textContent = 'Select a valid date to view results.'
 			return
 		}
-		summary.textContent = ''
+		const icons = {{ season_icons | tojson }}
+		if (Object.hasOwn(icons, payload.season)) {
+			const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+			icon.setAttribute('viewBox', '0 0 20 24')
+			icon.setAttribute('aria-hidden', 'true')
+			icon.classList.add('season-icon')
+			const path = document.createElementNS(icon.namespaceURI, 'path')
+			path.setAttribute('d', icons[payload.season])
+			icon.appendChild(path)
+			summary.appendChild(icon)
+		}
 		const seasonLabel = document.createElement('strong')
 		seasonLabel.textContent = `Season: ${payload.season}`
 		summary.appendChild(seasonLabel)
