@@ -13,9 +13,10 @@ import { emitQueueMetrics } from "./queue_observability";
 import { handleQueuePublishRequest } from "./queue_publisher";
 import { turnstileEnabledForDeployment } from "./runtime_policy";
 import {
-  reconcilePasswordResetEmails,
-  reconcilePcoRows,
-} from "./queue_reconciliation";
+  runScheduledReconciliation,
+  scheduledReconciliationEnabled,
+  shouldRunScheduledReconciliation,
+} from "./scheduled_reconciliation";
 import {
   createRequestId,
   emitTelemetry,
@@ -50,6 +51,7 @@ declare global {
       AUTH_RATE_LIMITER: DurableObjectNamespace;
       SECRET_KEY: string;
       DEPLOYMENT_ENV: string;
+      SCHEDULED_RECONCILIATION_ENABLED?: string;
       OPS_HEALTH_TOKEN?: string;
       PCO_TOKEN_ENCRYPTION_KEYS: string;
       PCO_TOKEN_ENCRYPTION_PRIMARY_VERSION?: string;
@@ -205,6 +207,7 @@ export class PcoJobsContainer extends Container {
   defaultPort = APPLICATION_PORT;
   sleepAfter = "2m";
   enableInternet = false;
+  interceptHttps = true;
   allowedHosts = ["d1.internal", "api.planningcenteronline.com"];
   envVars = {
     ORDINARIUM_CONTAINER_ROLE: "pco-jobs",
@@ -222,6 +225,7 @@ export class PcoJobsContainer extends Container {
     PCO_OAUTH_TOKEN_URL:
       env.PCO_OAUTH_TOKEN_URL ||
       "https://api.planningcenteronline.com/oauth/token",
+    REQUESTS_CA_BUNDLE: "/etc/cloudflare/certs/cloudflare-containers-ca.crt",
   };
 
   override onStart() {
@@ -241,6 +245,7 @@ export class PcoJobsContainer extends Container {
 PcoJobsContainer.outboundByHost = {
   "d1.internal": (request, environment: Cloudflare.Env) =>
     handleD1Request(request, environment.APP_DB),
+  "api.planningcenteronline.com": (request) => fetch(request),
 };
 
 export class EmailJobsContainer extends Container {
@@ -381,14 +386,19 @@ const worker: ExportedHandler<Cloudflare.Env> = {
   queue: async (batch, environment): Promise<void> => {
     await handleQueueBatch(batch, environment);
   },
-  scheduled: async (_controller, environment, context): Promise<void> => {
-    context.waitUntil(
-      Promise.all([
-        reconcilePcoRows(environment),
-        reconcilePasswordResetEmails(environment),
-        emitQueueMetrics(environment),
-      ]).then(() => undefined),
-    );
+  scheduled: async (controller, environment, context): Promise<void> => {
+    const scheduledTasks: Promise<unknown>[] = [emitQueueMetrics(environment)];
+    if (shouldRunScheduledReconciliation(controller.scheduledTime)) {
+      scheduledTasks.push(
+        runScheduledReconciliation(
+          environment,
+          scheduledReconciliationEnabled(
+            environment.SCHEDULED_RECONCILIATION_ENABLED,
+          ),
+        ),
+      );
+    }
+    context.waitUntil(Promise.all(scheduledTasks).then(() => undefined));
   },
 };
 

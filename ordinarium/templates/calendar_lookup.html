@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+
+{% block title %}Calendar lookup &mdash; Ordinarium{% endblock %}
+
+{% from "_seasons.html" import season_icons %}
+{% block content %}
+<div id="page">
+	<h2>Calendar lookup</h2>
+	<p>Select a date to view the season and matching observances with associated propers.</p>
+	{% macro shift(days, label) %}
+	<button type="button" class="propers-search-shift" data-shift="{{ days }}" aria-label="{{ label }}" title="{{ label }}">
+		<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+			<path d="{{ 'M11 6l-6 6 6 6M19 6l-6 6 6 6' if days|abs == 7 else 'M15 6l-6 6 6 6' }}"/>
+		</svg>
+	</button>
+	{% endmacro %}
+	<div class="calendar-navigation">
+		<div class="calendar-stepper" role="group" aria-label="Service date navigation">
+			{{ shift(-7, 'Previous week') }}
+			{{ shift(-1, 'Previous day') }}
+			<time id="calendar-date" aria-live="polite" aria-atomic="true"></time>
+			{{ shift(1, 'Next day') }}
+			{{ shift(7, 'Next week') }}
+		</div>
+		<div class="calendar-shortcuts">
+			<button type="button" id="calendar-today">Today</button>
+			<button type="button" id="calendar-sunday">This Sunday</button>
+			<button type="button" id="calendar-choose" aria-controls="calendar-form" aria-expanded="false">
+				<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+					<rect x="3" y="5" width="18" height="16" rx="2"/>
+					<path d="M7 3v4m10-4v4M3 10h18"/>
+				</svg>
+				Choose date
+			</button>
+		</div>
+		<form id="calendar-form" hidden>
+			<label for="propers-search-date">Service date</label>
+			<input id="propers-search-date" type="date" value="{{ today }}" min="0001-01-01" max="9999-12-31" required />
+			<button type="submit" id="propers-search-button">Search</button>
+		</form>
+	</div>
+	<div class="propers-search-summary" id="propers-search-summary" aria-live="polite"></div>
+	<button type="button" id="calendar-retry" hidden>Try again</button>
+	<div class="propers-search-results" id="propers-search-results"></div>
+</div>
+<script>
+	const dateInput = document.querySelector('#propers-search-date')
+	const calendarForm = document.querySelector('#calendar-form')
+	const chooseDate = document.querySelector('#calendar-choose')
+	const selected = document.querySelector('#calendar-date')
+	const retry = document.querySelector('#calendar-retry')
+	const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+	const compactDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+	const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' })
+	const summary = document.querySelector('#propers-search-summary')
+	const results = document.querySelector('#propers-search-results')
+	const shiftButtons = document.querySelectorAll('.propers-search-shift')
+
+	const formatDateInput = (date) => {
+		const year = String(date.getFullYear()).padStart(4, '0')
+		const month = `${date.getMonth() + 1}`.padStart(2, '0')
+		const day = `${date.getDate()}`.padStart(2, '0')
+		return `${year}-${month}-${day}`
+	}
+
+	const setPickerOpen = (open) => {
+		calendarForm.hidden = !open
+		chooseDate.setAttribute('aria-expanded', String(open))
+		if (open) {
+			dateInput.value = selected.dateTime
+			dateInput.focus()
+		} else if (calendarForm.contains(document.activeElement)) {
+			chooseDate.focus()
+		}
+	}
+
+	const shiftDateBy = (days) => {
+		const date = new Date(selected.dateTime + 'T12:00:00')
+		date.setDate(date.getDate() + days)
+		if (date.getFullYear() >= 1 && date.getFullYear() <= 9999) fetchResults(formatDateInput(date))
+	}
+
+	const buildLessonList = (lessons) => {
+		const entries = [
+			{ label: 'First Lesson', value: lessons?.lesson_1 },
+			{ label: 'Psalm', value: lessons?.psalm },
+			{ label: 'Second Lesson', value: lessons?.lesson_2 },
+			{ label: 'Gospel', value: lessons?.gospel },
+		]
+		const list = document.createElement('ul')
+		list.classList.add('propers-search-lessons')
+		entries.forEach((entry) => {
+			if (!entry.value) {
+				return
+			}
+			const item = document.createElement('li')
+			item.textContent = `${entry.label}: ${entry.value}`
+			list.appendChild(item)
+		})
+		return list
+	}
+
+	const renderResults = (payload) => {
+		results.replaceChildren()
+		summary.textContent = ''
+		if (!payload?.date || !payload?.season) {
+			summary.textContent = 'Select a valid date to view results.'
+			return
+		}
+		const icons = {{ season_icons | tojson }}
+		if (Object.hasOwn(icons, payload.season)) {
+			const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+			icon.setAttribute('viewBox', '0 0 20 24')
+			icon.setAttribute('aria-hidden', 'true')
+			icon.classList.add('season-icon')
+			const path = document.createElementNS(icon.namespaceURI, 'path')
+			path.setAttribute('d', icons[payload.season])
+			icon.appendChild(path)
+			summary.appendChild(icon)
+		}
+		const seasonLabel = document.createElement('strong')
+		seasonLabel.textContent = payload.season
+		summary.appendChild(seasonLabel)
+		if (!payload.observances?.length) {
+			results.innerHTML = '<p class="propers-search-empty">No observances found.</p>'
+			return
+		}
+		payload.observances.forEach((observance) => {
+			const card = document.createElement('section')
+			card.classList.add('propers-search-card')
+			const heading = document.createElement('h3')
+			heading.textContent = observance.title || observance.handle
+			card.appendChild(heading)
+
+			const meta = document.createElement('p')
+			meta.classList.add('propers-search-meta')
+			const subcycle = observance.subcycle ? ` • Year ${observance.subcycle}` : ''
+			meta.textContent = `${observance.style}${subcycle}`
+			card.appendChild(meta)
+
+			const list = document.createElement('dl')
+			list.classList.add('propers-search-details')
+
+			const appendDetail = (term, value, options = {}) => {
+				const dt = document.createElement('dt')
+				dt.textContent = term
+				const dd = document.createElement('dd')
+				if (options.node) {
+					dd.appendChild(options.node)
+				} else if (options.html) {
+					const wrapper = document.createElement('div')
+					wrapper.classList.add('propers-search-markdown')
+					wrapper.innerHTML = value || '<p>Unavailable.</p>'
+					dd.appendChild(wrapper)
+				} else {
+					dd.textContent = value || 'Unavailable.'
+				}
+				list.appendChild(dt)
+				list.appendChild(dd)
+			}
+
+			appendDetail('Acclamation', observance.acclamation, { html: true })
+			appendDetail('Collect', observance.collect, { html: true })
+			appendDetail('Proper Preface', observance.proper_preface, { html: true })
+			const lessons = buildLessonList(observance.lessons)
+			if (lessons.children.length) {
+				appendDetail('Lessons', null, { node: lessons })
+			} else {
+				appendDetail('Lessons', null)
+			}
+			card.appendChild(list)
+
+			results.appendChild(card)
+		})
+	}
+
+	let pending
+	const fetchResults = async (value, keepPicker = false) => {
+		if (!keepPicker) setPickerOpen(false)
+		const date = new Date(value + 'T12:00:00')
+		selected.dateTime = value
+		dateInput.value = value
+		const day = document.createElement('span')
+		day.textContent = weekday.format(date)
+		const full = document.createElement('span')
+		full.textContent = dateFormat.format(date)
+		const short = document.createElement('span')
+		short.textContent = compactDate.format(date)
+		selected.replaceChildren(day, ' ', full, short)
+		pending?.abort()
+		const request = new AbortController()
+		pending = request
+		retry.hidden = true
+		summary.textContent = 'Loading results…'
+		results.replaceChildren()
+		try {
+			const response = await fetch(`/calendar-lookup/results?date=${encodeURIComponent(value)}`, { signal: request.signal })
+			if (!response.ok) throw new Error('Calendar lookup failed')
+			const payload = await response.json()
+			if (!request.signal.aborted) renderResults(payload)
+		} catch {
+			if (request.signal.aborted) return
+			summary.textContent = 'Unable to load results.'
+			retry.hidden = false
+		}
+	}
+
+	chooseDate.addEventListener('click', () => setPickerOpen(calendarForm.hidden))
+	calendarForm.addEventListener('keydown', (event) => {
+		if (event.key === 'Escape') setPickerOpen(false)
+	})
+	dateInput.addEventListener('change', () => {
+		if (dateInput.validity.valid && dateInput.value !== selected.dateTime) fetchResults(dateInput.value, true)
+	})
+	calendarForm.addEventListener('submit', (event) => {
+		event.preventDefault()
+		if (dateInput.value === selected.dateTime && retry.hidden) setPickerOpen(false)
+		else fetchResults(dateInput.value)
+	})
+	document.querySelector('#calendar-today').addEventListener('click', () => fetchResults(formatDateInput(new Date())))
+	document.querySelector('#calendar-sunday').addEventListener('click', () => fetchResults(dateInput.defaultValue))
+	retry.addEventListener('click', () => fetchResults(selected.dateTime))
+	shiftButtons.forEach((button) => {
+		button.addEventListener('click', () => shiftDateBy(Number(button.dataset.shift)))
+	})
+
+	fetchResults(dateInput.defaultValue)
+</script>
+{% endblock %}

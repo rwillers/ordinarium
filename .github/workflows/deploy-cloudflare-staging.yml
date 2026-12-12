@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: cloudflare-staging
@@ -32,6 +33,8 @@ jobs:
     steps:
       - name: Check out the exact main commit
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Verify deployment commit
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -61,11 +64,24 @@ jobs:
       - name: Verify required queues
         run: npm run queues:ensure
 
+      - name: Detect D1 migration changes
+        id: d1_migrations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python ../scripts/cloudflare/detect_d1_migration_changes.py
+
       - name: Apply compatible D1 migrations
-        run: npx wrangler d1 migrations apply APP_DB --remote --config wrangler.jsonc
+        if: ${{ steps.d1_migrations.outputs.required == 'true' }}
+        run: >-
+          python ../scripts/cloudflare/retry_d1_command.py --
+          npx wrangler d1 migrations apply APP_DB
+          --remote
+          --config wrangler.jsonc
 
       - name: Verify remote D1
+        if: ${{ steps.d1_migrations.outputs.required == 'true' }}
         run: >-
+          python ../scripts/cloudflare/retry_d1_command.py --
           npx wrangler d1 execute APP_DB
           --remote
           --config wrangler.jsonc

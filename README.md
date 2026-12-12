@@ -32,7 +32,7 @@ All service texts are represented in Markdown.
 - Preformatted text uses double-space line breaks to preserve formatting (e.g., "We believe in one God,\[\_\]\[\_\]⮐").
 - Preformatted paragraphs (e.g., the Creeds) use code formatting (four spaces, resulting in \<pre\>\<code\> blocks).
 - Variables that are intended to be filled in with propers or other seasonal language are indicated using double curly quotation marks (e.g., "{{variable_name}}").
-- App UI titles and headers use sentence case (e.g., "Propers search").
+- App UI titles and headers use sentence case (e.g., "Calendar lookup").
 
 ## Database structure
 
@@ -47,7 +47,7 @@ When updating JSON text fields via SQL migrations, prefer building multiline str
 - Gunicorn for production serving
 
 ## Development (local)
-1) Create and activate a virtual environment.
+1) Install Python 3.13 (for example, `brew install python@3.13`), then create and activate the virtual environment: `python3.13 -m venv venv` and `source venv/bin/activate`.
 2) Install dependencies: `pip install -r requirements.txt`.
 3) Initialize the database: `flask --app ordinarium init-db`.
 4) If upgrading an existing database, run `python scripts/migrate_db.py`.
@@ -62,7 +62,8 @@ Cloudflare staging deployments and production promotions follow the
 The app uses a shared table pattern for tabular data. New table-like views should default to this pattern unless there is a specific reason to diverge.
 
 **Shared table markup**
-- Wrap each shared table in `<div class="shared-table-wrap">...</div>` to keep horizontal scrolling inside the rounded table border on small screens.
+- Wrap each shared table in `<div class="shared-table-wrap">...</div>` to keep horizontal scrolling inside the table on small screens.
+- Group a section heading and its bulk action form in `.table-toolbar` to align the controls with the heading. The selection count appears beside the heading or alongside the actions when there is no toolbar.
 - Use the `shared-table` class on a `table` element.
 - `th[data-sort-key]` with a `.shared-table-sort` button enables click-to-sort and chevrons.
 - Action menus use the shared dropdown macro (`_dropdown_menu.html`) with the `icon` variant inside a `.shared-table-actions` cell.
@@ -74,9 +75,11 @@ The app uses a shared table pattern for tabular data. New table-like views shoul
 - Optional footer:
   - Add `data-pagination="true"` to enable the shared footer with record counts and paging controls.
   - Configure page size with `data-page-size="25"` and choices via `data-page-size-options="10,25,50,100"`.
+  - The footer is hidden when all rows fit the smallest page size. Previous and Next appear only when there are multiple pages.
 
 **Behavior**
 - Sorting and optional client-side pagination are handled by `ordinarium/static/scripts/shared_table.js` for any `.shared-table` on the page.
+- Sorting returns to the first page. Checked rows stay selected across pages and count toward bulk actions.
 - Dropdown toggles, positioning, focus trapping, and ESC-to-close are handled by `ordinarium/static/scripts/dropdown_menu.js`.
 
 ## UI patterns: shared dropdown menus
