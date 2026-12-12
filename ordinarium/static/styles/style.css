@@ -188,6 +188,15 @@ div#inner-body {
 }
 a { text-underline-offset: 0.2em; }
 
+.wordmark::before, .colophon a::before {
+	content: "";
+	flex: none;
+	width: 32px;
+	height: 32px;
+	background: currentColor;
+	mask: url("../images/cross.svg") center / contain no-repeat;
+}
+
 header {
 	position: fixed;
 	inset: 0 0 auto;
@@ -223,8 +232,7 @@ header {
 		align-items: center;
 		gap: 11px;
 	}
-	.wordmark img {
-		border-radius: 22%;
+	.wordmark::before {
 		margin-top: -5px;
 	}
 	nav a, nav a:visited {
@@ -272,7 +280,7 @@ header {
 		.nav-menu { display: inline-block; }
 		.inner, .header-actions { gap: 14px; }
 		.wordmark { gap: 7px; }
-		.wordmark img { width: 31px; height: 31px; }
+		.wordmark::before { width: 26px; height: 26px; }
 		.account-link-name { max-width: clamp(48px, 100vw - 312px, 8em); }
 		h1 { font-size: clamp(22px, 6.6vw, 29px); }
 		.account-menu .dropdown-menu-panel { right: -54px; }
@@ -422,7 +430,6 @@ footer {
 		font: 500 21px/1 var(--book);
 		color: var(--wine);
 	}
-	.colophon img { border-radius: 22%; opacity: 0.84; }
 	.colophon::before, .colophon::after {
 		content: "";
 		flex: 1;
