@@ -67,7 +67,7 @@ def test_account_routes_use_gateway_backend(gateway_app, gateway_client):
         data={"email": "legacy@example.com", "password": "legacy-pass"},
     )
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/services")
+    assert response.headers["Location"] == "/"
 
     response = gateway_client.post(
         "/account",

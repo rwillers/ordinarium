@@ -29,7 +29,7 @@ def register_login_routes(bp):
     @limiter.limit(lambda: current_app.config.get("RATELIMIT_LOGIN", "10/minute"))
     def login():
         if g.user:
-            return redirect(url_for("main.services"))
+            return redirect(url_for("main.index"))
         error = None
         if request.method == "POST":
             email = (request.form.get("email") or "").strip().lower()
@@ -60,11 +60,7 @@ def register_login_routes(bp):
                 record_user_login(user["id"], datetime.utcnow().isoformat())
                 session.permanent = True
                 login_user(build_user(user))
-                next_url = (
-                    request.form.get("next")
-                    or request.args.get("next")
-                    or url_for("main.services")
-                )
+                next_url = request.form.get("next") or request.args.get("next")
                 return redirect(_safe_redirect_target(next_url))
         if error:
             flash(error, "error")
@@ -131,7 +127,7 @@ def register_login_routes(bp):
         )
 
 
-def _safe_redirect_target(target, fallback_endpoint="main.services"):
+def _safe_redirect_target(target, fallback_endpoint="main.index"):
     if not target:
         return url_for(fallback_endpoint)
     if target.startswith(("//", "\\\\")):

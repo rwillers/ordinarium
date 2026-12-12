@@ -1,25 +1,23 @@
 {% extends 'base.html' %}
-{% set page_layout = 'workspace' if user else 'prose' %}
+{% set page_layout = 'prose' %}
 
 {% from '_dropdown_menu.html' import dropdown_menu %}
 {% from '_seasons.html' import season_icon %}
 
 {% block content %}
 
-<div id="page">
-
-	{% if user %}
-	<div class="home-heading">
-		<h2>Upcoming services</h2>
-		<a class="button primary-action" href="{{ url_for('main.services', add=1) }}">Add service</a>
-	</div>
-	{% if upcoming_services %}
-		{% for service in upcoming_services %}
+{% set title = (sunday.observance.name or sunday.observance.alternative_name) if sunday.observance else 'Holy Eucharist' %}
+{% set sunday_date = sunday.date.isoformat() %}
+{% set add = url_for('main.services', add=1) %}
+{% set calendar = url_for('main.calendar_lookup') %}
+{% macro service_row(service, featured=false, number=none) %}
 		<article class="home-service">
 			<div>
-				<p class="home-service-date">{{ service.display_date }}</p>
-				<h3 class="home-service-title"><a href="{{ url_for('main.service', service_id=service.id) }}">{{ service.title }}</a></h3>
-				<p class="home-service-season">{{ season_icon(service.season) }}{{ service.season or '—' }}</p>
+				{% if not featured %}<p class="home-service-date">{{ service.display_date }}</p>{% endif %}
+				<h3 class="home-service-title"><a href="{{ url_for('main.service', service_id=service.id) }}">{% if number %}Service {{ number }} · {% endif %}{{ service.rite if featured and service.title == title else service.title }}</a></h3>
+				{% if not featured or service.title != title %}
+				<p class="home-service-season">{% if service.season %}{{ season_icon(service.season) }}{{ service.season }} · {% endif %}{{ service.rite }}</p>
+				{% endif %}
 				{% if pco_enabled and service.pco_status %}
 				<p class="home-service-pco">
 					<span class="pco-sync-icon-label">PCO sync</span>
@@ -30,39 +28,130 @@
 			</div>
 			<div class="home-service-actions">
 				<a href="{{ url_for('main.service', service_id=service.id) }}">Edit</a>
-				<a href="{{ url_for('main.service_view', service_id=service.id) }}">View liturgy</a>
+				<a href="{{ url_for('main.service_view', service_id=service.id) }}"{% if service.service_date == today.isoformat() %} class="button primary-action"{% endif %}>View liturgy</a>
 				{% call dropdown_menu(variant='icon', toggle_aria_label='Export ' ~ service.title, group='exports') %}
 					<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_export_pdf', service_id=service.id) }}">Export to PDF</a>
 					<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_export_docx', service_id=service.id) }}">Export to Word</a>
 				{% endcall %}
 			</div>
 		</article>
-		{% endfor %}
+{% endmacro %}
+<div id="page" class="home">
+	{% if not user %}
+	<section class="home-intro">
+		<h2>Plan the Holy Eucharist</h2>
+		<p>Prepare an order of service from the Anglican Church in North America’s <em>Book of Common Prayer</em> (2019). Choose a date, arrange the liturgy, and share it with your parish.</p>
+		<div class="home-links">
+			<a class="button primary-action" href="{{ url_for('main.signup') }}">Get started</a>
+			<a class="button" href="{{ url_for('main.sample') }}">View a sample service</a>
+		</div>
+	</section>
 	{% else %}
-	<p>No upcoming services.</p>
+		{% set earlier = upcoming_services | selectattr('service_date', 'lt', sunday_date) | list %}
+		{% set featured = upcoming_services | selectattr('service_date', 'eq', sunday_date) | list %}
+		{% set later = upcoming_services | selectattr('service_date', 'gt', sunday_date) | list %}
+		{% if earlier %}
+		<section>
+			<h2>Before Sunday</h2>
+			{% for service in earlier %}{{ service_row(service) }}{% endfor %}
+		</section>
+		{% endif %}
 	{% endif %}
-	<a class="home-service-view-all" href="{{ url_for('main.services') }}">View all services</a>
+
+	<section class="home-sunday">
+		{% if first_run %}<h2>Plan your first service</h2>{% endif %}
+		<p class="home-service-date">{{ 'Today' if today == sunday.date else 'This Sunday' }} · <time datetime="{{ sunday_date }}">{{ sunday.date.strftime('%B %-d, %Y') }}</time></p>
+		{% if first_run %}<h3>{{ title }}</h3>{% else %}<h2>{{ title }}</h2>{% endif %}
+		<p class="home-service-season">{{ season_icon(sunday.season) }}{{ sunday.season or '' }}{% if sunday.observance and sunday.observance.subcycle %} · Year {{ sunday.observance.subcycle }}{% endif %}</p>
+		{% if sunday.collect %}
+		<details class="home-collect"{% if not user %} open{% endif %}>
+			<summary>Collect of the day</summary>
+			{{ sunday.collect | markdown }}
+		</details>
+		{% endif %}
+		<div class="home-links">
+			{% if user and not featured %}
+			<a class="button primary-action" href="{{ url_for('main.services', add=1, date=sunday_date) }}">{{ 'Plan for today' if today == sunday.date else 'Plan this Sunday' }}</a>
+			<a href="{{ add }}">Choose another date</a>
+			{% endif %}
+			<a href="{{ calendar }}">View readings and propers</a>
+		</div>
+		{% for service in featured %}{{ service_row(service, true, loop.index if loop.length > 1 else none) }}{% endfor %}
+	</section>
+
+	{% if user and not first_run %}
+	<section>
+		<div class="home-heading">
+			<h2>{{ 'Upcoming services' if later else 'Services' }}</h2>
+			<a class="button primary-action" href="{{ add }}">Add service</a>
+		</div>
+		{% for service in later %}{{ service_row(service) }}{% endfor %}
+		{% if not upcoming_services %}
+		<p>Start with a familiar liturgy and choose a new date. <a href="{{ url_for('main.services', add=1, mode='copy') }}">Copy a past service</a></p>
+		{% endif %}
+		<a class="home-service-view-all" href="{{ url_for('main.services') }}">View all services</a>
+	</section>
 	{% else %}
-	<h2>Welcome to Ordinarium</h2>
-
-	{% set intro_text %}
-Ordinarium is a liturgy planning workspace supporting the assembly, ordering, and management of liturgical orders of service. We currently support the eucharistic services from the <a href="https://anglicanchurch.net/" target="_blank">Anglican Church in North America</a> *Book of Common Prayer* (2019).
-	{% endset %}
-	{{ intro_text | markdown_template }}
-
-	<p>
-		<a class="button primary-action" href="{{ url_for('main.signup') }}">Sign up</a>
-		<a class="button" href="{{ url_for('main.login') }}">Log in</a>
-	</p>
+	<section>
+		<h2>{{ 'Getting started' if user else 'Planning a service' }}</h2>
+		<h3>Choose a date and rite</h3>
+		<p>Find the observances, readings, and collect for the day in the <a href="{{ calendar }}">church calendar</a>. The 2019 prayer book offers two forms of Holy Eucharist, the <em>Anglican Standard Text</em> or the <em>Renewed Ancient Text</em>.</p>
+		<h3>Arrange the liturgy</h3>
+		<p>Select prayers, adjust the order, and add your own texts. Save your parish’s customary wording for future services{% if user %} in <a href="{{ url_for('main.house_uses') }}">House-use texts</a>{% endif %}.</p>
+		<h3>Prepare for worship</h3>
+		<p>Read the liturgy on screen, share a service link, or export it to Word or PDF.</p>
+		<div class="home-links">
+			<a href="{{ url_for('main.sample') }}">See this Sunday’s sample</a>
+			<a href="{{ url_for('main.sample_export', extension='pdf') }}">Download PDF</a>
+			<a href="{{ url_for('main.sample_export', extension='docx') }}">Download Word</a>
+		</div>
+	</section>
 	{% endif %}
 
-	{% set addl_text %}
-### Additional resources
-
-You can also find collects and other prayers from the *Book of Common Prayer*, the Anglican tradition, and the broader Church at <a href="https://occasionalprayers.com" target="_blank">Occasional Prayers</a>.
-	{% endset %}
-	{{ addl_text | markdown_template }}
-
+	{% if user %}
+	{% if looking_ahead %}
+	<section>
+		<h2>Looking ahead</h2>
+		<p>Upcoming Sundays and holy days you haven’t planned yet.</p>
+		<div class="shared-table-wrap">
+			<table class="shared-table home-dates" aria-label="Dates to plan">
+				<thead><tr><th>Date</th><th>Observance</th><th class="shared-table-actions">Action</th></tr></thead>
+				<tbody>
+				{% for day, name in looking_ahead %}
+					<tr>
+						<td><time datetime="{{ day.isoformat() }}">{{ day.strftime('%b %-d') }}</time></td>
+						<td>{{ name }}</td>
+						<td><a href="{{ url_for('main.services', add=1, date=day.isoformat()) }}" aria-label="Add service for {{ name }}">Add service</a></td>
+					</tr>
+				{% endfor %}
+				</tbody>
+			</table>
+		</div>
+		<p><a href="{{ calendar }}">Explore the calendar</a></p>
+	</section>
+	{% endif %}
+	<section>
+		<h2>Planning tools</h2>
+		<div class="home-links">
+			<a href="{{ url_for('main.services', add=1, mode='multiple', date=sunday_date) }}">Add multiple services</a>
+			{% if not first_run %}<a href="{{ url_for('main.services', add=1, mode='copy') }}">Copy an existing service</a>{% endif %}
+			<a href="{{ url_for('main.house_uses') }}">Manage house-use texts</a>
+		</div>
+	</section>
+	{% endif %}
+	<section>
+		<h2>{{ 'Occasional Prayers' if user else 'Liturgical resources' }}</h2>
+		{% if not user %}
+		<p><a href="{{ calendar }}">Church calendar</a> — Look up readings and propers for any date.</p>
+		<p><a href="https://occasionalprayers.com/">Occasional Prayers</a> — Find collects and prayers from the Anglican tradition and the broader Church.</p>
+		{% else %}
+		<div class="home-links">
+			{% if sunday.prayer_tag %}<a href="https://occasionalprayers.com/tag/{{ sunday.prayer_tag | urlencode }}/">Prayers for {{ sunday.prayer_tag }}</a>{% endif %}
+			<a href="https://occasionalprayers.com/tag/The%20Church/">For the Church</a>
+			<a href="https://occasionalprayers.com/tag/Rites%20of%20Healing/">For healing</a>
+			<a href="https://occasionalprayers.com/">Browse all prayers</a>
+		</div>
+		{% endif %}
+	</section>
 </div>
-
 {% endblock %}

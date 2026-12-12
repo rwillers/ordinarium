@@ -2805,3 +2805,64 @@ div#text, .propers-search-markdown {
 		grid-column: 2;
 	}
 }
+
+/* Home and sample service */
+.home-links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 24px;
+	font: 500 15px/1.5 var(--header-font-family);
+}
+.sample-links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-top: 24px;
+	.home-links { gap: 10px; }
+	padding-bottom: 16px;
+	border-bottom: 1px solid var(--rule);
+}
+div#page.home {
+	section { padding-block: 24px 32px; }
+	section + section { border-top: 1px solid var(--rule); }
+	section > :first-child, .home-heading h2 { margin-top: 0; }
+	section > :last-child { margin-bottom: 0; }
+	section > p { max-width: 64ch; }
+	.home-intro > p { font-size: 1.15em; }
+	.home-intro .home-links { gap: 10px; }
+	.home-sunday h2 { margin: 8px 0; }
+	.home-sunday h2:first-child { margin: 0 0 24px; }
+	.home-sunday h3 { margin: 8px 0; }
+	.home-sunday .home-links { margin: 20px 0; }
+	.home-sunday .home-links:last-child { margin-bottom: 0; }
+	.home-sunday .home-service:last-child { padding-bottom: 0; }
+	.home-heading { align-items: baseline; }
+	.home-service-season { flex-wrap: wrap; }
+	.home-service-title { margin: 6px 0; }
+	.home-collect {
+		margin-top: 18px;
+		max-width: 62ch;
+		summary {
+			color: var(--wine);
+			cursor: pointer;
+			font: 500 16px/1.6 var(--header-font-family);
+		}
+		summary:hover { text-decoration: underline; }
+		p { margin: 8px 0; }
+	}
+	.home-dates { min-width: 100%; }
+	.home-dates :is(th, td):last-child { text-align: right; white-space: nowrap; }
+	.home-dates time { white-space: nowrap; }
+	.home-dates td:nth-child(2) { font: 500 19px/1.3 var(--book); }
+	@media (max-width: 560px) {
+		.home-dates :is(th, td) { padding: 10px 5px; }
+		.home-dates td:nth-child(2) { font-size: 17px; }
+		.home-links { gap: 12px 18px; }
+	}
+}
+@media print {
+	.sample-links { display: none; }
+}

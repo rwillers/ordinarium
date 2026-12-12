@@ -1,10 +1,11 @@
-from datetime import date, timedelta
+from datetime import date
 
 from flask import current_app, g, jsonify, render_template, request, send_from_directory
 
 from .db import get_database_gateway
 from .error_pages import render_error
 from .feature_flags import FEATURE_PCO_SYNC, user_has_feature
+from .home import coming_sunday, planning_context, sunday_context
 from .liturgical_calendar import (
     resolve_observance,
     resolve_observance_options,
@@ -19,7 +20,6 @@ from .service_planning import (
     _resolve_lesson_references,
     _resolve_seasonal_text,
 )
-from .service_formatting import format_services
 
 
 def register_page_routes(bp):
@@ -39,16 +39,14 @@ def register_page_routes(bp):
 
     @bp.route("/")
     def index():
-        upcoming_services = []
+        today = date.today()
+        sunday = coming_sunday(today)
+        db = get_database_gateway()
+        context = {}
         pco_enabled = False
         if g.user:
-            db = get_database_gateway()
-            today = date.today().isoformat()
-            rows = db.fetch_all(
-                "select id, title, season, service_date, rite, observance_handle, updated_at from services where user_id=? and service_date is not null and service_date >= ? order by service_date asc limit 3",
-                (g.user["id"], today),
-            )
-            upcoming_services = format_services(rows)
+            context = planning_context(db, g.user["id"], today, sunday)
+            upcoming_services = context["upcoming_services"]
             pco_enabled = user_has_feature(g.user, FEATURE_PCO_SYNC)
             if pco_enabled:
                 try:
@@ -106,7 +104,11 @@ def register_page_routes(bp):
                         "label": status_label,
                     }
         return render_template(
-            "home.html", upcoming_services=upcoming_services, pco_enabled=pco_enabled
+            "home.html",
+            today=today,
+            sunday=sunday_context(db, sunday),
+            pco_enabled=pco_enabled,
+            **context,
         )
 
     @bp.route("/about")
@@ -116,8 +118,7 @@ def register_page_routes(bp):
     @bp.route("/calendar-lookup")
     def calendar_lookup():
         today = date.today()
-        days_until_sunday = (6 - today.weekday()) % 7
-        default_date = (today + timedelta(days=days_until_sunday)).isoformat()
+        default_date = coming_sunday(today).isoformat()
         return render_template("calendar_lookup.html", today=default_date)
 
     @bp.route("/calendar-lookup/results")

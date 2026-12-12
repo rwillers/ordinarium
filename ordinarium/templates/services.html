@@ -1603,7 +1603,15 @@
 		})
 		const url = new URL(window.location.href)
 		if (url.searchParams.get('add') === '1') {
-			url.searchParams.delete('add')
+			serviceDateInput.value = url.searchParams.get('date') || ''
+			if (url.searchParams.get('mode') === 'multiple') {
+				serviceAddModeInput.value = 'multiple'
+				serviceMultiStartDate.value = serviceDateInput.value
+			} else if (url.searchParams.get('mode') === 'copy' && serviceCopySelect.options.length) {
+				if (!filterCopyOptions()) serviceRiteSelect.value = serviceCopySelect.options[0].dataset.rite
+				serviceCopyToggle.checked = true
+			}
+			for (const key of ['add', 'date', 'mode']) url.searchParams.delete(key)
 			history.replaceState(history.state, '', url)
 			serviceAddToggle.click()
 		}

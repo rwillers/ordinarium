@@ -1,7 +1,21 @@
 {% extends 'base.html' %}
 
+{% from '_dropdown_menu.html' import dropdown_menu %}
+
 {% block content %}
 
+{% if service_id is none %}
+<nav class="sample-links" aria-label="Sample service">
+	<strong>Sample service</strong>
+	<div class="home-links">
+		<a class="button primary-action" href="{{ url_for('main.services', add=1) if user else url_for('main.signup') }}">Plan a service</a>
+		{% call dropdown_menu(toggle_text='Export', toggle_aria_label='Export sample service', group='exports') %}
+			<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.sample_export', extension='pdf') }}">Export to PDF</a>
+			<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.sample_export', extension='docx') }}">Export to Word</a>
+		{% endcall %}
+	</div>
+</nav>
+{% endif %}
 <div id="text">
 
 	<div class="reading-tools" role="group" aria-label="Text size" hidden>
