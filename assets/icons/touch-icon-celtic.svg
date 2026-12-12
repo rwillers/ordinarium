@@ -1,10 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <title>Ordinarium Celtic cross icon</title>
   <defs>
-    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#e0c5ab"/>
-      <stop offset="1" stop-color="#b69c83"/>
-    </linearGradient>
     <path id="arm" d="M446 512 L416 172 Q512 144 608 172 L578 512 Z"/>
     <g id="cross">
       <use href="#arm"/>
@@ -17,9 +13,9 @@
       <use href="#cross" fill="black" stroke="black" stroke-width="40" stroke-linejoin="round"/>
     </mask>
   </defs>
-  <rect width="1024" height="1024" fill="url(#background)"/>
-  <g fill="#76323f">
-    <circle cx="512" cy="512" r="252" fill="none" stroke="#76323f" stroke-width="88" mask="url(#ring-gap)"/>
+  <rect width="1024" height="1024" fill="#e8ddcc"/>
+  <g fill="#792b3d">
+    <circle cx="512" cy="512" r="252" fill="none" stroke="#792b3d" stroke-width="88" mask="url(#ring-gap)"/>
     <use href="#cross"/>
   </g>
 </svg>

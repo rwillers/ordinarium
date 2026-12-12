@@ -1,3 +1,36 @@
 <footer>
-    <a href="{{ url_for('main.page', slug='about') }}"><img src="{{ url_for('static', filename='images/coda.png') }}" class="coda" width="64" height="64" alt="About Ordinarium"></a>
+	<a class="to-top" href="#top" hidden>
+		Back to top
+		<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+			<path d="M12 21V4m-7 7 7-7 7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+		</svg>
+	</a>
+	<div class="colophon">
+		<a href="{{ url_for('main.index') }}">
+			Ordinarium
+		</a>
+	</div>
+	<nav aria-label="Footer">
+		{% if user %}
+		<a href="{{ url_for('main.services') }}">Services</a>
+		{% endif %}
+		<a href="{{ url_for('main.calendar_lookup') }}">Calendar</a>
+		{% if user %}
+		<a href="{{ url_for('main.settings') }}">Settings</a>
+		<a href="{{ url_for('main.account') }}">Account</a>
+		{% else %}
+		<a href="{{ url_for('main.signup') }}">Sign up</a>
+		<a href="{{ url_for('main.login') }}">Log in</a>
+		{% endif %}
+		<a href="{{ url_for('main.about') }}">About</a>
+	</nav>
 </footer>
+<script>
+	(() => {
+		const main = document.querySelector('main')
+		const back = document.querySelector('footer .to-top')
+		const update = () => { back.hidden = main.offsetHeight < window.innerHeight * 1.5 }
+		new ResizeObserver(update).observe(main)
+		window.addEventListener('resize', update)
+	})()
+</script>

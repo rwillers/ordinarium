@@ -139,9 +139,41 @@ const sharedTablePagination = () => {
 			table.insertAdjacentElement('afterend', footer)
 		}
 
+		const previousButton = document.createElement('button')
+		previousButton.type = 'button'
+		previousButton.className = 'shared-table-page-button'
+		previousButton.textContent = 'Previous'
+		previousButton.addEventListener('click', () => {
+			if (previousButton.disabled) {
+				return
+			}
+			currentPage -= 1
+			render()
+			if (previousButton.disabled) nextButton.focus()
+		})
+
+		const pageLabel = document.createElement('span')
+		pageLabel.className = 'shared-table-page-label'
+
+		const nextButton = document.createElement('button')
+		nextButton.type = 'button'
+		nextButton.className = 'shared-table-page-button'
+		nextButton.textContent = 'Next'
+		nextButton.addEventListener('click', () => {
+			if (nextButton.disabled) {
+				return
+			}
+			currentPage += 1
+			render()
+			if (nextButton.disabled) previousButton.focus()
+		})
+
+		pagination.append(previousButton, pageLabel, nextButton)
+
 		const render = () => {
 			const rows = Array.from(tbody.querySelectorAll('tr'))
 			const totalRecords = rows.length
+			footer.hidden = totalRecords <= Math.min(...pageSizeOptions)
 			if (!totalRecords) {
 				status.textContent = 'No records.'
 				pageSizeLabel.hidden = true
@@ -159,40 +191,11 @@ const sharedTablePagination = () => {
 				row.hidden = rowIndex < startIndex || rowIndex >= endIndex
 			})
 			status.textContent = `Showing ${startIndex + 1}-${endIndex} of ${totalRecords}`
-			pagination.hidden = false
+			pagination.hidden = totalPages === 1
 
-			pagination.replaceChildren()
-			const previousButton = document.createElement('button')
-			previousButton.type = 'button'
-			previousButton.className = 'shared-table-page-button'
-			previousButton.textContent = 'Previous'
 			previousButton.disabled = currentPage <= 1
-			previousButton.addEventListener('click', () => {
-				if (currentPage <= 1) {
-					return
-				}
-				currentPage -= 1
-				render()
-			})
-
-			const pageLabel = document.createElement('span')
-			pageLabel.className = 'shared-table-page-label'
-			pageLabel.textContent = `Page ${currentPage} of ${totalPages}`
-
-			const nextButton = document.createElement('button')
-			nextButton.type = 'button'
-			nextButton.className = 'shared-table-page-button'
-			nextButton.textContent = 'Next'
 			nextButton.disabled = currentPage >= totalPages
-			nextButton.addEventListener('click', () => {
-				if (currentPage >= totalPages) {
-					return
-				}
-				currentPage += 1
-				render()
-			})
-
-			pagination.append(previousButton, pageLabel, nextButton)
+			pageLabel.textContent = `Page ${currentPage} of ${totalPages}`
 		}
 
 		pageSizeSelect.addEventListener('change', () => {
@@ -206,6 +209,7 @@ const sharedTablePagination = () => {
 		})
 
 		table.addEventListener('shared-table:sorted', () => {
+			currentPage = 1
 			render()
 		})
 
@@ -226,8 +230,15 @@ const sharedTableBulkActions = () => {
 		}
 		const submitButtons = Array.from(form.querySelectorAll('[data-bulk-submit]'))
 		const checkboxes = () => Array.from(table.querySelectorAll('input[type="checkbox"]'))
+		const count = document.createElement('span')
+		count.className = 'shared-table-selection'
+		count.setAttribute('role', 'status')
+		const heading = form.closest('.table-toolbar')?.querySelector('h3')
+		const container = heading || form.querySelector('.shared-table-bulk-actions')
+		container?.append(count)
 		const updateState = () => {
-			const selected = checkboxes().some((input) => input.checked)
+			const selected = checkboxes().filter((input) => input.checked).length
+			count.textContent = selected ? `${selected} selected` : ''
 			submitButtons.forEach((button) => {
 				button.disabled = !selected
 			})

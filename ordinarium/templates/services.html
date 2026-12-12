@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% set page_layout = 'workspace' %}
 {% from '_dropdown_menu.html' import dropdown_menu, dropdown_item_icon %}
 
 {% block content %}
@@ -9,26 +10,28 @@
 		<h2>Services</h2>
 	</div>
 
-	<h3>Upcoming services</h3>
-	<form class="shared-table-bulk" id="services-upcoming-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-upcoming-table" data-bulk-confirm="Delete the selected services? This cannot be undone.">
-		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-		<div class="shared-table-bulk-actions">
-			<button class="plan-submit" type="button" id="service-add-toggle" aria-expanded="false" aria-controls="service-add-modal">Add</button>
-			{% if current_services %}
-			{% if pco_enabled %}
-			<button
-				class="plan-submit"
-				type="button"
-				id="services-pco-batch-toggle"
-				aria-expanded="false"
-				aria-controls="service-pco-batch-modal"
-				{% if pco_connected %}data-bulk-submit disabled{% else %}disabled title="Connect Planning Center in Settings first."{% endif %}
-			>PCO sync</button>
-			{% endif %}
-			<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
-			{% endif %}
-		</div>
-	</form>
+	<div class="table-toolbar">
+		<h3>Upcoming services</h3>
+		<form class="shared-table-bulk" id="services-upcoming-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-upcoming-table" data-bulk-confirm="Delete the selected services? This cannot be undone.">
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+			<div class="shared-table-bulk-actions">
+				<button class="plan-submit" type="button" id="service-add-toggle" aria-expanded="false" aria-controls="service-add-modal">Add service</button>
+				{% if current_services %}
+				{% if pco_enabled %}
+				<button
+					class="plan-submit"
+					type="button"
+					id="services-pco-batch-toggle"
+					aria-expanded="false"
+					aria-controls="service-pco-batch-modal"
+					{% if pco_connected %}data-bulk-submit disabled{% else %}disabled title="Connect Planning Center in Settings first."{% endif %}
+				>PCO sync</button>
+				{% endif %}
+				<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
+				{% endif %}
+			</div>
+		</form>
+	</div>
 	{% if pco_enabled and not pco_connected %}
 	<p class="plan-meta">Connect Planning Center in Settings to enable batch sync.</p>
 	{% endif %}
@@ -99,11 +102,11 @@
 							toggle_classes='plan-menu-toggle',
 							layered=true
 						) %}
-							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service', service_id=service.id) }}">{{ dropdown_item_icon('✎') }}Edit</a>
-							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_view', service_id=service.id) }}">{{ dropdown_item_icon('▤') }}View</a>
+							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service', service_id=service.id) }}">{{ dropdown_item_icon('edit') }}Edit</a>
+							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_view', service_id=service.id) }}">{{ dropdown_item_icon('view') }}View</a>
 							<form action="{{ url_for('main.service_delete', service_id=service.id) }}" method="post" onsubmit="return confirm('Delete this service? This cannot be undone.')">
 								<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-								<button class="dropdown-menu-item dropdown-menu-delete" type="submit" role="menuitem">{{ dropdown_item_icon('✕') }}Delete</button>
+								<button class="dropdown-menu-item dropdown-menu-delete" type="submit" role="menuitem">{{ dropdown_item_icon('delete') }}Delete</button>
 							</form>
 						{% endcall %}
 					</td>
@@ -116,14 +119,18 @@
 	<p>No upcoming services.</p>
 	{% endif %}
 
-	<h3>Past services</h3>
+	<div class="table-toolbar">
+		<h3>Past services</h3>
+		{% if past_services %}
+		<form class="shared-table-bulk" id="services-past-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-past-table" data-bulk-confirm="Delete the selected services? This cannot be undone.">
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+			<div class="shared-table-bulk-actions">
+				<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
+			</div>
+		</form>
+		{% endif %}
+	</div>
 	{% if past_services %}
-	<form class="shared-table-bulk" id="services-past-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-past-table" data-bulk-confirm="Delete the selected services? This cannot be undone.">
-		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-		<div class="shared-table-bulk-actions">
-			<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
-		</div>
-	</form>
 	<div class="shared-table-wrap">
 	<table class="shared-table" id="services-past-table" data-pagination="true" data-page-size="25" data-page-size-options="10,25,50,100">
 		<thead>
@@ -160,11 +167,11 @@
 							toggle_classes='plan-menu-toggle',
 							layered=true
 						) %}
-							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service', service_id=service.id) }}">{{ dropdown_item_icon('✎') }}Edit</a>
-							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_view', service_id=service.id) }}">{{ dropdown_item_icon('▤') }}View</a>
+							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service', service_id=service.id) }}">{{ dropdown_item_icon('edit') }}Edit</a>
+							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_view', service_id=service.id) }}">{{ dropdown_item_icon('view') }}View</a>
 							<form action="{{ url_for('main.service_delete', service_id=service.id) }}" method="post" onsubmit="return confirm('Delete this service? This cannot be undone.')">
 								<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-								<button class="dropdown-menu-item dropdown-menu-delete" type="submit" role="menuitem">{{ dropdown_item_icon('✕') }}Delete</button>
+								<button class="dropdown-menu-item dropdown-menu-delete" type="submit" role="menuitem">{{ dropdown_item_icon('delete') }}Delete</button>
 							</form>
 						{% endcall %}
 					</td>
@@ -1592,7 +1599,14 @@
 			document.body.classList.add('is-modal-open')
 			setServiceAddMode(serviceAddModeInput ? serviceAddModeInput.value : 'single')
 			updateServiceCopyMode()
+			serviceAddModal.querySelector('.pco-link-option.is-active')?.focus()
 		})
+		const url = new URL(window.location.href)
+		if (url.searchParams.get('add') === '1') {
+			url.searchParams.delete('add')
+			history.replaceState(history.state, '', url)
+			serviceAddToggle.click()
+		}
 	}
 
 	serviceAddCloseButtons.forEach((button) => {
@@ -1603,6 +1617,7 @@
 			serviceAddModal.setAttribute('aria-hidden', 'true')
 			if (serviceAddToggle) {
 				serviceAddToggle.setAttribute('aria-expanded', 'false')
+				serviceAddToggle.focus()
 			}
 			document.body.classList.remove('is-modal-open')
 		})
