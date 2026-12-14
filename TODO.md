@@ -1,22 +1,105 @@
 # TODO
 
-Remaining work and follow-ups.
+## Recommended roadmap
 
-- [x] PCO integration enhancement: Investigate ability to use PCO templates when creating PCO services (for teams, non-order elements).
-- [x] PCO integration enhancement: Investigate ability to delta update PCO services.
-- [ ] Review and rationalize/update service update options between /service "Actions" menu, /service "PCO Sync" modal, /services table-level actions, and /services row-level actions for consistency and clarity.
-- [ ] Add Bible text integration options (and tie into both standard text rendering as well as live preview modals).
-- [ ] Add remaining "Additional Directions" eucharistic option (see following section).
-- [ ] Add "live edit" mode, in which changes can be made within the service view mode.
-- [ ] Add team accounts
-  - Support for shared services and element libraries.
-  - Collaboration features: comments, approvals, version history.
-- [ ] Add additional liturgy templates (Morning Prayer, Compline, funerals, weddings, Ash Wednesday, etc.; other prayer books/sacramentaries/missals).
-- [ ] Implement additional export formats and integrations: ProPresenter, etc.
+Help clergy and liturgists prepare, review, distribute, and celebrate a complete service each week. The phases suggest a development sequence. The five highest priorities are reusable service templates, integrated Scripture, reliable review and recovery, editing in context, and offline worship.
 
-## Other eucharistic options to integrate (from "Additional Directions")
+## Phase 1 — Make changes predictable and recoverable
 
-- [ ] The Anglican Standard Text may be re-arranged to reflect the 1662 ordering as follows [this should be implemented via the reordering control on /service page, as a "1662 Order", but has some complexities due to repeated elements and other changes from the base service elements as currently split in the DB]:
+### Copying and recovery
+
+- [ ] Let planners choose what to copy when creating a service or overwriting future services. Select order, enabled and disabled elements, liturgical options, and custom elements by default. Make lesson overrides, proper overrides, and the offertory sentence opt-in.
+- [ ] Preview changes for each destination. Explain which date-specific choices will be preserved or replaced and flag any custom elements or Planning Center (PCO) item links that will be removed.
+- [ ] Verify copying between different Sundays with overrides on both services. The current [copy logic](ordinarium/service_copy.py) transfers overrides even though the dialog says destination services keep their propers.
+- [ ] Add undo, redo, named versions, and restoration for individual planners. Save recovery points before bulk changes and allow recovery of recently deleted services.
+- [ ] Finish pending saves before navigation, export, sharing, or sync. Show failures with a retry option and detect conflicting edits across tabs.
+- [ ] Make menus, dialogs, and reordering usable by keyboard, with visible focus, accessible labels, and announced save and error states.
+
+### Service actions and Planning Center
+
+- [ ] Use consistent actions in the service editor’s Actions menu, PCO sync dialog, and the Services table’s row and bulk menus.
+- [ ] Offer **Create plan** and **Link existing plan** for unlinked services. Make **Sync changes** the primary action for linked services.
+- [ ] Explain that **Import additional items** brings unmatched PCO items into Ordinarium. Group **Replace plan contents** and **Disconnect** under advanced actions and explain their different effects.
+- [ ] Preview additions, changes, preserved items, and removals for each plan before single or batch sync. Require explicit confirmation before replacing plan contents.
+
+## Phase 2 — Speed up weekly preparation
+
+- [ ] Save named whole-service templates and parish defaults, including rite, order, enabled elements, liturgical options, Eucharistic Prayer, custom texts and positions, time, PCO service type and template, and export preferences.
+- [ ] Resolve the observance, readings, collects, and seasonal material for each new date. Let planners review exceptions before creating services.
+- [ ] Add seasonal presets for parish customs during Advent, Lent, Easter, and other seasons.
+- [ ] Show planned and unplanned Sundays, feasts, and holy days on the calendar. Generate recurring services for a month or season using different templates for different service times.
+- [ ] Search past services by prayer, reading, or custom text. Surface favorites and recently used selections in the editor.
+- [ ] Compare two services or compare a service with its template. Highlight changes in order, options, and text.
+
+## Phase 3 — Complete and review the liturgy
+
+### Scripture and other texts
+
+- [ ] Support a preferred Bible translation per account and overrides per reading. Offer full text, abbreviated text, and references only, including alternate and optional passage portions.
+- [ ] Use the same selections in the rendered liturgy, live preview dialogs, shared services, PDF, and Word. Keep the Coverdale Psalter distinct from biblical Psalm translations.
+- [ ] Respect translation licensing and attribution requirements for display, export, sharing, and offline use. Retain the citation and flag unavailable text when retrieval fails.
+- [ ] Allow direct insertion of prayers from Occasional Prayers.
+
+### Editing and review
+
+- [ ] Keep Plan for structure and metadata. Add **Edit liturgy** to open existing option dialogs from the rendered text, change prayers and alternate wording, and edit custom elements in context.
+- [ ] Explain liturgical options and relevant rubrics where planners make decisions.
+- [ ] Add **Review service** before sharing, exporting, or syncing. Check for missing texts, unresolved variables, empty custom elements, incompatible options, unintended omissions, and incomplete Scripture retrieval.
+- [ ] Flag readings that differ from the lectionary, overrides retained after date changes, and unsynced PCO changes. Link each issue to the relevant control and allow planners to acknowledge intentional local practice.
+
+## Phase 4 — Prepare for worship and distribution
+
+### Celebrant mode
+
+- [ ] Provide a read-only, full-screen worship view with section navigation, remembered reading position, and optional screen wake lock.
+- [ ] Extend text-size controls with line spacing, margins, dark and warm backgrounds, and optional rubrics and celebrant instructions.
+- [ ] Download a service for offline use, show the saved version and last update, and identify unavailable content. Verify that a tablet can reopen the service without a connection.
+
+### Sharing and exports
+
+- [ ] Keep live links that follow edits and add published links tied to a chosen version. Show recipients when the version was last updated.
+- [ ] Allow link revocation, regeneration, optional expiration and passwords, and QR codes for congregational access.
+- [ ] Save PDF and Word preferences for parish branding, page size, typography, page breaks, headers, and footers.
+- [ ] Generate multiple editions from the same service.
+  - **Celebrant** includes full text, readings, rubrics, and instructions.
+  - **Congregational bulletin** includes responses, hymns, readings, and selected prayers.
+  - **Order of service** gives an outline with references.
+  - **Musician** highlights cues, transitions, headings, and relevant texts.
+  - **Reader** includes appointed readings and their introductions and conclusions.
+
+## Phase 5 — Support parish collaboration
+
+1. **Shared planning**
+   - [ ] Add team accounts and parish workspaces with owner, editor, and viewer permissions.
+   - [ ] Share services, templates, element libraries, and house-use texts within each workspace.
+2. **Review and approval**
+   - [ ] Add element-level comments, notifications, and author attribution in version history.
+   - [ ] Track draft, in review, approved, and published states. Keep an approved version available while edits continue.
+3. **Ministry coordination**
+   - [ ] Provide role-specific views and private element notes for clergy, readers, and musicians. Exclude internal notes from public links and printed materials.
+   - [ ] Connect participant assignments to PCO team information where available.
+   - [ ] Associate hymns, music selections, and cues with their positions in the liturgy.
+
+## Phase 6 — Expand rites and integrations
+
+### Additional liturgies in suggested order
+
+- [ ] Morning Prayer and Evening Prayer
+- [ ] Ash Wednesday and Holy Week services
+- [ ] Compline
+- [ ] Burial of the Dead
+- [ ] Holy Matrimony
+- [ ] Holy Baptism and Confirmation
+- [ ] Additional prayer books, sacramentaries, missals, and traditions
+
+### Presentation and export
+
+- [ ] Add ProPresenter support and evaluate other export formats and integrations against parish workflows.
+
+### Eucharistic ordering from “Additional Directions”
+
+- [ ] Add **1662 Order** to the Anglican Standard Text reordering control on the service page. When updating the ordering logic, support repeated elements and adjust how the existing database elements are split. Preserve both occurrences of the Lord’s Prayer and follow the Communion footnote.
+
   - The Lord’s Prayer
   - The Collect for Purity
   - The Decalogue
@@ -37,3 +120,8 @@ Remaining work and follow-ups.
   - The Post Communion Prayer
   - The Gloria in Excelsis
   - The Blessing
+
+## Completed investigations
+
+- [x] PCO integration enhancement: Investigate ability to use PCO templates when creating PCO services (for teams, non-order elements).
+- [x] PCO integration enhancement: Investigate ability to delta update PCO services.
