@@ -2834,12 +2834,26 @@ div#text, .propers-search-markdown {
 }
 div#page.home {
 	section { padding-block: 24px 32px; }
-	section + section { border-top: 1px solid var(--rule); }
+	section + section {
+		padding-top: clamp(30px, 3vw, 40px);
+		border-top: 2px solid color-mix(in srgb, var(--gold) 55%, var(--paper));
+	}
 	section > :first-child, .home-heading h2 { margin-top: 0; }
 	section > :last-child { margin-bottom: 0; }
 	section > p { max-width: 64ch; }
 	.home-intro > p { font-size: 1.15em; }
 	.home-intro .home-links { gap: 10px; }
+	.home-sunday, .home-sunday + section { border-top: 0; }
+	.home-sunday {
+		--gutter: min(32px, 5vw);
+		margin-inline: calc(-1 * var(--gutter));
+		padding-inline: var(--gutter);
+		background: var(--band);
+	}
+	.home-sunday > .home-service-date {
+		color: var(--wine);
+		font-weight: 650;
+	}
 	.home-sunday h2 { margin: 8px 0; }
 	.home-sunday h2:first-child { margin: 0 0 24px; }
 	.home-sunday h3 { margin: 8px 0; }
