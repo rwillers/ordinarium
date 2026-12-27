@@ -32,8 +32,33 @@ def test_public_sunday_and_sample(client, app, advent, monkeypatch):
     assert "The Third Sunday in Advent" in sample
     assert "Renewed Ancient Text" in sample
     assert "The Acclamation" in sample
-    assert 'href="/sample.pdf"' in sample
-    assert 'href="/sample.docx"' in sample
+    assert "Plan a service" in sample
+    assert "Export sample service" not in sample
+
+    def reject_export(*args, **kwargs):
+        pytest.fail("Signed-out requests must not start sample exports")
+
+    monkeypatch.setattr(text_routes, "_export_service", reject_export)
+    for path in ("/sample.pdf", "/sample.docx"):
+        assert path not in home
+        assert path not in sample
+        response = client.get(path)
+        assert response.status_code == 302
+        assert response.location.startswith("/login?")
+    with app.app_context():
+        assert (
+            get_db().execute("select count(*) from services").fetchone()[0] == initial
+        )
+
+
+def test_signed_in_sample_exports(auth_client, app, advent, monkeypatch):
+    client, _ = auth_client
+    with app.app_context():
+        initial = get_db().execute("select count(*) from services").fetchone()[0]
+    for path in ("/", "/sample"):
+        page = client.get(path).get_data(as_text=True)
+        assert 'href="/sample.pdf"' in page
+        assert 'href="/sample.docx"' in page
     docx = client.get("/sample.docx")
     with ZipFile(BytesIO(docx.data)) as document:
         assert b"The Third Sunday in Advent" in document.read("word/document.xml")

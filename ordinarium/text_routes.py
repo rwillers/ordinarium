@@ -30,6 +30,7 @@ def register_text_routes(bp):
 
     @bp.route("/sample.pdf", defaults={"extension": "pdf"})
     @bp.route("/sample.docx", defaults={"extension": "docx"})
+    @login_required
     @limiter.limit("10/minute")
     def sample_export(extension):
         return _export_service(extension, None, _sample_service(), {})

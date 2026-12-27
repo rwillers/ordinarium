@@ -9,10 +9,12 @@
 	<strong>Sample service</strong>
 	<div class="home-links">
 		<a class="button primary-action" href="{{ url_for('main.services', add=1) if user else url_for('main.signup') }}">Plan a service</a>
-		{% call dropdown_menu(toggle_text='Export', toggle_aria_label='Export sample service', group='exports') %}
-			<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.sample_export', extension='pdf') }}">Export to PDF</a>
-			<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.sample_export', extension='docx') }}">Export to Word</a>
-		{% endcall %}
+		{% if user %}
+			{% call dropdown_menu(toggle_text='Export', toggle_aria_label='Export sample service', group='exports') %}
+				<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.sample_export', extension='pdf') }}">Export to PDF</a>
+				<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.sample_export', extension='docx') }}">Export to Word</a>
+			{% endcall %}
+		{% endif %}
 	</div>
 </nav>
 {% endif %}
