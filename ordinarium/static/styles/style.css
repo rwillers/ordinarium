@@ -451,8 +451,7 @@ footer {
 		justify-content: center;
 		gap: 12px;
 	}
-	.colophon a, .colophon a:visited {
-		color: var(--wine);
+	.colophon a {
 		flex-direction: column;
 		font: 500 21px/1 var(--book);
 	}
