@@ -102,8 +102,10 @@
 		<p>Read the liturgy on screen, share a service link, or export it to Word or PDF.</p>
 		<div class="home-links">
 			<a href="{{ url_for('main.sample') }}">See this Sunday’s sample</a>
-			<a href="{{ url_for('main.sample_export', extension='pdf') }}">Download PDF</a>
-			<a href="{{ url_for('main.sample_export', extension='docx') }}">Download Word</a>
+			{% if user %}
+				<a href="{{ url_for('main.sample_export', extension='pdf') }}">Download PDF</a>
+				<a href="{{ url_for('main.sample_export', extension='docx') }}">Download Word</a>
+			{% endif %}
 		</div>
 	</section>
 	{% endif %}
