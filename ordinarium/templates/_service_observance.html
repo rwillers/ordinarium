@@ -1,0 +1,19 @@
+{% set display_date = '' %}
+{% if service.service_date %}
+	{% set date_parts = service.service_date.split('-') %}
+	{% if date_parts|length == 3 %}
+		{% set display_date = date_parts[1]|int ~ '/' ~ date_parts[2]|int ~ '/' ~ date_parts[0] %}
+	{% else %}
+		{% set display_date = service.service_date %}
+	{% endif %}
+{% endif %}
+{% if observance_title %}
+	{{ observance_title }}
+{% elif service.service_date %}
+	<abbr title="No Sunday or feast day observance was found for this date. You may proceed with creating a service plan, but some elements (e.g., Collect of the Day) will not populate correctly.">No observance found</abbr>
+{% else %}
+	Auto-detect
+{% endif %}
+{% if display_date %}
+	({{ display_date }})
+{% endif %}

@@ -206,28 +206,10 @@
 		<input type="hidden" name="observance_handle" value="{{ service.observance_handle or '' }}">
 		<input type="hidden" name="rite" value="{{ service.rite or rite }}">
 	</form>
-	{% set display_date = '' %}
-	{% if service.service_date %}
-		{% set date_parts = service.service_date.split('-') %}
-		{% if date_parts|length == 3 %}
-			{% set display_date = date_parts[1]|int ~ '/' ~ date_parts[2]|int ~ '/' ~ date_parts[0] %}
-		{% else %}
-			{% set display_date = service.service_date %}
-		{% endif %}
-	{% endif %}
 	<div class="service-summary">
 		<h3 id="plan-observance-row" class="plan-observance-row">
 			<span id="plan-observance-display" data-observance-title="{{ observance_title or '' }}">
-				{% if observance_title %}
-					{{ observance_title }}
-				{% elif service.service_date %}
-					<abbr title="No Sunday or feast day observance was found for this date. You may proceed with creating a service plan, but some elements (e.g., Collect of the Day) will not populate correctly.">No observance found</abbr>
-				{% else %}
-					Auto-detect
-				{% endif %}
-				{% if display_date %}
-					({{ display_date }})
-				{% endif %}
+				{% include '_service_observance.html' %}
 			</span>
 			{% if pco_connected %}
 			<span
@@ -263,16 +245,7 @@
 			</select>
 		</label>
 	</div>
-	{% if rubric_hints %}
-	<section class="plan-rubric-hints" aria-labelledby="plan-rubric-hints-title">
-		<h3 id="plan-rubric-hints-title">Rubric hints</h3>
-		<ul>
-			{% for hint in rubric_hints %}
-			<li>{{ hint }}</li>
-			{% endfor %}
-		</ul>
-	</section>
-	{% endif %}
+	<div id="service-hints">{% include '_service_hints.html' %}</div>
 	<div class="plan-list-wrapper"{% if not service.service_date %} data-plan-locked="true"{% endif %}>
 		<p class="plan-locked-message"{% if service.service_date %} style="display: none;"{% endif %}>Service date is set when the service is created. Create a dated service to enable the full plan.</p>
 		<p class="move-help" id="move-help">To reorder with the keyboard, focus an element’s checkbox and press Alt + ↑ or Alt + ↓.</p>
@@ -288,216 +261,7 @@
 				</tr>
 			</thead>
 			<tbody class="plan-list{% if not service.service_date %} is-disabled{% endif %}">
-	{% for ordinary in ordinaries %}
-		{% set lesson_kind = '' %}
-		{% if ordinary.title == 'The Lessons' %}
-			{% if ordinary.detailed_title == 'The Lessons (1)' %}
-				{% set lesson_kind = 'lesson_1' %}
-			{% elif ordinary.detailed_title == 'The Lessons (Psalter)' %}
-				{% set lesson_kind = 'psalm' %}
-			{% elif ordinary.detailed_title == 'The Lessons (2)' %}
-				{% set lesson_kind = 'lesson_2' %}
-			{% elif ordinary.detailed_title == 'The Lessons (Gospel)' %}
-				{% set lesson_kind = 'gospel' %}
-			{% endif %}
-		{% endif %}
-		{% set is_offertory = ordinary.title == 'The Offertory' %}
-		{% set proper_key = '' %}
-		{% set proper_selected_id = '' %}
-		{% set service_option_key = '' %}
-		{% set service_option_value = '' %}
-		{% set service_option_indicator_value = '' %}
-		{% if ordinary.title == 'The Collect of the Day' %}
-			{% set proper_key = 'collect_of_the_day' %}
-			{% if collect_override_id %}
-				{% set proper_selected_id = collect_override_id %}
-			{% endif %}
-		{% elif ordinary.title == 'The Sursum Corda' %}
-			{% set proper_key = 'proper_preface' %}
-			{% if proper_preface_override_id %}
-				{% set proper_selected_id = proper_preface_override_id %}
-			{% endif %}
-		{% endif %}
-		{% if ordinary.title == 'The Lord’s Prayer' %}
-			{% set service_option_key = 'lords_prayer.form' %}
-		{% elif ordinary.title == 'The Summary of the Law' %}
-			{% set service_option_key = 'law.form' %}
-		{% elif ordinary.title == 'The Kyrie' %}
-			{% set service_option_key = 'penitential_song.mode' %}
-		{% elif ordinary.title == 'The Trisagion' %}
-			{% set service_option_key = 'penitential_song.mode' %}
-		{% elif ordinary.title == 'The Nicene Creed' %}
-			{% set service_option_key = 'creed.form' %}
-		{% elif ordinary.title == 'The Comfortable Words' %}
-			{% set service_option_key = 'comfortable_words.sentences' %}
-		{% elif ordinary.title == 'The Prayers of the People' %}
-			{% set service_option_key = 'prayers.form' %}
-		{% elif ordinary.title == 'The Prayer of Consecration' and service.rite == 'Anglican Standard Text' %}
-			{% set service_option_key = 'consecration.oblation_term' %}
-		{% elif ordinary.title == 'The Fraction' %}
-			{% set service_option_key = 'fraction.form' %}
-		{% elif ordinary.title == 'The Prayer of Humble Access' %}
-			{% set service_option_key = 'humble_access.grace_intro' %}
-		{% elif ordinary.title == 'The Ministration of Communion' %}
-			{% set service_option_key = 'communion.distribution.source_rite' %}
-		{% elif ordinary.title == 'The Dismissal' %}
-			{% set service_option_key = 'dismissal.form' %}
-		{% elif ordinary.title == 'The Post Communion Prayer' %}
-			{% set service_option_key = 'post_communion.form' %}
-		{% elif ordinary.title == 'The Confession and Absolution of Sin' %}
-			{% set service_option_key = 'confession.form' %}
-		{% endif %}
-		{% if lesson_kind == 'psalm' %}
-			{% set service_option_key = 'psalm.gloria_patri' %}
-		{% endif %}
-		{% if service_option_key %}
-			{% set service_option_value = service_option_values.get(service_option_key) or '' %}
-			{% set service_option_indicator_value = service_option_value %}
-		{% endif %}
-		{% if ordinary.title == 'The Kyrie' and service_option_values.get('kyrie.form') %}
-			{% set service_option_indicator_value = 'set' %}
-		{% endif %}
-		{% if ordinary.title == 'The Dismissal' and service_option_values.get('dismissal.alleluia_mode') %}
-			{% set service_option_indicator_value = 'set' %}
-		{% endif %}
-		{% if ordinary.title == 'The Fraction' and service_option_values.get('fraction.alleluia_mode') %}
-			{% set service_option_indicator_value = 'set' %}
-		{% endif %}
-		{% if ordinary.title == 'The Nicene Creed' and service_option_values.get('creed.filioque_clause') %}
-			{% set service_option_indicator_value = 'set' %}
-		{% endif %}
-		{% if ordinary.title == 'The Confession and Absolution of Sin' and service_option_values.get('confession.invitation_form') %}
-			{% set service_option_indicator_value = 'set' %}
-		{% endif %}
-			{% if ordinary.title == 'The Ministration of Communion' and (
-				service_option_values.get('communion.distribution.source_rite')
-				or service_option_values.get('communion.invitation.form')
-				or service_option_values.get('communion.invitation.appended_clause')
-				or service_option_values.get('communion.invitation.appended_text')
-				or service_option_values.get('communion.distribution.body_clause')
-				or service_option_values.get('communion.distribution.body_text')
-				or service_option_values.get('communion.distribution.blood_clause')
-				or service_option_values.get('communion.distribution.blood_text')
-			) %}
-				{% set service_option_indicator_value = 'set' %}
-			{% endif %}
-			{% if ordinary.title == 'The Prayers of the People' and (
-				service_option_values.get('prayers.ast.delivery')
-				or service_option_values.get('prayers.public_service.especially_clause')
-				or service_option_values.get('prayers.public_service.especially_names')
-				or service_option_values.get('prayers.adversity.especially_clause')
-				or service_option_values.get('prayers.adversity.especially_names')
-				or service_option_values.get('prayers.departed.especially_clause')
-				or service_option_values.get('prayers.departed.especially_names')
-			or service_option_values.get('prayers.saints.named_insert')
-			or service_option_values.get('prayers.saints.named_person')
-			or service_option_values.get('prayers.ast.profile')
-			or service_option_values.get('prayers.ast.civil_leader.name')
-			or service_option_values.get('prayers.ast.civil_leader.title')
-			or service_option_values.get('prayers.ast.clergy.name')
-			or service_option_values.get('prayers.ast.clergy.title')
-		) %}
-			{% set service_option_indicator_value = 'set' %}
-		{% endif %}
-		{% if ordinary.title == 'The Prayer of Consecration' and (
-			service_option_values.get('consecration.oblation_term')
-			or service_option_values.get('consecration.memorial_form')
-		) %}
-			{% set service_option_indicator_value = 'set' %}
-		{% endif %}
-		{% if ordinary.title == 'The Prayer of Humble Access' and service_option_values.get('humble_access.grace_intro') %}
-			{% set service_option_indicator_value = 'set' %}
-		{% endif %}
-		{% if ordinary.house_use_applied %}
-			{% set lesson_kind = '' %}
-			{% set is_offertory = false %}
-			{% set proper_key = '' %}
-			{% set service_option_key = '' %}
-			{% set service_option_indicator_value = '' %}
-		{% endif %}
-		{% set checkbox_id = 'include-' ~ loop.index0 %}
-			<tr class="plan-row{% if ordinary.title == 'The Trisagion' %} plan-row-penitential-hidden{% endif %}" data-plan-token="{{ ordinary.token }}" data-ordinary-title="{{ ordinary.title | e }}" data-ordinary-detailed-title="{{ (ordinary.detailed_title or '') | e }}"{% if ordinary.house_use_applied %} data-house-use-applied="true"{% endif %}{% if ordinary.type == 'custom' %} data-custom-title="{{ ordinary.title | e }}" data-custom-text="{{ ordinary.text | e }}" data-custom-id="{{ ordinary.id }}"{% endif %}{% if ordinary.title == 'The Trisagion' %} data-penitential-hidden="true"{% endif %}{% if lesson_kind %} data-lesson-kind="{{ lesson_kind }}" data-lesson-default="{{ (lesson_defaults.get(lesson_kind) or '') | e }}" data-lesson-custom="{{ (lesson_overrides.get(lesson_kind) or '') | e }}"{% endif %}{% if proper_key %} data-proper-key="{{ proper_key }}" data-proper-selected-id="{{ proper_selected_id }}"{% endif %}{% if is_offertory %} data-offertory-row data-offertory-sentence-id="{{ offertory_sentence_id or '' }}"{% endif %}{% if service_option_key %} data-service-option-key="{{ service_option_key }}" data-service-option-value="{{ service_option_value | e }}"{% endif %} draggable="{{ 'false' if ordinary.title == 'The Trisagion' else 'true' }}">
-			<td class="shared-table-select">
-				<input id="{{ checkbox_id }}" type="checkbox" name="ordinaries" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" value="{{ ordinary.token }}"{% if ordinary.default_order is not none %} data-default-order="{{ ordinary.default_order }}"{% endif %} {% if not ordinary.disabled %}checked{% endif %}>
-			</td>
-				<td>
-					<div class="plan-row-content">
-						<label class="plan-item" for="{{ checkbox_id }}">
-						<span class="plan-title">
-							{% if ordinary.title == 'The Kyrie' %}
-								Penitential Acclamation (Kyrie / Trisagion)
-							{% elif ordinary.detailed_title %}
-								{{ ordinary.detailed_title }}
-							{% else %}
-								{{ ordinary.title }}
-							{% endif %}
-							{% if lesson_kind %}
-							<span class="plan-lesson-override"{% if not lesson_overrides.get(lesson_kind) %} hidden{% endif %} data-lesson-indicator>Passage overridden</span>
-							{% endif %}
-							{% if proper_key %}
-							<span class="plan-lesson-override"{% if not proper_selected_id %} hidden{% endif %} data-proper-indicator>Proper overridden</span>
-							{% endif %}
-							{% if service_option_key %}
-							<span class="plan-lesson-override"{% if not service_option_indicator_value %} hidden{% endif %} data-service-option-indicator>Option set</span>
-							{% endif %}
-							{% if ordinary.house_use_applied %}
-							<span class="plan-lesson-override">House use applied</span>
-							{% elif ordinary.house_use_supporting_configured %}
-							<span class="plan-lesson-override">House use configured</span>
-							{% endif %}
-						</span>
-						{% if ordinary.text %}
-							{% if ordinary.type == 'custom' or ordinary.house_use_applied %}
-								<small>{{ ordinary.text | markdown_user | striptags | clean | truncate(200) }}</small>
-							{% else %}
-								<small>{{ ordinary.text | markdown_template | striptags | clean | truncate(200) }}</small>
-							{% endif %}
-							{% endif %}
-						</label>
-					</div>
-				</td>
-			<td class="shared-table-actions">
-				<div class="plan-row-actions">
-					{% if ordinary.type == 'custom' %}
-					<button class="plan-icon-button plan-row-action-icon" type="button" data-custom-edit aria-label="Edit {{ ordinary.title }}">{{ dropdown_item_icon('edit') }}</button>
-					<form class="plan-row-action-form" action="{{ url_for('main.service_delete_custom_element', service_id=service_id, custom_id=ordinary.id) }}" method="post" data-custom-delete onsubmit="return confirm('Remove this custom element from the service plan?')">
-						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-						<button class="plan-icon-button plan-row-action-icon plan-row-action-delete" type="submit" aria-label="Delete {{ ordinary.title }}">{{ dropdown_item_icon('delete') }}</button>
-					</form>
-					{% endif %}
-					{% if lesson_kind or proper_key or is_offertory or service_option_key %}
-					<button class="plan-icon-button plan-row-action-icon plan-row-action-options" type="button" data-service-option-edit aria-label="Set options for {{ ordinary.title }}">
-						<span class="plan-control-icon" aria-hidden="true">
-							<svg viewBox="0 0 24 24" focusable="false">
-								<circle cx="12" cy="12" r="3.1"></circle>
-								<path d="M12 2.9l1 .3.5 2.1a7.3 7.3 0 0 1 1.8.8l2-1 1.4 1.4-1 2a7.3 7.3 0 0 1 .8 1.8l2.1.5.3 1-.3 1-2.1.5a7.3 7.3 0 0 1-.8 1.8l1 2-1.4 1.4-2-1a7.3 7.3 0 0 1-1.8.8l-.5 2.1-1 .3-1-.3-.5-2.1a7.3 7.3 0 0 1-1.8-.8l-2 1-1.4-1.4 1-2a7.3 7.3 0 0 1-.8-1.8l-2.1-.5-.3-1 .3-1 2.1-.5a7.3 7.3 0 0 1 .8-1.8l-1-2 1.4-1.4 2 1a7.3 7.3 0 0 1 1.8-.8l.5-2.1 1-.3z"></path>
-							</svg>
-						</span>
-					</button>
-					{% endif %}
-				</div>
-			</td>
-				<td class="shared-table-actions plan-row-handle-cell">
-					<button class="plan-row-add-button" type="button" data-custom-add aria-label="Add custom element after {{ ordinary.title }}">
-						<span class="plan-control-icon plan-control-icon-add" aria-hidden="true">
-							<svg viewBox="0 0 24 24" focusable="false">
-								<path d="M12 5v14"></path>
-								<path d="M5 12h14"></path>
-							</svg>
-						</span>
-					</button>
-					<span class="plan-handle shared-table-handle" aria-hidden="true">
-						<span class="plan-control-icon plan-control-icon-handle">
-							<svg viewBox="0 0 24 24" focusable="false">
-								<path d="M12 3v18"></path>
-								<path d="M8.5 6.5L12 3l3.5 3.5"></path>
-								<path d="M8.5 17.5L12 21l3.5-3.5"></path>
-							</svg>
-						</span>
-					</span>
-				</td>
-			</tr>
-	{% endfor %}
+				{% include '_service_rows.html' %}
 			</tbody>
 		</table>
 		</div>
@@ -883,8 +647,12 @@
 		const planSaveError = document.querySelector('#plan-save-error')
 		const planList = document.querySelector('.plan-list')
 		const planPresetSelect = document.querySelector('[data-plan-preset-select]')
-		const kyriePlanRow = planList?.querySelector('.plan-row[data-ordinary-title="The Kyrie"]') || null
-		const trisagionPlanRow = planList?.querySelector('.plan-row[data-ordinary-title="The Trisagion"]') || null
+		let kyriePlanRow, trisagionPlanRow
+		const findPairedRows = () => {
+			kyriePlanRow = planList?.querySelector('.plan-row[data-ordinary-title="The Kyrie"]')
+			trisagionPlanRow = planList?.querySelector('.plan-row[data-ordinary-title="The Trisagion"]')
+		}
+		findPairedRows()
 		let draggedRow = null
 
 		const syncPenitentialRowInputs = () => {
@@ -1018,7 +786,6 @@
 			if (saver.conflict) return
 			document.querySelector('#save-problem').hidden = !message
 			planSaveError.textContent = message
-			planSaveError.style.display = message ? 'block' : 'none'
 		}
 
 		const saver = createServiceSaver({
@@ -1026,6 +793,30 @@
 			savePlan: () => runAutosave(),
 			saveCustom: () => runCustomAutosave(),
 			status: setSaveStatus,
+			applyHistory: data => {
+				// Keep the table and its delegated handlers. The server renders the
+				// same rows as initial load, including custom texts and option flags.
+				planList.innerHTML = data.rows
+				findPairedRows()
+				draggedRow = null
+				serviceOptionValues = data.service.service_option_values
+				lessonAlternateOptions = data.lesson_alternate_options
+				planServiceDate.value = data.service.service_date || ''
+				planMetaForm.elements.observance_handle.value = data.service.observance_handle
+				planMetaForm.elements.rite.value = data.service.rite
+				pageWrapper.dataset.serviceTitle = data.service.title
+				planObservanceDisplay.dataset.observanceTitle = data.service.title
+				planObservanceDisplay.innerHTML = data.observance
+				planSeasonDisplay.textContent = data.service.season || 'Auto-detect'
+				document.querySelector('#service-hints').innerHTML = data.hints
+				document.querySelector('.move-result').textContent = ''
+				shareButtons.forEach(button => button.style.display = data.can_share ? '' : 'none')
+				updatePlanInputs()
+				updatePlanPresetAvailability()
+				updatePcoPlanDefaults()
+				setPcoPanelVisibility()
+				markPcoUnsynced()
+			},
 			error: message => {
 				planSaveError.textContent = message
 				const modalError = document.querySelector('#custom-save-error')
@@ -1240,9 +1031,9 @@
 		}
 			const offertorySentenceOptions = {{ offertory_sentences | tojson }}
 			const offertoryDefaultLabel = {{ (offertory_default_label or '') | tojson }}
-			const lessonAlternateOptions = {{ lesson_alternate_options | tojson }}
+			let lessonAlternateOptions = {{ lesson_alternate_options | tojson }}
 			const serviceOptionMap = {{ service_option_definitions | tojson }}
-			const serviceOptionValues = {{ service_option_values | tojson }}
+			let serviceOptionValues = {{ service_option_values | tojson }}
 			const serviceRite = {{ (service.rite or rite) | tojson }}
 			const alternateRite =
 				serviceRite === 'Renewed Ancient Text'
