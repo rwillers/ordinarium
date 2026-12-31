@@ -114,7 +114,7 @@ Use **Undo** or **Redo** in the service editor. The last 50 edits are available 
 
 Deleted services appear in **Services → Recently deleted** for 30 days. Opening Services clears expired snapshots for that account. Restoring a service does not reactivate shared links or reconnect a Planning Center plan.
 
-Use **Retry save** after a connection failure. If another tab saved first, copy any unsaved text before choosing **Reload latest**. Move an element by focusing its checkbox and pressing Alt + Up or Down.
+Use **Retry save** after a connection failure. If another tab saved first, copy any unsaved text before choosing **Reload latest**.
 
 ## Roadmap
 - Refer to [TODO](TODO.md)

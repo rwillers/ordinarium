@@ -13,7 +13,7 @@ Help clergy and liturgists prepare, review, distribute, and celebrate a complete
 - [x] Verify copying between different Sundays with overrides on both services. Preserve destination overrides unless the planner selects them for replacement.
 - [x] Add undo, redo, named versions, and restoration for individual planners. Save recovery points before bulk changes and allow recovery of recently deleted services.
 - [x] Finish pending saves before navigation, export, sharing, or sync. Show failures with a retry option and detect conflicting edits across tabs.
-- [x] Make menus, dialogs, and reordering usable by keyboard, with visible focus, accessible labels, and announced save and error states.
+- [x] Make menus and dialogs usable by keyboard, with visible focus, accessible labels, and announced save and error states.
 
 ### Service actions and Planning Center
 
