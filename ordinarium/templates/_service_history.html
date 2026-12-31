@@ -3,14 +3,23 @@
 <input type="hidden" name="revision" value="{{ revision|default(0) }}">
 {% endmacro %}
 {% set history_url = url_for('main.service_history', service_id=service_id) %}
+{% macro history_icon(path) -%}
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ path }}"/></svg>
+{%- endmacro %}
 <div class="history-bar">
-	<form method="post" action="{{ history_url }}" data-history>
-		{{ history_fields() }}
-		<button class="plan-submit" name="action" value="undo" {% if not has_undo %}disabled{% endif %}>Undo</button>
-		<button class="plan-submit" name="action" value="redo" {% if not has_redo %}disabled{% endif %}>Redo</button>
-	</form>
-	<button type="button" class="plan-submit" id="show-versions">Versions</button>
 	<span id="save-feedback" role="status" aria-live="polite"></span>
+	<form method="post" action="{{ history_url }}" data-history aria-label="Edit history">
+		{{ history_fields() }}
+		<button class="history-action" name="action" value="undo" title="Undo" aria-label="Undo" {% if not has_undo %}disabled{% endif %}>
+			{{ history_icon('M9 5 3 11l6 6 M3 11h11a7 7 0 0 1 7 7v1') }}
+		</button>
+		<button class="history-action" name="action" value="redo" title="Redo" aria-label="Redo" {% if not has_redo %}disabled{% endif %}>
+			{{ history_icon('m15 5 6 6-6 6 M21 11H10a7 7 0 0 0-7 7v1') }}
+		</button>
+	</form>
+	<button type="button" class="history-action" id="show-versions" aria-haspopup="dialog" aria-controls="versions">
+		{{ history_icon('M3 4v5h5 M3.5 9a9 9 0 1 1 0 6 M12 7v5l3 2') }} Versions
+	</button>
 </div>
 <div id="save-problem" hidden>
 	<span id="plan-save-error" role="alert"></span>
@@ -18,8 +27,11 @@
 	<a class="plan-submit" id="reload-service" href="{{ url_for('main.service',service_id=service_id) }}" hidden>Reload latest</a>
 </div>
 <dialog class="template-dialog share-modal-card" id="versions" aria-labelledby="versions-heading">
-	<h3 id="versions-heading">Service versions</h3>
-	<p class="template-hint">Save a named copy of this service’s texts, order and settings. Undo keeps the last 50 changes. Named versions stay until the service is permanently deleted.</p>
+	<div class="versions-header">
+		<h3 id="versions-heading">Service versions</h3>
+		<button class="history-action" type="button" aria-label="Close" title="Close" data-close-versions>{{ history_icon('M6 6l12 12 M18 6 6 18') }}</button>
+	</div>
+	<p class="template-hint">Save this service’s texts, order and settings. Undo covers 50 edits. Named versions stay until the service is permanently deleted.</p>
 	<form action="{{ history_url }}" method="post" data-history class="version-save">
 		{{ history_fields() }}
 		<label class="plan-field"><span>Version name</span>
@@ -27,13 +39,13 @@
 		</label>
 		<button class="plan-submit primary-action" name="action" value="name">Save version</button>
 	</form>
+	<h4>Saved versions</h4>
 	{% for version in versions %}
 	<form action="{{ history_url }}" method="post" data-history class="version-row">
 		{{ history_fields() }}
 		<input type="hidden" name="version_id" value="{{ version.id }}">
-		<div><strong>{{ version.label }}</strong><small>{{ version.created_at }} UTC</small></div>
-		<button class="plan-submit" name="action" value="restore">Restore</button>
+		<div><strong>{{ version.label }}</strong><small><time datetime="{{ version.created_at|replace(' ', 'T') }}Z">{{ version.created_at }} UTC</time></small></div>
+		<button class="plan-submit" name="action" value="restore" aria-label="Restore {{ version.label }}">Restore</button>
 	</form>
-	{% else %}<p class="template-hint">No named versions yet.</p>{% endfor %}
-	<div class="review-actions"><button class="plan-submit" type="button" data-close-versions>Close</button></div>
+	{% else %}<p class="template-hint">No versions saved yet.</p>{% endfor %}
 </dialog>
