@@ -248,10 +248,8 @@
 	<div id="service-hints">{% include '_service_hints.html' %}</div>
 	<div class="plan-list-wrapper"{% if not service.service_date %} data-plan-locked="true"{% endif %}>
 		<p class="plan-locked-message"{% if service.service_date %} style="display: none;"{% endif %}>Service date is set when the service is created. Create a dated service to enable the full plan.</p>
-		<p class="move-help" id="move-help">To reorder with the keyboard, focus an element’s checkbox and press Alt + ↑ or Alt + ↓.</p>
-		<div class="move-result" role="status" aria-live="polite"></div>
 		<div class="shared-table-wrap">
-		<table aria-describedby="move-help" class="shared-table plan-list-table{% if not service.service_date %} is-disabled{% endif %}">
+		<table class="shared-table plan-list-table{% if not service.service_date %} is-disabled{% endif %}">
 			<thead>
 				<tr>
 					<th class="shared-table-select">Include?</th>
@@ -809,7 +807,6 @@
 				planObservanceDisplay.innerHTML = data.observance
 				planSeasonDisplay.textContent = data.service.season || 'Auto-detect'
 				document.querySelector('#service-hints').innerHTML = data.hints
-				document.querySelector('.move-result').textContent = ''
 				shareButtons.forEach(button => button.style.display = data.can_share ? '' : 'none')
 				updatePlanInputs()
 				updatePlanPresetAvailability()
@@ -913,28 +910,6 @@
 		updatePlanPresetAvailability()
 
 		if (planList) {
-			planList.addEventListener('keydown', event => {
-				if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
-				if (!event.target.matches('input[type="checkbox"]') || !planServiceDate.value) return
-				const row = event.target.closest('.plan-row')
-				const rows = [...planList.querySelectorAll('.plan-row[draggable="true"]')]
-				const index = rows.indexOf(row)
-				if (index < 0) return
-				event.preventDefault()
-				const down = event.key === 'ArrowDown'
-				const next = index + (down ? 1 : -1)
-				const result = document.querySelector('.move-result')
-				if (!rows[next]) {
-					result.textContent = down ? 'Already last.' : 'Already first.'
-					return
-				}
-				const last = rows[next] === kyriePlanRow && trisagionPlanRow ? trisagionPlanRow : rows[next]
-				planList.insertBefore(row, down ? last.nextSibling : rows[next])
-				if (row === kyriePlanRow && trisagionPlanRow) row.after(trisagionPlanRow)
-				event.target.focus()
-				result.textContent = (row.dataset.ordinaryTitle || 'Element') + ' moved to position ' + (next + 1) + ' of ' + rows.length + '.'
-				scheduleAutosave()
-			})
 			planList.addEventListener('dragstart', (event) => {
 				const row = event.target.closest('.plan-row')
 				if (!row) {

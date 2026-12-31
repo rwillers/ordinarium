@@ -3049,8 +3049,6 @@ button.history-action:is(:hover, :focus-visible):enabled { background: var(--ban
 .deleted-services { margin-top: 24px; }
 .deleted-services summary { cursor: pointer; color: var(--wine); font-size: 1.25em; }
 #page .deleted-services .template-hint { margin-block: 16px; }
-.move-help, .move-result { color: var(--muted); font: 14px/1.45 var(--header-font-family); }
-.move-result:not(:empty) { margin-block: 10px; }
 #custom-save-error { color: var(--status-error-color); font: 15px/1.45 var(--header-font-family); }
 #page .plan-row:focus-within { background: var(--rubric-tint-subtle-color); }
 .sync-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0; }
