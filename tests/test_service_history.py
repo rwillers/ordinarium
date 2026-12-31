@@ -140,7 +140,7 @@ def test_custom_undo_delete_and_recovery(
     assert "Recently deleted (" not in client.get("/services").text
 
 
-def test_copy_undo_recovers_item_links(app, auth_client, service_factory):
+def test_copy_and_undo_preserve_latest_publication(app, auth_client, service_factory):
     import re
 
     client, owner = auth_client
@@ -157,6 +157,23 @@ def test_copy_undo_recovers_item_links(app, auth_client, service_factory):
     preview = client.post(path, data=data)
     data["revision"] = re.search(r'name="revision" value="([^"]+)"', preview.text)[1]
     assert client.post(path, data=data).status_code == 302
+    with app.app_context():
+        db = get_db()
+        assert (
+            db.execute(
+                "select pco_item_id from service_pco_item_links where service_id=102"
+            ).fetchone()[0]
+            == "existing"
+        )
+        assert "links" not in json.loads(
+            db.execute(
+                "select snapshot from service_history where service_id=102"
+            ).fetchone()[0]
+        )
+        db.execute(
+            "update service_pco_item_links set pco_item_id='latest' where service_id=102"
+        )
+        db.commit()
     assert (
         client.post(
             "/service/102/history", data={"action": "undo", "revision": 1}
@@ -170,7 +187,7 @@ def test_copy_undo_recovers_item_links(app, auth_client, service_factory):
                 "select pco_item_id from service_pco_item_links where service_id=102"
             )
             .fetchone()[0]
-            == "existing"
+            == "latest"
         )
 
 

@@ -56,11 +56,17 @@ def test_review_requires_current_plan_and_confirmation(plan):
     assert calls[0]["reviewed"]["remote"] == remote
 
 
-def test_batch_requires_confirmation_for_exact_request(plan):
+def test_batch_requires_confirmation_for_exact_request(plan, app):
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "insert into service_pco_item_links(service_id,ordinarium_token,pco_item_id) values (501,'custom:999','abc')"
+        )
+        db.commit()
     client, _, calls = plan
     path = "/services/pco/batch-sync"
     payload = {
-        "rows": [{"service_id": 501, "mode": "reset_linked"}],
+        "rows": [{"service_id": 501, "mode": "sync_linked"}],
         "pco_plan_tz_offset": "0",
         "pco_plan_time": "10:00",
     }
@@ -73,19 +79,61 @@ def test_batch_requires_confirmation_for_exact_request(plan):
     assert not calls
 
 
-def test_reordering_flags_only_linked_removals():
-    from ordinarium.pco_preview import compare
+def test_remote_text_edit_requires_specific_confirmation(plan, app, monkeypatch):
+    client, remote, calls = plan
+    monkeypatch.setattr(
+        "ordinarium.pco_sync._load_service_plan",
+        lambda *_: (
+            {"service_date": "2099-01-04", "revision": 0},
+            [{"token": "text:1", "title": "Collect", "text": "Original"}],
+        ),
+    )
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "insert into service_pco_item_links(service_id,ordinarium_token,pco_item_id,last_content_hash) values (501,'text:1','abc','previous')"
+        )
+        db.commit()
+    remote[0]["attributes"] = {"title": "Collect", "html_details": "PCO edit"}
 
-    remote = [
-        {"id": "linked", "attributes": {"title": "Reading"}},
-        {"id": "outside", "attributes": {"title": "Hymn"}},
-    ]
-    links = [
-        {"ordinarium_token": "text:1", "pco_item_id": "linked", "last_position": 1}
-    ]
-    payloads = [{"token": "text:1", "position": 0, "payload": {"data": remote[0]}}]
-    result = compare(501, "sync_linked", remote, links, payloads)
-    assert result["destructive"] and result["rebuild"]
-    assert result["groups"]["Keep in plan"] == ["Hymn"]
-    assert result["groups"]["Remove from plan"] == ["Reading"]
-    assert result["groups"]["Add to plan"] == ["Reading"]
+    def submit(**data):
+        return client.post(
+            "/service/501/pco/sync", data=data, headers={"Accept": "application/json"}
+        ).json
+
+    review = submit()
+    assert review["preview"]["conflicts"]
+    assert review["preview"]["groups"]["Update in plan"] == ["Collect"]
+    assert submit(review_token=review["review_token"])["changed"]
+    assert not calls
+    assert (
+        submit(review_token=review["review_token"], confirm_removals="yes")[
+            "sync_status"
+        ]
+        == "success"
+    )
+
+
+def test_publishing_and_disconnect_respect_worker_lock(plan, app):
+    from ordinarium.pco_batch_jobs import (
+        claim_pco_service_sync,
+        release_pco_service_sync,
+    )
+    import time
+
+    client, _, calls = plan
+    path = "/service/501/pco/sync"
+    headers = {"Accept": "application/json"}
+    review = client.post(path, headers=headers).json
+    with app.app_context():
+        assert claim_pco_service_sync(501, "worker", int(time.time()) + 180)
+    form = {"review_token": review["review_token"]}
+    assert client.post(path, headers=headers, data=form).status_code == 409
+    assert client.post("/service/501/pco/unlink", headers=headers).status_code == 409
+    assert not calls
+    with app.app_context():
+        assert release_pco_service_sync(501, "worker")
+    assert (
+        client.post(path, headers=headers, data=form).json["sync_status"] == "success"
+    )
+    assert len(calls) == 1

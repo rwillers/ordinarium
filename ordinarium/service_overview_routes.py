@@ -189,13 +189,13 @@ def register_service_overview_routes(bp):
                     pco_link.get("last_synced_at"),
                     pco_link.get("last_sync_status"),
                 )
-                status_label = "Synced"
+                status_label = "Published"
                 status_icon = "synced"
                 if sync_state == "failed":
-                    status_label = "Last sync failed"
+                    status_label = "Publication failed"
                     status_icon = "unsynced"
                 elif sync_state == "unsynced":
-                    status_label = "Unsynced changes"
+                    status_label = "Unpublished changes"
                     status_icon = "unsynced"
                 service["pco_status"] = {
                     "state": sync_state,
@@ -517,14 +517,6 @@ def register_service_overview_routes(bp):
                 if "custom" in fields
                 else []
             )
-            links = (
-                db.fetch_all(
-                    "select ordinarium_token,pco_item_id from service_pco_item_links where service_id=? order by id",
-                    (target_id,),
-                )
-                if "custom" in fields or "order" in fields
-                else []
-            )
             targets.append(
                 dict(
                     id=target_id,
@@ -533,12 +525,6 @@ def register_service_overview_routes(bp):
                         [dict(payload, id=target_id)], long_date=True
                     )[0],
                     custom=[dict(c) for c in custom],
-                    links=[
-                        dict(link)
-                        for link in links
-                        if "order" in fields
-                        or link["ordinarium_token"].startswith("custom:")
-                    ],
                 )
             )
         snapshot = json.dumps(

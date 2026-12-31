@@ -111,27 +111,25 @@
 			<h3 id="pco-modal-title">Planning Center</h3>
 			{% if pco_link %}
 				<p>
-					Linked to
-					<a href="https://services.planningcenteronline.com/plans/{{ pco_link.pco_plan_id }}" target="_blank" rel="noopener">{{ pco_link.pco_plan_title or 'a plan' }}</a>{% if pco_link.pco_service_type_name %} in {{ pco_link.pco_service_type_name }}{% endif %}.
+					<strong>{{ pco_link.pco_plan_title or 'Linked plan' }}</strong>{% if pco_link.pco_service_type_name %} in {{ pco_link.pco_service_type_name }}{% endif %}.
 				</p>
-				{% if pco_link.last_synced_at %}
-					<p>Last sync: <span data-sync-datetime="{{ pco_link.last_synced_at }}"></span>{% if pco_link.last_sync_status %} ({{ pco_link.last_sync_status }}){% endif %}</p>
+				{% if pco_link.last_synced_at and pco_link.last_sync_status == 'success' %}
+					<p>Last published: <span data-sync-datetime="{{ pco_link.last_synced_at }}"></span></p>
 				{% endif %}
 				{% if pco_link.last_sync_error %}
-					<p class="plan-error">Last sync error: {{ pco_link.last_sync_error }}</p>
+					<p class="plan-error">Publication error: {{ pco_link.last_sync_error }}</p>
 				{% endif %}
-				<p class="template-hint">Review the item changes before sending them to Planning Center.</p>
+				<p class="template-hint">Publish the liturgy from Ordinarium. Items added separately in Planning Center stay in the plan. You’ll review changes before publishing.</p>
 				<form class="sync-actions" action="{{ url_for('main.service_pco_sync', service_id=service_id) }}" method="post">
 					<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-					<button class="plan-submit primary-action" name="pco_sync_mode" value="delta">Sync changes</button>
-					<button class="plan-submit" name="pco_sync_mode" value="adopt">Import additional items</button>
+					<button class="plan-submit primary-action" name="pco_sync_mode" value="delta">Review and publish</button>
+					<a class="plan-submit" href="https://services.planningcenteronline.com/plans/{{ pco_link.pco_plan_id }}" target="_blank" rel="noopener">Open in Planning Center</a>
 				</form>
-				<p class="template-hint">Import brings unmatched plan items into this service as custom elements before syncing.</p>
 				<details class="sync-advanced">
-					<summary>Advanced actions</summary>
+					<summary>Advanced options</summary>
 					<form action="{{ url_for('main.service_pco_sync', service_id=service_id) }}" method="post">
 						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-						<button class="plan-submit" name="pco_sync_mode" value="reset">Replace plan contents</button>
+						<button class="plan-submit" name="pco_sync_mode" value="reset">Replace entire plan contents</button>
 						<p class="template-hint">Delete all items in the linked plan and recreate them from this service.</p>
 					</form>
 					<form action="{{ url_for('main.service_pco_unlink', service_id=service_id) }}" method="post" onsubmit="return confirm('Disconnect this service? The plan will remain in Planning Center.')">
@@ -141,13 +139,13 @@
 					</form>
 				</details>
 			{% else %}
-				<p>Link this service to a Planning Center plan to enable sync.</p>
+				<p>Link this service to a Planning Center plan to publish its liturgy.</p>
 				<div class="pco-link-toggle" role="tablist" aria-label="Link mode">
 					<button class="pco-link-option is-active" type="button" data-pco-link-mode="existing">Link existing plan</button>
 					<button class="pco-link-option" type="button" data-pco-link-mode="create">Create plan</button>
 				</div>
 				<div class="plan-inline-fields" data-pco-link-forms>
-					<form class="plan-field" action="{{ url_for('main.service_pco_link', service_id=service_id) }}" method="post" data-pco-link-form="existing" onsubmit="return confirm('Link ' + this.elements.pco_plan_id.selectedOptions[0].textContent + '? No items will sync yet.')">
+					<form class="plan-field" action="{{ url_for('main.service_pco_link', service_id=service_id) }}" method="post" data-pco-link-form="existing" onsubmit="return confirm('Link ' + this.elements.pco_plan_id.selectedOptions[0].textContent + '? You can review the items before publishing.')">
 						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 						<input type="hidden" name="mode" value="existing">
 						<input type="hidden" name="pco_service_type_name" data-pco-service-type-name>
@@ -219,12 +217,12 @@
 				data-pco-sync-state="{{ pco_sync_state or '' }}"
 				data-pco-sync-at="{{ pco_sync_at or '' }}"
 			>
-				<button class="pco-sync-icon-button" type="button" data-pco-manage aria-label="Planning Center sync status">
-					<span class="pco-sync-icon-label">PCO sync</span>
+				<button class="pco-sync-icon-button" type="button" data-pco-manage aria-label="Planning Center publication status">
+					<span class="pco-sync-icon-label">Planning Center</span>
 					<span class="pco-sync-icon" data-pco-sync-icon aria-hidden="true"></span>
 				</button>
 				<div class="pco-sync-tooltip" role="status">
-					<div class="pco-sync-label">PCO sync</div>
+					<div class="pco-sync-label">Planning Center</div>
 					<p class="pco-sync-status" data-pco-sync-status></p>
 				</div>
 			</span>
@@ -1266,17 +1264,17 @@
 			}
 			let message = 'Not linked'
 			if (effectiveState === 'failed') {
-				message = 'Sync failed'
+				message = 'Publication failed'
 			} else if (effectiveState === 'synced') {
-				message = 'Synced'
+				message = 'Published'
 			} else if (effectiveState === 'unsynced') {
-				message = 'Unsynced changes'
+				message = 'Unpublished changes'
 			}
 			if (syncedAt) {
 				const formatted = formatSyncDate(syncedAt)
 				if (formatted) {
-					message = effectiveState === 'unsynced'
-						? `${message} (last sync ${formatted})`
+					message = effectiveState !== 'synced'
+						? `${message} (last published ${formatted})`
 						: `${message} ${formatted}`
 				}
 			}

@@ -4,7 +4,7 @@ FEATURE_ADMIN = "admin"
 FEATURE_PCO_SYNC = "pco_sync"
 FEATURE_LABELS = {
     FEATURE_ADMIN: "Admin access",
-    FEATURE_PCO_SYNC: "PCO sync",
+    FEATURE_PCO_SYNC: "Planning Center",
 }
 
 

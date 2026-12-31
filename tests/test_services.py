@@ -428,7 +428,7 @@ def test_service_copy_elements_overwrites_targets_and_preserves_metadata(
                 "select count(*) from service_pco_item_links where service_id=?",
                 (target_id,),
             ).fetchone()[0]
-            == 0
+            == 1
         )
         second_custom_count = db.execute(
             "select count(*) from service_custom_elements where service_id=?",
@@ -794,9 +794,9 @@ def test_service_pco_modal_shows_sync_button_when_unsynced(
     response = client.get(f"/service/{service_id}")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert "Sync changes" in html
-    assert "Import additional items" in html
-    assert "Replace plan contents" in html
+    assert "Review and publish" in html
+    assert "Import additional items" not in html
+    assert "Replace entire plan contents" in html
     assert "Disconnect" in html
 
 
@@ -838,9 +838,9 @@ def test_service_pco_modal_shows_linked_item_actions_when_synced(
     response = client.get(f"/service/{service_id}")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert "Sync changes" in html
-    assert "Import additional items" in html
-    assert "Replace plan contents" in html
+    assert "Review and publish" in html
+    assert "Import additional items" not in html
+    assert "Replace entire plan contents" in html
     assert "Disconnect" in html
 
 
@@ -1345,7 +1345,13 @@ def test_service_pco_sync_route_passes_requested_sync_mode(
     )
 
     monkeypatch.setattr("ordinarium.pco_sync.list_plan_items", lambda *_: [])
-    for mode in ("adopt", "reset"):
+    assert (
+        client.post(
+            f"/service/{service_id}/pco/sync", data={"pco_sync_mode": "adopt"}
+        ).status_code
+        == 400
+    )
+    for mode in ("delta", "reset"):
         preview = client.post(
             f"/service/{service_id}/pco/sync",
             data={"pco_sync_mode": mode},
@@ -1364,7 +1370,7 @@ def test_service_pco_sync_route_passes_requested_sync_mode(
         assert response.status_code == 200
 
     assert calls == [
-        (service_id, "type-1", "plan-1", "adopt"),
+        (service_id, "type-1", "plan-1", "delta"),
         (service_id, "type-1", "plan-1", "reset"),
     ]
 

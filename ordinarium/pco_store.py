@@ -301,6 +301,9 @@ def upsert_service_pco_link(
         ) values (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         on conflict(service_id) do update set
           pco_service_type_id=excluded.pco_service_type_id,
+          last_synced_at=case when pco_plan_id=excluded.pco_plan_id and pco_service_type_id=excluded.pco_service_type_id then last_synced_at end,
+          last_sync_status=case when pco_plan_id=excluded.pco_plan_id and pco_service_type_id=excluded.pco_service_type_id then last_sync_status end,
+          last_sync_error=case when pco_plan_id=excluded.pco_plan_id and pco_service_type_id=excluded.pco_service_type_id then last_sync_error end,
           pco_service_type_name=excluded.pco_service_type_name,
           pco_plan_id=excluded.pco_plan_id,
           pco_plan_title=excluded.pco_plan_title,
@@ -428,13 +431,13 @@ def update_service_pco_sync_status(
         db,
         """
         update service_pco_links set
-          last_synced_at=?,
+          last_synced_at=case when ?='success' then ? else last_synced_at end,
           last_sync_status=?,
           last_sync_error=?,
           updated_at=CURRENT_TIMESTAMP
         where service_id=?
         """,
-        (synced_at, status, error, service_id),
+        (status, synced_at, status, error, service_id),
     )
 
 

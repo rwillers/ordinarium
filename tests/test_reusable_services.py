@@ -181,7 +181,8 @@ def test_options_only_copy_keeps_custom_elements_and_plan_links(
     data = {"service_ids": "102", "selective": "1"}
     assert client.post(path, data=data).status_code == 400
     default_preview = client.post(path, data={"service_ids": "102"})
-    assert "Disconnect 1 Planning Center" in default_preview.text
+    assert "Planning Center plan and published item links" in default_preview.text
+    assert "Disconnect" not in default_preview.text
     data["fields"] = "service_option_values"
     preview = client.post(path, data=data)
     assert "Disconnect" not in preview.text

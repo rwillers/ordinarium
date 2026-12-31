@@ -95,19 +95,10 @@ def test_item_marker_reconciles_provider_success_before_link_write(
     service_id = service_factory(user_id=user_id, service_id=912)
     remote_items = []
     creates = []
-    payloads = [
-        {
-            "token": "text:collect",
-            "position": 0,
-            "content_hash": "hash-1",
-            "payload": {
-                "data": {
-                    "type": "Item",
-                    "attributes": {"title": "Collect", "html_details": "<p>Text</p>"},
-                }
-            },
-        }
-    ]
+    with app.app_context():
+        payloads = pco_sync.build_pco_item_payloads(
+            [{"token": "text:collect", "title": "Collect", "text": "Text"}]
+        )
     monkeypatch.setattr(pco_sync, "list_plan_items", lambda *_args: list(remote_items))
 
     def create(*args):

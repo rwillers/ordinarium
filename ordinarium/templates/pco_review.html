@@ -4,7 +4,7 @@
 <div id="page">
 	<div class="copy-review">
 		<h2>Review Planning Center changes</h2>
-		<p>Check the plan and item lists before syncing. No changes have been sent.</p>
+		<p>Check the plan and item lists before publishing. No changes have been sent.</p>
 		{% if changed %}<p role="alert" class="review-warning">The review expired, the plan changed or confirmation was missing. Review the latest changes below.</p>{% endif %}
 		<form method="post" action="{{ url_for('main.service_pco_sync', service_id=service_id) }}">
 			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

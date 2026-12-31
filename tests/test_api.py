@@ -182,9 +182,9 @@ def test_home_page_shows_pco_status_for_upcoming_services(
     assert response.status_code == 200
     body = response.data.decode("utf-8")
 
-    assert "PCO sync" in body
-    assert "Synced" in body
-    assert "Last sync failed" in body
+    assert "Planning Center" in body
+    assert "Published" in body
+    assert "Publication failed" in body
     assert "Not linked" in body
     assert str(third_id) in body
 
@@ -205,7 +205,7 @@ def test_home_page_shows_not_connected_when_pco_feature_enabled(
     assert response.status_code == 200
     body = response.data.decode("utf-8")
 
-    assert "PCO sync" in body
+    assert "Planning Center" in body
     assert "Not connected" in body
 
 

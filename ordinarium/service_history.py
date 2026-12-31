@@ -26,7 +26,6 @@ FIELDS = (
     "revision",
 )
 CUSTOM = ("id", "title", "text", "created_at", "stable_token")
-LINKS = ("ordinarium_token", "pco_item_id", "last_content_hash", "last_position")
 
 
 def _pairs(columns):
@@ -35,10 +34,7 @@ def _pairs(columns):
 
 SNAPSHOT = f"""json_object({_pairs(FIELDS)},
     'custom', (select json_group_array(json_object({_pairs(CUSTOM)}))
-               from service_custom_elements where service_id=s.id and user_id=s.user_id),
-    'plan', (select pco_plan_id from service_pco_links where service_id=s.id),
-    'links', (select json_group_array(json_object({_pairs(LINKS)}))
-              from service_pco_item_links where service_id=s.id))"""
+               from service_custom_elements where service_id=s.id and user_id=s.user_id))"""
 INSERT = "insert into service_history(user_id,service_id,kind,label,snapshot) "
 
 
@@ -144,27 +140,19 @@ def history_context(db, owner, service_id):
     }
 
 
-def _restore_children(owner, service_id, entry, skip_links=False):
-    statements = []
-    for table, key, columns in (
-        ("service_custom_elements", "custom", CUSTOM),
-        ("service_pco_item_links", "links", LINKS),
-    ):
-        if key == "links" and skip_links:
-            continue
-        statements.append(SQL(f"delete from {table} where service_id=?", (service_id,)))
-        prefix = "service_id,user_id" if key == "custom" else "service_id"
-        values = "h.service_id,h.user_id" if key == "custom" else "h.service_id"
-        extracts = ",".join(f"json_extract(j.value,'$.{col}')" for col in columns)
-        statements.append(
-            SQL(
-                f"""insert into {table}({prefix},{','.join(columns)})
-            select {values},{extracts} from service_history h,json_each(h.snapshot,'$.{key}') j
+def _restore_custom(owner, service_id, entry):
+    # Publication records describe remote state, even for older snapshots
+    # which also contained item links. Only restore local service content.
+    extracts = ",".join(f"json_extract(j.value,'$.{col}')" for col in CUSTOM)
+    return [
+        SQL("delete from service_custom_elements where service_id=?", (service_id,)),
+        SQL(
+            f"""insert into service_custom_elements(service_id,user_id,{','.join(CUSTOM)})
+            select h.service_id,h.user_id,{extracts} from service_history h,json_each(h.snapshot,'$.custom') j
             where h.user_id=? and h.service_id=? and h.id=?""",
-                (owner, service_id, entry),
-            )
-        )
-    return statements
+            (owner, service_id, entry),
+        ),
+    ]
 
 
 def history_response(db, owner, service_id, revision):
@@ -253,19 +241,7 @@ def register_history_routes(bp):
                     (*(snapshot[key] for key in columns), service_id, owner),
                 )
             )
-            plan = db.fetch_one(
-                "select pco_plan_id from service_pco_links where service_id=?",
-                (service_id,),
-            )
-            statements.extend(
-                _restore_children(
-                    owner,
-                    service_id,
-                    row["id"],
-                    skip_links=(plan["pco_plan_id"] if plan else None)
-                    != snapshot["plan"],
-                )
-            )
+            statements.extend(_restore_custom(owner, service_id, row["id"]))
             if action != "restore":
                 statements.append(
                     SQL(
@@ -310,7 +286,7 @@ def register_history_routes(bp):
                     f"insert into services(id,user_id,{columns}) select service_id,user_id,{values} from service_history where id=? and user_id=? and kind='deleted'",
                     (entry, owner),
                 ),
-                *_restore_children(owner, service_id, entry, skip_links=True),
+                *_restore_custom(owner, service_id, entry),
                 SQL(
                     "update services set revision=revision+1 where id=? and user_id=?",
                     (service_id, owner),

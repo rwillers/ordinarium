@@ -90,13 +90,13 @@ def register_page_routes(bp):
                         pco_link.get("last_synced_at"),
                         pco_link.get("last_sync_status"),
                     )
-                    status_label = "Synced"
+                    status_label = "Published"
                     status_icon = "synced"
                     if sync_state == "failed":
-                        status_label = "Last sync failed"
+                        status_label = "Publication failed"
                         status_icon = "unsynced"
                     elif sync_state == "unsynced":
-                        status_label = "Unsynced changes"
+                        status_label = "Unpublished changes"
                         status_icon = "unsynced"
                     service["pco_status"] = {
                         "state": sync_state,

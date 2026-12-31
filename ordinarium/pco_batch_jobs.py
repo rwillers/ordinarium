@@ -271,7 +271,7 @@ def exhaust_pco_batch_sync_row(job_id, row_id, user_id, db=None):
         "service_id": row["service_id"],
         "mode": row["mode"],
         "status": BATCH_ROW_FAILED,
-        "error": "Planning Center sync retries were exhausted.",
+        "error": "Planning Center publication retries were exhausted.",
     }
     return complete_pco_batch_sync_row(
         job_id,

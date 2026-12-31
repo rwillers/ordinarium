@@ -9,19 +9,19 @@ Help clergy and liturgists prepare, review, distribute, and celebrate a complete
 ### Copying and recovery
 
 - [x] Let planners choose what to copy when creating a service or overwriting future services. Select order, enabled and disabled elements, liturgical options, and custom elements by default. Make lesson overrides, proper overrides, and the offertory sentence opt-in.
-- [x] Preview changes before overwriting each destination. Explain which date-specific choices will be preserved or replaced and flag any custom elements or Planning Center (PCO) item links that will be removed.
+- [x] Preview changes before overwriting each destination. Explain which date-specific choices will be preserved or replaced and flag removed custom elements while preserving Planning Center publication records.
 - [x] Verify copying between different Sundays with overrides on both services. Preserve destination overrides unless the planner selects them for replacement.
 - [x] Add undo, redo, named versions, and restoration for individual planners. Save recovery points before bulk changes and allow recovery of recently deleted services.
-- [x] Finish pending saves before navigation, export, sharing, or sync. Show failures with a retry option and detect conflicting edits across tabs.
+- [x] Finish pending saves before navigation, export, sharing, or publishing. Show failures with a retry option and detect conflicting edits across tabs.
 - [x] Make menus and dialogs usable by keyboard, with visible focus, accessible labels, and announced save and error states.
 
 ### Service actions and Planning Center
 
 - [x] Evaluate whether to move the PCO sync approach to Planning Center’s newly launched MCP server, including its [Services write tools](https://www.planningcenter.com/changelog/global/new-mcp-write-tools-for-services).
-- [x] Use consistent actions in the service editor’s Actions menu, PCO sync dialog, and the Services table’s row and bulk menus.
-- [x] Offer **Create plan** and **Link existing plan** for unlinked services. Make **Sync changes** the primary action for linked services.
-- [x] Explain that **Import additional items** brings unmatched PCO items into Ordinarium. Group **Replace plan contents** and **Disconnect** under advanced actions and explain their different effects.
-- [x] Preview additions, changes, preserved items, and removals for each plan before single or batch sync. Require explicit confirmation before replacing plan contents.
+- [x] Use consistent actions in the service editor’s Actions menu, Planning Center dialog, and the Services table’s row and bulk menus.
+- [x] Offer **Create plan** and **Link existing plan** for unlinked services. Make **Review and publish** the primary action for linked services.
+- [x] Publish one way. Preserve independently created items and update managed items in place. Limit whole-plan replacement to a single service under **Advanced options**.
+- [x] Preview additions, changes, preserved items, and removals for each plan before publishing one or more services. Require explicit confirmation before replacing plan contents.
 
 ## Phase 2 — Speed up weekly preparation
 
@@ -46,8 +46,8 @@ Help clergy and liturgists prepare, review, distribute, and celebrate a complete
 
 - [ ] Keep Plan for structure and metadata. Add **Edit liturgy** to open existing option dialogs from the rendered text, change prayers and alternate wording, and edit custom elements in context.
 - [ ] Explain liturgical options and relevant rubrics where planners make decisions.
-- [ ] Add **Review service** before sharing, exporting, or syncing. Check for missing texts, unresolved variables, empty custom elements, incompatible options, unintended omissions, and incomplete Scripture retrieval.
-- [ ] Flag readings that differ from the lectionary, overrides retained after date changes, and unsynced PCO changes. Link each issue to the relevant control and allow planners to acknowledge intentional local practice.
+- [ ] Add **Review service** before sharing, exporting, or publishing. Check for missing texts, unresolved variables, empty custom elements, incompatible options, unintended omissions, and incomplete Scripture retrieval.
+- [ ] Flag readings that differ from the lectionary, overrides retained after date changes, and unpublished liturgy changes. Link each issue to the relevant control and allow planners to acknowledge intentional local practice.
 
 ## Phase 4 — Prepare for worship and distribution
 
