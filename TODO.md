@@ -17,11 +17,11 @@ Help clergy and liturgists prepare, review, distribute, and celebrate a complete
 
 ### Service actions and Planning Center
 
-- [ ] Evaluate whether to move the PCO sync approach to Planning Center’s newly launched MCP server, including its [Services write tools](https://www.planningcenter.com/changelog/global/new-mcp-write-tools-for-services).
-- [ ] Use consistent actions in the service editor’s Actions menu, PCO sync dialog, and the Services table’s row and bulk menus.
-- [ ] Offer **Create plan** and **Link existing plan** for unlinked services. Make **Sync changes** the primary action for linked services.
-- [ ] Explain that **Import additional items** brings unmatched PCO items into Ordinarium. Group **Replace plan contents** and **Disconnect** under advanced actions and explain their different effects.
-- [ ] Preview additions, changes, preserved items, and removals for each plan before single or batch sync. Require explicit confirmation before replacing plan contents.
+- [x] Evaluate whether to move the PCO sync approach to Planning Center’s newly launched MCP server, including its [Services write tools](https://www.planningcenter.com/changelog/global/new-mcp-write-tools-for-services).
+- [x] Use consistent actions in the service editor’s Actions menu, PCO sync dialog, and the Services table’s row and bulk menus.
+- [x] Offer **Create plan** and **Link existing plan** for unlinked services. Make **Sync changes** the primary action for linked services.
+- [x] Explain that **Import additional items** brings unmatched PCO items into Ordinarium. Group **Replace plan contents** and **Disconnect** under advanced actions and explain their different effects.
+- [x] Preview additions, changes, preserved items, and removals for each plan before single or batch sync. Require explicit confirmation before replacing plan contents.
 
 ## Phase 2 — Speed up weekly preparation
 

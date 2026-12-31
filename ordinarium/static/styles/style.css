@@ -3025,3 +3025,15 @@ dialog.template-dialog::backdrop { background: var(--overlay-background-color); 
 .move-result:not(:empty) { margin-block: 10px; }
 #custom-save-error { color: var(--status-error-color); font: 15px/1.45 var(--header-font-family); }
 #page .plan-row:focus-within { background: var(--rubric-tint-subtle-color); }
+.sync-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0; }
+.sync-advanced, .sync-review, #page .sync-review + .review-actions {
+	margin-block: 20px;
+	border-top: 1px solid var(--rule);
+	padding-top: 18px;
+}
+.sync-advanced summary, .sync-review summary { color: var(--wine); cursor: pointer; font: 500 16px/1.5 var(--header-font-family); }
+.sync-advanced form, .sync-review details, .sync-review + .auth-toggle { margin-top: 14px; }
+.sync-review { overflow-wrap: anywhere; }
+#page .sync-advanced .template-hint { margin-top: 8px; }
+#page .sync-review h3 { margin: 0 0 8px; }
+#page .review-warning { color: var(--wine); }

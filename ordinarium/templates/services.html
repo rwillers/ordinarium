@@ -28,7 +28,7 @@
 					aria-expanded="false"
 					aria-controls="service-pco-batch-modal"
 					{% if pco_connected %}data-bulk-submit disabled{% else %}disabled title="Connect Planning Center in Settings first."{% endif %}
-				>PCO sync</button>
+				>Planning Center</button>
 				{% endif %}
 				<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
 				{% endif %}
@@ -72,9 +72,9 @@
 					data-service-season="{{ service.season or '' }}"
 					data-pco-linked="{{ '1' if pco_link else '0' }}"
 					data-pco-service-type-id="{{ pco_link.pco_service_type_id if pco_link else '' }}"
-					data-pco-service-type-name="{{ pco_link.pco_service_type_name if pco_link else '' }}"
+					data-pco-service-type-name="{{ (pco_link.pco_service_type_name or "") if pco_link else '' }}"
 					data-pco-plan-id="{{ pco_link.pco_plan_id if pco_link else '' }}"
-					data-pco-plan-title="{{ pco_link.pco_plan_title if pco_link else '' }}"
+					data-pco-plan-title="{{ (pco_link.pco_plan_title or "") if pco_link else '' }}"
 					data-pco-sync-state="{{ service.pco_status.state if service.pco_status else '' }}"
 					data-pco-sync-label="{{ service.pco_status.label if service.pco_status else '' }}"
 				>
@@ -108,6 +108,9 @@
 						) %}
 							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service', service_id=service.id) }}">{{ dropdown_item_icon('edit') }}Edit</a>
 							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_view', service_id=service.id) }}">{{ dropdown_item_icon('view') }}View</a>
+							{% if pco_enabled and pco_connected %}
+							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service', service_id=service.id, planning_center=1) }}">Planning Center</a>
+							{% endif %}
 							<form action="{{ url_for('main.service_delete', service_id=service.id) }}" method="post" onsubmit="return confirm('Delete this service? You can restore deleted services for 30 days. Sharing and Planning Center links will be removed.')">
 								<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 								<button class="dropdown-menu-item dropdown-menu-delete" type="submit" role="menuitem">{{ dropdown_item_icon('delete') }}Delete</button>
@@ -336,7 +339,7 @@
 		<div class="share-modal-backdrop" data-service-pco-batch-close></div>
 		<div class="share-modal-card service-pco-batch-card" role="dialog" aria-modal="true" aria-labelledby="service-pco-batch-title">
 			<h3 id="service-pco-batch-title">Batch Planning Center sync</h3>
-			<p>Choose how each selected upcoming service should sync to Planning Center.</p>
+			<p>Choose an action for each date, then review all plans. Import brings unmatched plan items into Ordinarium. Replacement deletes existing plan items.</p>
 			<p class="plan-field">
 				<label>
 					<span>Default time for newly created plans</span>
@@ -394,10 +397,11 @@
 					<td><span class="service-pco-batch-status" data-batch-result-status>Pending</span></td>
 				</tr>
 			</template>
+			<div id="batch-review" tabindex="-1" hidden></div>
 			<div class="service-pco-batch-results" id="service-pco-batch-results" style="display: none;"></div>
 			<div class="plan-custom-actions">
 				<button class="plan-submit" type="button" data-service-pco-batch-close>Close</button>
-				<button class="plan-submit pco-sync-button" type="button" id="service-pco-batch-run">Sync selected<span class="pco-sync-spinner" aria-hidden="true"></span></button>
+				<button class="plan-submit primary-action pco-sync-button" type="button" id="service-pco-batch-run">Review changes<span class="pco-sync-spinner" aria-hidden="true"></span></button>
 			</div>
 		</div>
 	</div>
@@ -1037,18 +1041,18 @@
 		select.innerHTML = ''
 		const options = linked
 			? [
-				{ value: 'sync_linked', label: 'Sync linked items' },
-				{ value: 'adopt_linked', label: 'Adopt PCO items' },
-				{ value: 'reset_linked', label: 'Reset PCO items' },
-				{ value: 'link_existing', label: 'Adopt different existing' },
-				{ value: 'reset_existing', label: 'Reset different existing' },
-				{ value: 'create_new', label: 'Create new' },
+				{ value: 'sync_linked', label: 'Sync changes' },
+				{ value: 'adopt_linked', label: 'Import additional items' },
+				{ value: 'reset_linked', label: 'Replace plan contents' },
+				{ value: 'link_existing', label: 'Link and import from another plan' },
+				{ value: 'reset_existing', label: 'Replace another plan' },
+				{ value: 'create_new', label: 'Create plan' },
 				{ value: 'skip', label: 'Skip' },
 			]
 			: [
-				{ value: 'link_existing', label: 'Adopt existing' },
-				{ value: 'reset_existing', label: 'Reset existing' },
-				{ value: 'create_new', label: 'Create new' },
+				{ value: 'link_existing', label: 'Link and import items' },
+				{ value: 'reset_existing', label: 'Link and replace contents' },
+				{ value: 'create_new', label: 'Create plan' },
 				{ value: 'skip', label: 'Skip' },
 			]
 		options.forEach((item) => {
@@ -1690,7 +1694,20 @@
 		document.body.classList.add('is-modal-open')
 	}
 
+	const batchReview = document.querySelector('#batch-review')
+	let reviewedBatch = null
+	function clearReview() {
+		if (!batchReview) return
+		reviewedBatch = null
+		batchReview.hidden = true
+		batchReview.replaceChildren()
+		pcoBatchRunButton.firstChild.textContent = 'Review changes'
+	}
+	pcoBatchModal?.addEventListener('change', event => {
+		if (!batchReview.contains(event.target)) clearReview()
+	})
 	const closePcoBatchModal = () => {
+		clearReview()
 		if (!pcoBatchModal) {
 			return
 		}
@@ -1797,14 +1814,21 @@
 				setPcoBatchError('Select at least one upcoming service.')
 				return
 			}
-			const hasReset = rows.some((row) => row.mode === 'reset_linked' || row.mode === 'reset_existing')
-			const confirmed = window.confirm(
-				hasReset
-					? 'Reset will delete all Planning Center plan items for affected plans and recreate them from Ordinarium. Other selected rows will sync or adopt according to their selected mode. Continue?'
-					: 'This will sync linked Planning Center items. Adopt modes will import unmatched Planning Center items as custom elements before syncing. Continue?'
-			)
-			if (!confirmed) {
+			if (rows.every(row => row.mode === 'skip')) {
+				setPcoBatchError('Choose an action for at least one service.')
 				return
+			}
+			const requestData = {
+				rows,
+				pco_plan_time: pcoBatchDefaultTimeInput?.value || '10:00',
+				pco_plan_tz_offset: String(new Date().getTimezoneOffset()),
+			}
+			const key = JSON.stringify(requestData)
+			if (reviewedBatch?.key === key) {
+				const consent = batchReview.querySelector('[name=confirm_removals]')
+				if (consent && !consent.reportValidity()) return
+				requestData.review_token = reviewedBatch.token
+				requestData.confirm_removals = Boolean(consent?.checked)
 			}
 			pcoBatchRunButton.disabled = true
 			pcoBatchRunButton.classList.add('is-loading')
@@ -1816,15 +1840,21 @@
 						'Content-Type': 'application/json',
 						...csrfHeaders,
 					},
-					body: JSON.stringify({
-						rows,
-						pco_plan_time: pcoBatchDefaultTimeInput?.value || '10:00',
-						pco_plan_tz_offset: String(new Date().getTimezoneOffset()),
-					}),
+					body: JSON.stringify(requestData),
 				})
 				const payload = await response.json().catch(() => ({}))
+				clearReview()
 				if (!response.ok || !payload.ok) {
 					setPcoBatchError(payload?.error || 'Batch sync failed.')
+					return
+				}
+				if (payload.review_token) {
+					reviewedBatch = { key, token: payload.review_token }
+					pcoBatchResults.style.display = 'none'
+					batchReview.innerHTML = payload.review_html
+					batchReview.hidden = false
+					pcoBatchRunButton.firstChild.textContent = 'Confirm sync'
+					batchReview.focus()
 					return
 				}
 				let finalPayload = payload

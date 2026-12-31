@@ -794,10 +794,10 @@ def test_service_pco_modal_shows_sync_button_when_unsynced(
     response = client.get(f"/service/{service_id}")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert "Sync linked items" in html
-    assert "Adopt PCO items" in html
-    assert "Reset PCO items" in html
-    assert "Remove link" in html
+    assert "Sync changes" in html
+    assert "Import additional items" in html
+    assert "Replace plan contents" in html
+    assert "Disconnect" in html
 
 
 def test_service_pco_modal_shows_linked_item_actions_when_synced(
@@ -838,10 +838,10 @@ def test_service_pco_modal_shows_linked_item_actions_when_synced(
     response = client.get(f"/service/{service_id}")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert "Sync linked items" in html
-    assert "Adopt PCO items" in html
-    assert "Reset PCO items" in html
-    assert "Remove link" in html
+    assert "Sync changes" in html
+    assert "Import additional items" in html
+    assert "Replace plan contents" in html
+    assert "Disconnect" in html
 
 
 def test_service_pco_prefill_uses_raw_observance_title(
@@ -1261,7 +1261,7 @@ def test_service_pco_sync_route_stores_delta_item_links(
     monkeypatch.setattr(
         "ordinarium.pco_sync._load_service_plan",
         lambda *_args: (
-            {"id": service_id},
+            {"id": service_id, "revision": 0, "service_date": "2099-01-04"},
             [{"token": "text:1", "title": "Collect", "text": "Route sync text."}],
         ),
     )
@@ -1271,8 +1271,13 @@ def test_service_pco_sync_route_stores_delta_item_links(
         lambda *_args: {"data": {"id": "created-route-item"}},
     )
 
+    preview = client.post(
+        f"/service/{service_id}/pco/sync", headers={"Accept": "application/json"}
+    )
+    assert preview.json["preview"]["groups"]["Add to plan"]
     response = client.post(
         f"/service/{service_id}/pco/sync",
+        data={"review_token": preview.json["review_token"]},
         headers={"Accept": "application/json"},
     )
 
@@ -1330,6 +1335,7 @@ def test_service_pco_sync_route_passes_requested_sync_mode(
         service_type_id,
         plan_id,
         sync_mode="delta",
+        reviewed=None,
     ):
         calls.append((service_id_arg, service_type_id, plan_id, sync_mode))
         return {"synced_at": "2099-05-01T10:00:00", "item_count": 0}
@@ -1338,10 +1344,21 @@ def test_service_pco_sync_route_passes_requested_sync_mode(
         "ordinarium.service_pco_routes.sync_service_plan", fake_sync_service_plan
     )
 
+    monkeypatch.setattr("ordinarium.pco_sync.list_plan_items", lambda *_: [])
     for mode in ("adopt", "reset"):
-        response = client.post(
+        preview = client.post(
             f"/service/{service_id}/pco/sync",
             data={"pco_sync_mode": mode},
+            headers={"Accept": "application/json"},
+        )
+        assert preview.json["review_token"]
+        response = client.post(
+            f"/service/{service_id}/pco/sync",
+            data={
+                "pco_sync_mode": mode,
+                "review_token": preview.json["review_token"],
+                "confirm_removals": "yes",
+            },
             headers={"Accept": "application/json"},
         )
         assert response.status_code == 200

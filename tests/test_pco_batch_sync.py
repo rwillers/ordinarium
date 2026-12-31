@@ -1,5 +1,7 @@
 import time
 
+import pytest
+
 from ordinarium.db import get_db
 from ordinarium.pco_client import PcoApiError
 
@@ -18,7 +20,18 @@ def _enable_pco_feature(app, user_id):
         db.commit()
 
 
+@pytest.fixture(autouse=True)
+def mock_plan_reads(monkeypatch):
+    monkeypatch.setattr("ordinarium.pco_sync.list_plan_items", lambda *_: [])
+
+
 def _post_batch_sync_and_wait(client, payload):
+    review = client.post("/services/pco/batch-sync", json=payload)
+    assert review.status_code == 200, review.text
+    assert review.json["review_html"]
+    payload = dict(
+        payload, review_token=review.json["review_token"], confirm_removals=True
+    )
     response = client.post(
         "/services/pco/batch-sync",
         json=payload,
@@ -237,6 +250,7 @@ def test_services_pco_batch_sync_handles_mixed_modes(
         service_type_id,
         plan_id,
         sync_mode="delta",
+        reviewed=None,
     ):
         sync_calls.append((service_id, service_type_id, plan_id, sync_mode))
         return {"synced_at": "2099-01-01T10:00:00", "item_count": 1}
@@ -282,14 +296,12 @@ def test_services_pco_batch_sync_handles_mixed_modes(
     assert (303, "type-override", "plan-override", "adopt") in sync_calls
     with app.app_context():
         db = get_db()
-        links = db.execute(
-            """
+        links = db.execute("""
             select service_id, pco_service_type_id, pco_plan_id, last_sync_status
             from service_pco_links
             where service_id in (301, 302, 303)
             order by service_id
-            """
-        ).fetchall()
+            """).fetchall()
         link_map = {row["service_id"]: row for row in links}
         assert link_map[301]["pco_plan_id"] == "plan-linked"
         assert link_map[301]["last_sync_status"] == "success"
@@ -345,6 +357,7 @@ def test_services_pco_batch_sync_passes_adopt_and_reset_modes(
         service_type_id,
         plan_id,
         sync_mode="delta",
+        reviewed=None,
     ):
         sync_calls.append((service_id, service_type_id, plan_id, sync_mode))
         return {"synced_at": "2099-02-01T10:00:00", "item_count": 1}
@@ -387,9 +400,9 @@ def test_services_pco_batch_sync_rejects_duplicate_plan_targets(
     _enable_pco_feature(app, user_id)
     service_factory(user_id=user_id, service_id=401, service_date="2099-02-01")
     service_factory(user_id=user_id, service_id=402, service_date="2099-02-08")
-    _queued, payload = _post_batch_sync_and_wait(
-        client,
-        {
+    response = client.post(
+        "/services/pco/batch-sync",
+        json={
             "rows": [
                 {
                     "service_id": 401,
@@ -408,21 +421,17 @@ def test_services_pco_batch_sync_rejects_duplicate_plan_targets(
             "pco_plan_tz_offset": "0",
         },
     )
-    assert payload["ok"] is True
-    assert payload["status"] == "succeeded"
-    assert payload["summary"] == {"total": 2, "success": 0, "failed": 2, "skipped": 0}
-    for row in payload["results"]:
-        assert row["status"] == "failed"
-        assert "same Planning Center plan" in row["error"]
+    assert response.status_code == 400
+    assert "same Planning Center plan" in response.json["error"]
 
 
 def test_services_pco_batch_sync_limits_to_upcoming(app, auth_client, service_factory):
     client, user_id = auth_client
     _enable_pco_feature(app, user_id)
     service_factory(user_id=user_id, service_id=501, service_date="2000-01-01")
-    _queued, payload = _post_batch_sync_and_wait(
-        client,
-        {
+    response = client.post(
+        "/services/pco/batch-sync",
+        json={
             "rows": [
                 {
                     "service_id": 501,
@@ -434,11 +443,8 @@ def test_services_pco_batch_sync_limits_to_upcoming(app, auth_client, service_fa
             "pco_plan_tz_offset": "0",
         },
     )
-    assert payload["ok"] is True
-    assert payload["status"] == "succeeded"
-    assert payload["summary"] == {"total": 1, "success": 0, "failed": 1, "skipped": 0}
-    assert payload["results"][0]["status"] == "failed"
-    assert "not upcoming" in payload["results"][0]["error"]
+    assert response.status_code == 400
+    assert "not upcoming" in response.json["error"]
 
 
 def test_services_pco_batch_sync_create_new_imports_selected_template(
@@ -476,6 +482,7 @@ def test_services_pco_batch_sync_create_new_imports_selected_template(
         service_type_id,
         plan_id,
         sync_mode="delta",
+        reviewed=None,
     ):
         calls.append(
             ("sync_service_plan", service_id, service_type_id, plan_id, sync_mode)

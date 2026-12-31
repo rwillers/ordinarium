@@ -118,3 +118,9 @@ Use **Retry save** after a connection failure. If another tab saved first, copy 
 
 ## Roadmap
 - Refer to [TODO](TODO.md)
+
+## Reviewing Planning Center sync
+
+With Planning Center connected, open **Planning Center** in a service’s Actions menu. Create or link a plan for an unlinked service. For a linked plan, choose **Sync changes** or **Import additional items**. Import converts unmatched plan items into local custom elements and adopts the plan order before syncing. **Advanced actions** includes replacement and disconnection. Disconnecting leaves the remote plan intact.
+
+For multiple dates, select upcoming services and choose **Planning Center → Review changes**. Expand each group to inspect item titles. Confirm only after checking removals, including any linked items recreated to change their order. If the plan or service changes, review again. See the [sync decision and limitations](docs/planning-center-sync.md).

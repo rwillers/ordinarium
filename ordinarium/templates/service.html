@@ -22,6 +22,9 @@
 						<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_export_docx', service_id=service_id) }}">Export to Word</a>
 						<button class="dropdown-menu-item" role="menuitem" type="button" data-share-url="{{ url_for('main.service_share', service_id=service_id) }}"{% if not can_share %} style="display: none;"{% endif %}>Share service link</button>
 						<button class="dropdown-menu-item" role="menuitem" type="button" data-service-copy-open{% if not copy_target_services %} disabled title="No eligible future services."{% endif %}>Copy elements to...</button>
+						{% if pco_connected %}
+						<button class="dropdown-menu-item" role="menuitem" type="button" id="pco-action">Planning Center</button>
+						{% endif %}
 						<a class="dropdown-menu-item service-header-actions-item-mobile-only" role="menuitem" href="{{ url_for('main.services') }}">Back to services</a>
 					{% endcall %}
 					<a class="button service-header-back-desktop" href="{{ url_for('main.services') }}">Back to services</a>
@@ -117,35 +120,34 @@
 				{% if pco_link.last_sync_error %}
 					<p class="plan-error">Last sync error: {{ pco_link.last_sync_error }}</p>
 				{% endif %}
-				<div class="auth-actions">
+				<p class="template-hint">Review the item changes before sending them to Planning Center.</p>
+				<form class="sync-actions" action="{{ url_for('main.service_pco_sync', service_id=service_id) }}" method="post">
+					<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+					<button class="plan-submit primary-action" name="pco_sync_mode" value="delta">Sync changes</button>
+					<button class="plan-submit" name="pco_sync_mode" value="adopt">Import additional items</button>
+				</form>
+				<p class="template-hint">Import brings unmatched plan items into this service as custom elements before syncing.</p>
+				<details class="sync-advanced">
+					<summary>Advanced actions</summary>
 					<form action="{{ url_for('main.service_pco_sync', service_id=service_id) }}" method="post">
 						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-						<input type="hidden" name="pco_sync_mode" value="delta">
-						<button class="plan-submit" type="submit">Sync linked items</button>
+						<button class="plan-submit" name="pco_sync_mode" value="reset">Replace plan contents</button>
+						<p class="template-hint">Delete all items in the linked plan and recreate them from this service.</p>
 					</form>
-					<form action="{{ url_for('main.service_pco_sync', service_id=service_id) }}" method="post" onsubmit="return confirm('Adopt unmatched Planning Center items as custom elements in this service?');">
+					<form action="{{ url_for('main.service_pco_unlink', service_id=service_id) }}" method="post" onsubmit="return confirm('Disconnect this service? The plan will remain in Planning Center.')">
 						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-						<input type="hidden" name="pco_sync_mode" value="adopt">
-						<button class="plan-submit" type="submit">Adopt PCO items</button>
+						<button class="plan-submit" type="submit">Disconnect</button>
+						<p class="template-hint">Remove the connection and leave the plan intact.</p>
 					</form>
-					<form action="{{ url_for('main.service_pco_sync', service_id=service_id) }}" method="post" onsubmit="return confirm('Reset will delete all Planning Center plan items for this plan and recreate them from Ordinarium. This cannot be automatically reversed. Continue?');">
-						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-						<input type="hidden" name="pco_sync_mode" value="reset">
-						<button class="plan-submit" type="submit">Reset PCO items</button>
-					</form>
-					<form action="{{ url_for('main.service_pco_unlink', service_id=service_id) }}" method="post" onsubmit="return confirm('Remove the Planning Center link for this service?');">
-						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-						<button class="plan-submit" type="submit">Remove link</button>
-					</form>
-				</div>
+				</details>
 			{% else %}
 				<p>Link this service to a Planning Center plan to enable sync.</p>
 				<div class="pco-link-toggle" role="tablist" aria-label="Link mode">
-					<button class="pco-link-option is-active" type="button" data-pco-link-mode="existing">Link existing</button>
-					<button class="pco-link-option" type="button" data-pco-link-mode="create">Create new</button>
+					<button class="pco-link-option is-active" type="button" data-pco-link-mode="existing">Link existing plan</button>
+					<button class="pco-link-option" type="button" data-pco-link-mode="create">Create plan</button>
 				</div>
 				<div class="plan-inline-fields" data-pco-link-forms>
-					<form class="plan-field" action="{{ url_for('main.service_pco_link', service_id=service_id) }}" method="post" data-pco-link-form="existing">
+					<form class="plan-field" action="{{ url_for('main.service_pco_link', service_id=service_id) }}" method="post" data-pco-link-form="existing" onsubmit="return confirm('Link ' + this.elements.pco_plan_id.selectedOptions[0].textContent + '? No items will sync yet.')">
 						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 						<input type="hidden" name="mode" value="existing">
 						<input type="hidden" name="pco_service_type_name" data-pco-service-type-name>
@@ -163,9 +165,9 @@
 							<button class="plan-icon-button" type="button" data-pco-plan-refresh aria-label="Refresh plans">↻</button>
 						</div>
 						<small class="plan-field-value" data-pco-plan-status>Choose a service type to load plans for this service date.</small>
-						<button class="plan-submit" type="submit">Link plan</button>
+						<button class="plan-submit" type="submit">Link existing plan</button>
 					</form>
-					<form class="plan-field" action="{{ url_for('main.service_pco_link', service_id=service_id) }}" method="post" data-pco-link-form="create" style="display: none;">
+					<form class="plan-field" action="{{ url_for('main.service_pco_link', service_id=service_id) }}" method="post" data-pco-link-form="create" onsubmit="return confirm('Create and link ' + this.elements.pco_plan_title.value + ' on ' + this.elements.pco_plan_date.value + ' at ' + this.elements.pco_plan_time.value + '? You can review item changes separately after linking.')" style="display: none;">
 						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 						<input type="hidden" name="mode" value="create">
 						<input type="hidden" name="pco_service_type_name" data-pco-service-type-name>
@@ -185,7 +187,7 @@
 					<input type="time" name="pco_plan_time" value="{{ default_service_time }}" required>
 					<input type="hidden" name="pco_series_title" value="{{ service.season or '' }}">
 					<input type="hidden" name="pco_plan_tz_offset" value="">
-					<button class="plan-submit" type="submit">Create and link</button>
+					<button class="plan-submit" type="submit">Create plan</button>
 				</form>
 			</div>
 			{% endif %}
@@ -764,6 +766,19 @@
 			document.body.classList.add('is-modal-open')
 		}
 
+		document.querySelector('#pco-action')?.addEventListener('click', () => {
+			closeServiceDropdownMenus()
+			openPcoModal()
+		})
+		window.addEventListener('DOMContentLoaded', () => {
+			const url = new URL(window.location.href)
+			if (pcoModal && url.searchParams.get('planning_center') === '1') {
+				url.searchParams.delete('planning_center')
+				history.replaceState(history.state, '', url)
+				pcoManageButtons[0]?.focus()
+				openPcoModal()
+			}
+		})
 		const closePcoModal = () => {
 			if (!pcoModal) {
 				return
