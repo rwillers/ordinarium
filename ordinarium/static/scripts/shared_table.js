@@ -3,8 +3,11 @@ const sharedTableSorting = () => {
 	if (!tables.length) {
 		return
 	}
-	const compareValues = (aValue, bValue, direction, isDate) => {
-		if (isDate) {
+	const compareValues = (aValue, bValue, direction, sortKey) => {
+		if (sortKey === 'id') {
+			return direction === 'asc' ? aValue - bValue : bValue - aValue
+		}
+		if (sortKey === 'date') {
 			const aTime = aValue ? Date.parse(aValue) : 0
 			const bTime = bValue ? Date.parse(bValue) : 0
 			return direction === 'asc' ? aTime - bTime : bTime - aTime
@@ -40,7 +43,7 @@ const sharedTableSorting = () => {
 				const cellB = rowB.children[columnIndex]
 				const valueA = cellA?.dataset.sortValue || cellA?.textContent?.trim() || ''
 				const valueB = cellB?.dataset.sortValue || cellB?.textContent?.trim() || ''
-				return compareValues(valueA, valueB, direction, sortKey === 'date')
+				return compareValues(valueA, valueB, direction, sortKey)
 			})
 			const tbody = table.querySelector('tbody')
 			rows.forEach((row) => tbody.appendChild(row))
