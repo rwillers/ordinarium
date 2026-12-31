@@ -1,6 +1,11 @@
+from .infrastructure import DatabaseStatement
 from .plan_tokens import parse_json_object, parse_plan_tokens
 from .service_defaults import DEFAULT_RITE
-from .service_store import blank_service_payload, create_service, update_service_columns
+from .service_store import (
+    blank_service_payload,
+    service_insert_statement,
+    service_update_statement,
+)
 
 
 def load_service_copy_source(db, source_id, user_id):
@@ -35,7 +40,7 @@ def load_service_copy_source(db, source_id, user_id):
     )
     return {
         "service": dict(source),
-        "custom_rows": custom_rows,
+        "custom_rows": [dict(row) for row in custom_rows],
         "order_tokens": parse_plan_tokens(source["text_order"]),
         "disabled_tokens": parse_plan_tokens(source["text_disabled"]),
         "lesson_overrides": parse_json_object(source["lesson_overrides"]),
@@ -49,70 +54,129 @@ def service_copy_rite(source_copy):
     return source_copy["service"].get("rite") or DEFAULT_RITE
 
 
-def create_service_from_copy(db, user_id, source_copy, base_payload):
+COPY_FIELDS = {
+    "order": "Order of elements",
+    "enabled": "Enabled and disabled elements",
+    "service_option_values": "Liturgical options",
+    "custom": "Custom elements",
+    "lesson_overrides": "Lesson overrides",
+    "proper_overrides": "Proper overrides",
+    "offertory_sentence_id": "Offertory sentence",
+}
+REUSABLE = ("order", "enabled", "service_option_values", "custom")
+
+
+def template_configuration(source):
+    return {
+        "service": {"rite": service_copy_rite(source)},
+        "order_tokens": source["order_tokens"],
+        "disabled_tokens": source["disabled_tokens"],
+        "service_option_values": source["service_option_values"],
+        "custom_rows": [
+            {key: row[key] for key in ("id", "title", "text")}
+            for row in source["custom_rows"]
+        ],
+    }
+
+
+def create_service_from_copy(db, user_id, source_copy, base_payload, fields):
     payload = blank_service_payload(user_id, service_copy_rite(source_copy))
     payload.update(base_payload)
-    new_service_id = create_service(db, payload)
-    _apply_source_copy(db, user_id, source_copy, new_service_id, payload)
+    new_service_id = db.allocate_id("services")
+    db.batch(
+        configuration_statements(
+            db, user_id, source_copy, new_service_id, payload, fields, new=True
+        )
+    )
     return new_service_id
 
 
-def overwrite_service_from_copy(db, user_id, source_copy, target_id, target_payload):
-    db.execute(
-        """
-        delete from service_custom_elements
-        where service_id=? and user_id=?
-        """,
-        (target_id, user_id),
-    )
-    db.execute(
-        "delete from service_pco_item_links where service_id=?",
-        (target_id,),
-    )
-    _apply_source_copy(db, user_id, source_copy, target_id, target_payload)
-
-
-def _apply_source_copy(db, user_id, source_copy, target_id, payload):
-    custom_id_map = _copy_custom_elements(
-        db, user_id, source_copy["custom_rows"], target_id
-    )
-    payload["text_order"] = _remap_tokens(source_copy["order_tokens"], custom_id_map)
-    payload["text_disabled"] = _remap_tokens(
-        source_copy["disabled_tokens"], custom_id_map
-    )
-    payload["lesson_overrides"] = source_copy["lesson_overrides"]
-    payload["offertory_sentence_id"] = source_copy["offertory_sentence_id"]
-    payload["proper_overrides"] = source_copy["proper_overrides"]
-    payload["service_option_values"] = source_copy["service_option_values"]
-    update_service_columns(db, target_id, payload)
-
-
-def _copy_custom_elements(db, user_id, custom_rows, target_id):
-    custom_id_map = {}
-    for row in custom_rows:
-        custom_id = db.allocate_id("service_custom_elements")
-        db.execute(
-            """
-            insert into service_custom_elements (id, service_id, user_id, title, text)
-            values (?, ?, ?, ?, ?)
-            """,
-            (custom_id, target_id, user_id, row["title"], row["text"]),
-        )
-        custom_id_map[row["id"]] = custom_id
-    return custom_id_map
-
-
-def _remap_tokens(tokens, custom_id_map):
-    remapped = []
-    for token in tokens:
+def _merge_tokens(db, rite, standard_tokens, positions, id_map, order):
+    # Custom positions and visibility travel with their elements.
+    standard = [t for t in standard_tokens if not t.startswith("custom:")]
+    if (
+        order
+        and not standard_tokens
+        and any(t.startswith("custom:") for t in positions)
+    ):
+        # Expand implicit rite order before inserting positioned custom elements.
+        standard = [
+            f"text:{row['id']}"
+            for row in db.fetch_all(
+                "select id from texts where type='ordinarium' and filter_type='rite' and filter_content=? order by default_order",
+                (rite,),
+            )
+        ]
+    for index, token in enumerate(positions):
         if token.startswith("custom:"):
-            try:
-                old_id = int(token.split(":", 1)[1])
-            except (IndexError, ValueError):
-                continue
-            new_id = custom_id_map.get(old_id)
-            if new_id:
-                remapped.append(f"custom:{new_id}")
-            continue
-        remapped.append(token)
-    return remapped
+            mapped = id_map.get(token) if id_map is not None else token
+            if mapped:
+                standard.insert(index, mapped)
+    return standard
+
+
+def configuration_statements(
+    db, user_id, source, target_id, payload, fields, new=False
+):
+    statements = []
+    id_map = {}
+    if "custom" in fields:
+        if not new:
+            statements.append(
+                DatabaseStatement(
+                    "delete from service_custom_elements where service_id=? and user_id=?",
+                    (target_id, user_id),
+                )
+            )
+        # Keep each insert within D1's 100 bound parameters.
+        rows = source["custom_rows"]
+        for start in range(0, len(rows), 20):
+            chunk = rows[start : start + 20]
+            values = []
+            for row in chunk:
+                custom_id = db.allocate_id("service_custom_elements")
+                values.extend(
+                    (custom_id, target_id, user_id, row["title"], row["text"])
+                )
+                id_map[f"custom:{row['id']}"] = f"custom:{custom_id}"
+            statements.append(
+                DatabaseStatement(
+                    "insert into service_custom_elements (id, service_id, user_id, title, text) values "
+                    + ", ".join(["(?, ?, ?, ?, ?)"] * len(chunk)),
+                    values,
+                )
+            )
+
+    if not new and ("order" in fields or "custom" in fields):
+        sql = "delete from service_pco_item_links where service_id=?"
+        if "order" not in fields:
+            sql += " and ordinarium_token like 'custom:%'"
+        statements.append(DatabaseStatement(sql, (target_id,)))
+
+    for choice, column, tokens in (
+        ("order", "text_order", "order_tokens"),
+        ("enabled", "text_disabled", "disabled_tokens"),
+    ):
+        if choice in fields or "custom" in fields:
+            target = parse_plan_tokens(payload[column])
+            payload[column] = _merge_tokens(
+                db,
+                service_copy_rite(source),
+                source[tokens] if choice in fields else target,
+                source[tokens] if "custom" in fields else target,
+                id_map if "custom" in fields else None,
+                order=choice == "order",
+            )
+    for key in (
+        "lesson_overrides",
+        "offertory_sentence_id",
+        "proper_overrides",
+        "service_option_values",
+    ):
+        if key in fields:
+            payload[key] = source[key]
+    if new:
+        statements.insert(0, service_insert_statement(target_id, payload))
+    else:
+        statements.append(service_update_statement(target_id, payload))
+    return statements

@@ -8,9 +8,9 @@ Help clergy and liturgists prepare, review, distribute, and celebrate a complete
 
 ### Copying and recovery
 
-- [ ] Let planners choose what to copy when creating a service or overwriting future services. Select order, enabled and disabled elements, liturgical options, and custom elements by default. Make lesson overrides, proper overrides, and the offertory sentence opt-in.
-- [ ] Preview changes for each destination. Explain which date-specific choices will be preserved or replaced and flag any custom elements or Planning Center (PCO) item links that will be removed.
-- [ ] Verify copying between different Sundays with overrides on both services. The current [copy logic](ordinarium/service_copy.py) transfers overrides even though the dialog says destination services keep their propers.
+- [x] Let planners choose what to copy when creating a service or overwriting future services. Select order, enabled and disabled elements, liturgical options, and custom elements by default. Make lesson overrides, proper overrides, and the offertory sentence opt-in.
+- [x] Preview changes before overwriting each destination. Explain which date-specific choices will be preserved or replaced and flag any custom elements or Planning Center (PCO) item links that will be removed.
+- [x] Verify copying between different Sundays with overrides on both services. Preserve destination overrides unless the planner selects them for replacement.
 - [ ] Add undo, redo, named versions, and restoration for individual planners. Save recovery points before bulk changes and allow recovery of recently deleted services.
 - [ ] Finish pending saves before navigation, export, sharing, or sync. Show failures with a retry option and detect conflicting edits across tabs.
 - [ ] Make menus, dialogs, and reordering usable by keyboard, with visible focus, accessible labels, and announced save and error states.
@@ -25,7 +25,8 @@ Help clergy and liturgists prepare, review, distribute, and celebrate a complete
 
 ## Phase 2 — Speed up weekly preparation
 
-- [ ] Save named whole-service templates and parish defaults, including rite, order, enabled elements, liturgical options, Eucharistic Prayer, custom texts and positions, time, PCO service type and template, and export preferences.
+- [x] Save named templates with rite, order, enabled elements, liturgical options, custom texts and positions. Choose an account default for each rite and apply a template to one or several dates.
+- [ ] Extend templates with parish-wide defaults, time, PCO service type and template, and export preferences.
 - [ ] Resolve the observance, readings, collects, and seasonal material for each new date. Let planners review exceptions before creating services.
 - [ ] Add seasonal presets for parish customs during Advent, Lent, Easter, and other seasons.
 - [ ] Show planned and unplanned Sundays, feasts, and holy days on the calendar. Generate recurring services for a month or season using different templates for different service times.

@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% set page_layout = 'workspace' %}
+{% block content %}
+<div id="page">
+	<h2>Review changes</h2>
+	{% if changed %}<p role="alert">A service changed since your last review. Check these changes again before copying.</p>{% endif %}
+	<p>Copy from service #{{ service_id }} &middot; {{ source.service.rite }}</p>
+	<p><strong>Replace</strong> &middot; {% for key in fields %}{{ copy_fields[key] }}{{ ', ' if not loop.last }}{% endfor %}</p>
+	<p><strong>Keep</strong> &middot; Date, observance, title and plan connection{% for key in copy_fields if key not in fields %}, {{ copy_fields[key] | lower }}{% endfor %}</p>
+	{% if 'custom' in fields %}<p>Incoming custom elements &middot; {% for item in source.custom_rows %}{{ item.title or 'Untitled' }}{{ ', ' if not loop.last }}{% else %}None{% endfor %}</p>{% endif %}
+	<form method="post" action="{{ url_for('main.service_copy_elements', service_id=service_id) }}">
+		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+		<input type="hidden" name="revision" value="{{ revision }}">
+		{% for key in fields %}<input type="hidden" name="fields" value="{{ key }}">{% endfor %}
+		{% for target in targets %}
+		<section>
+			<input type="hidden" name="service_ids" value="{{ target.id }}">
+			<h3>{{ target.payload.service_date }} &middot; {{ target.payload.title or 'Untitled service' }} (#{{ target.id }})</h3>
+			{% for key in ('lesson_overrides','proper_overrides','offertory_sentence_id') %}
+			<div>{{ copy_fields[key] }} &middot; {% if key not in fields %}Keep current value{% elif source[key] == target.payload[key] %}Unchanged{% elif source[key] %}Replace with source selection{% else %}Clear and use default{% endif %}</div>
+			{% endfor %}
+			{% if target.custom %}<p><strong>Remove {{ target.custom|length }} custom element(s)</strong> &middot; {% for item in target.custom %}{{ item.title or 'Untitled' }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+			{% if target.links %}<p><strong>Disconnect {{ target.links|length }} Planning Center item link(s)</strong> &middot; {% for link in target.links %}{{ link.ordinarium_token }}{{ ', ' if not loop.last }}{% endfor %}. The items remain in Planning Center.</p>{% endif %}
+		</section>
+		{% endfor %}
+		<div class="plan-custom-actions">
+			<a href="{{ url_for('main.service', service_id=service_id) }}">Cancel</a>
+			<button class="plan-submit" type="submit">Apply to {{ targets|length }} service{{ 's' if targets|length != 1 }}</button>
+		</div>
+	</form>
+</div>
+{% endblock %}

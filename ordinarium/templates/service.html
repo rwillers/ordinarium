@@ -55,11 +55,10 @@
 				method="post"
 				data-bulk-actions
 				data-bulk-target="#service-copy-target-table"
-				data-bulk-confirm="Copy elements to the selected services? Existing elements on those services will be overwritten."
 			>
 				<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 				{% if copy_target_services %}
-				<p class="plan-meta-copy">Selected services will keep their own dates and propers, but their current elements will be overwritten.</p>
+				{% include "_copy_fields.html" %}
 				<div class="shared-table-wrap">
 					<table class="shared-table" id="service-copy-target-table" data-pagination="true" data-page-size="10" data-page-size-options="10,25,50">
 						<thead>
@@ -97,7 +96,7 @@
 				{% endif %}
 				<div class="plan-custom-actions">
 					<button class="plan-submit" type="button" data-service-copy-close>Cancel</button>
-					<button class="plan-submit" type="submit" data-bulk-submit disabled>Copy elements</button>
+					<button class="plan-submit" type="submit" data-bulk-submit disabled>Review changes</button>
 				</div>
 			</form>
 		</div>

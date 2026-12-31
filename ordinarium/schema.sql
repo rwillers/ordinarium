@@ -1865,3 +1865,15 @@ WHEN NEW.id >= (SELECT next_value FROM id_sequences WHERE name='service_pco_item
 BEGIN
   UPDATE id_sequences SET next_value=NEW.id + 1 WHERE name='service_pco_item_links';
 END;
+
+CREATE TABLE IF NOT EXISTS service_templates (
+  id TEXT PRIMARY KEY NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL COLLATE NOCASE,
+  rite TEXT NOT NULL,
+  configuration TEXT NOT NULL,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(user_id, rite, name)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_default_service_template
+  ON service_templates(user_id, rite) WHERE is_default=1;

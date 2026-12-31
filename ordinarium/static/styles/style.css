@@ -2895,3 +2895,24 @@ div#page.home {
 @media print {
 	.sample-links { display: none; }
 }
+
+.copy-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+	gap: .6rem;
+	min-width: 0;
+	border: 1px solid currentColor;
+	border-radius: var(--radius-lg);
+}
+#templates { margin-block: 1.5rem; }
+#templates summary { cursor: pointer; font-weight: bold; }
+#templates .plan-custom-form { max-width: 36rem; }
+#templates select { max-width: 100%; }
+.template-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .75rem;
+	margin-block: 1rem;
+}
+.template-row span { flex: 1 1 18rem; overflow-wrap: anywhere; }
