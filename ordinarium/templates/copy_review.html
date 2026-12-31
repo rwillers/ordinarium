@@ -31,7 +31,7 @@
 				<ul>
 					<li>Date, observance and title</li>
 					{% for key in copy_fields if key not in fields %}<li>{{ copy_fields[key] }}</li>{% endfor %}
-					<li>Planning Center plan connection</li>
+					<li>Planning Center plan and published item links</li>
 				</ul>
 			</section>
 		</div>
@@ -54,13 +54,7 @@
 						<div>{{ target.custom|map(attribute='title')|map('default', 'Untitled', true)|join(', ') }}</div>
 					</div>
 					{% endif %}
-					{% if target.links %}
-					<details class="review-warning">
-						<summary>Disconnect {{ target.links|length }} Planning Center item link{{ 's' if target.links|length != 1 }}</summary>
-						The items stay in Planning Center. Affected links include {{ target.links|map(attribute='ordinarium_token')|join(', ') }}.
-					</details>
-					{% endif %}
-					{% if not target.custom and not target.links %}<small>No custom elements or item links will be removed.</small>{% endif %}
+					{% if not target.custom %}<small>No custom elements will be removed.</small>{% endif %}
 				</div>
 			</section>
 			{% endfor %}

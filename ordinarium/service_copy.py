@@ -151,12 +151,6 @@ def configuration_statements(
                 )
             )
 
-    if not new and ("order" in fields or "custom" in fields):
-        sql = "delete from service_pco_item_links where service_id=?"
-        if "order" not in fields:
-            sql += " and ordinarium_token like 'custom:%'"
-        statements.append(DatabaseStatement(sql, (target_id,)))
-
     for choice, column, tokens in (
         ("order", "text_order", "order_tokens"),
         ("enabled", "text_disabled", "disabled_tokens"),

@@ -96,7 +96,7 @@ def process_pco_row_message(payload, db=None):
             db=database,
         ):
             raise RetryablePcoJobError(
-                "Planning Center service sync is already in progress.",
+                "Publication to Planning Center is already in progress.",
                 category="lease",
                 retry_after_seconds=20,
             )

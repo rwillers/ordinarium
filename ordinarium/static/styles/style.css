@@ -3060,6 +3060,16 @@ button.history-action:is(:hover, :focus-visible):enabled { background: var(--ban
 .sync-advanced summary, .sync-review summary { color: var(--wine); cursor: pointer; font: 500 16px/1.5 var(--header-font-family); }
 .sync-advanced form, .sync-review details, .sync-review + .auth-toggle { margin-top: 14px; }
 .sync-review { overflow-wrap: anywhere; }
+.publication-comparison {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+	gap: 16px;
+	margin-top: 14px;
+	padding-block: 14px;
+	border-top: 1px solid var(--rule);
+}
+.publication-comparison :is(small, strong) { display: block; margin-bottom: 6px; }
+.publication-comparison small { font: 14px/1.4 var(--header-font-family); color: var(--muted); }
 #page .sync-advanced .template-hint { margin-top: 8px; }
 #page .sync-review h3 { margin: 0 0 8px; }
 #page .review-warning { color: var(--wine); }

@@ -8,10 +8,8 @@ from html.parser import HTMLParser
 
 from flask import current_app
 
-from .db import get_gateway_connection, get_database_gateway
-from .service_history import checkpoint, run_guarded, ServiceConflict
-from .infrastructure import DatabaseStatement as SQL
-from .plan_tokens import parse_json_object, parse_plan_tokens
+from .db import get_gateway_connection
+from .plan_tokens import parse_json_object
 from .pco_client import api_request, list_all_pages, PcoApiError
 from .pco_store import (
     clear_service_pco_item_links,
@@ -458,39 +456,18 @@ def sync_service_plan(
     remote = None
     if reviewed:
         if (
-            reviewed["plan_id"] != plan_id
+            (reviewed["plan_id"] is not None and reviewed["plan_id"] != plan_id)
             or reviewed["type_id"] != service_type_id
             or reviewed["revision"] != _service["revision"]
             or reviewed["payloads"] != payloads
         ):
             raise PcoSyncError("The service changed. Review the plan again.")
-        remote = reviewed["remote"]
+        if reviewed["plan_id"] is not None:
+            remote = reviewed["remote"]
     try:
-        if sync_mode == "adopt":
-            _adopt_pco_plan_items(
-                service_id,
-                user_id,
-                _service,
-                base_url,
-                access_token,
-                service_type_id,
-                plan_id,
-                payloads,
-                existing_items=remote,
-            )
-            _service, items = _load_service_plan(service_id, user_id)
-            payloads = build_pco_item_payloads(items)
-            _sync_pco_item_delta(
-                service_id,
-                base_url,
-                access_token,
-                service_type_id,
-                plan_id,
-                payloads,
-                existing_items=remote,
-                allow_removals=False,
-            )
-        elif sync_mode == "reset":
+        if sync_mode == "reset":
+            if remote is None:
+                raise PcoSyncError("Review the full replacement first.")
             _reset_pco_plan_items(
                 service_id,
                 base_url,
@@ -500,7 +477,7 @@ def sync_service_plan(
                 payloads,
                 existing_items=remote,
             )
-        else:
+        elif sync_mode == "delta":
             _sync_pco_item_delta(
                 service_id,
                 base_url,
@@ -509,14 +486,211 @@ def sync_service_plan(
                 plan_id,
                 payloads,
                 existing_items=remote,
-                expected_links=reviewed["links"] if reviewed else None,
+                expected_links=reviewed["links"] if remote is not None else None,
             )
+        else:
+            raise PcoSyncError("Unknown publication action.")
     except PcoApiError as exc:
         raise PcoSyncError(str(exc)) from exc
     return {
         "synced_at": datetime.utcnow().isoformat(),
         "item_count": len(payloads),
     }
+
+
+def _remote_hash(item):
+    attrs = item.get("attributes") or {}
+    return _pco_item_content_hash(
+        {
+            "title": attrs.get("title"),
+            "html_details": _OPERATION_MARKER_RE.sub(
+                "", attrs.get("html_details") or ""
+            ),
+        }
+    )
+
+
+def _item_order(items):
+    return [
+        str(item["id"])
+        for item in sorted(
+            items, key=lambda item: (item.get("attributes") or {}).get("sequence") or 0
+        )
+    ]
+
+
+def publication_plan(service_id, remote, links, payloads, reset=False):
+    """Compute one set of decisions for the signed review and execution.
+
+    Represent new rows by their tokens until Planning Center assigns IDs.
+    Only managed slots change order. Other items retain their relative order.
+    """
+    by_id = {str(i["id"]): i for i in remote}
+    if len(by_id) != len(remote):
+        raise PcoSyncError("Duplicate item in Planning Center. Review again.")
+    # Older imports could associate an existing song, header or media item
+    # with a text token. Never take over these Planning Center resources.
+    protected = {
+        k
+        for k, item in by_id.items()
+        if (item.get("attributes") or {}).get("item_type") not in (None, "item")
+    }
+    linked = {r["ordinarium_token"]: r for r in links}
+    claimed = {str(r["pco_item_id"]) for r in links}
+    if len(claimed) != len(links):
+        raise PcoSyncError(
+            "Several service elements refer to one Planning Center item."
+        )
+    groups = {
+        "Add to plan": [],
+        "Update in plan": [],
+        "Keep in plan": [],
+        "Remove from plan": [],
+    }
+    conflicts = []
+    changes = []
+    comparisons = []
+    wanted = set()
+    ids = {}
+    removing = []
+
+    def title(item):
+        return _pco_item_title(item) or "Untitled item"
+
+    for payload in payloads:
+        token = payload["token"]
+        if not token or token in wanted:
+            raise PcoSyncError("Every published element needs a unique identifier.")
+        wanted.add(token)
+        link = linked.get(token)
+        old_id = str(link["pco_item_id"]) if link else None
+        key = (
+            old_id
+            if not reset and old_id in by_id and old_id not in protected
+            else None
+        )
+        target = payload["payload"]["data"]
+        if not key and not reset:
+            marker = _pco_item_operation_marker(service_id, token)
+            matches = [
+                k
+                for k, item in by_id.items()
+                if k not in claimed
+                and k not in protected
+                and _remote_pco_item_marker(item) == marker
+            ]
+            if len(matches) > 1:
+                raise PcoSyncError(
+                    "Multiple items match. Review the plan in Planning Center."
+                )
+            if matches:
+                key = matches[0]
+                claimed.add(key)
+        if not key:
+            action = "Add to plan"
+            if old_id in protected and not reset:
+                conflicts.append(
+                    f"“{title(by_id[old_id])}” is managed in Planning Center. It will stay in the plan alongside a new liturgy item."
+                )
+            elif link and not reset:
+                conflicts.append(
+                    f"{title(target)} was removed in Planning Center and will be recreated."
+                )
+        else:
+            item = by_id[key]
+            current = _remote_hash(item)
+            previous = link["last_content_hash"] if link and key == old_id else None
+            desired = payload["content_hash"]
+            if current == desired:
+                action = "Keep in plan"
+            else:
+                action = "Update in plan"
+                comparisons.append(
+                    {
+                        "old": title(item),
+                        "new": title(target),
+                        "before": (item.get("attributes") or {}).get("html_details")
+                        or "",
+                        "after": target["attributes"].get("html_details") or "",
+                    }
+                )
+                if current != previous:
+                    conflicts.append(
+                        f"“{title(item)}” changed in Planning Center. Publishing will overwrite its title and text."
+                    )
+        groups[action].append(title(target))
+        changes.append((payload, key, action == "Update in plan"))
+        if key:
+            ids[token] = key
+
+    removed_links = [r for r in links if r["ordinarium_token"] not in wanted]
+    obsolete = {str(r["pco_item_id"]): r for r in removed_links}
+    for key, item in by_id.items():
+        if reset or (key in obsolete and key not in protected):
+            removing.append(key)
+            groups["Remove from plan"].append(title(item))
+            if not reset and _remote_hash(item) != obsolete[key]["last_content_hash"]:
+                conflicts.append(
+                    f"“{title(item)}” was edited in Planning Center and will be removed."
+                )
+        elif key not in ids.values():
+            groups["Keep in plan"].append(title(item))
+
+    # The provider appends newly created items. Model that order first, then
+    # substitute the desired liturgy into the managed positions only.
+    tokens_by_id = {key: token for token, key in ids.items()}
+    slots = [(tokens_by_id.get(k), k) for k in _item_order(remote) if k not in removing]
+    slots.extend((p["token"], None) for p, k, _ in changes if not k)
+    desired_tokens = [p["token"] for p, _, _ in changes]
+    reorder = [token for token, _ in slots if token] != desired_tokens
+    ordered = iter(desired_tokens)
+    order = [(next(ordered), None) if token else (None, k) for token, k in slots]
+    titles = {p["token"]: title(p["payload"]["data"]) for p, _, _ in changes}
+    return {
+        "changes": changes,
+        "removing": removing,
+        "removed_links": removed_links,
+        "order": order,
+        "review": {
+            "groups": groups,
+            "comparisons": comparisons,
+            "conflicts": conflicts,
+            "removing_items": bool(removing),
+            "destructive": bool(conflicts or removing or reset),
+            "order": (
+                [titles[t] if t else title(by_id[k]) for t, k in order]
+                if reorder
+                else []
+            ),
+        },
+    }
+
+
+def _reorder_plan_items(
+    base_url, access_token, service_type_id, plan_id, expected, ordered
+):
+    args = (base_url, access_token, service_type_id, plan_id)
+    current = _item_order(list_plan_items(*args))
+    if current == ordered:
+        return
+    if (
+        current != expected
+        or len(set(ordered)) != len(ordered)
+        or set(current) != set(ordered)
+    ):
+        raise PcoSyncError("Plan order changed during publication. Review again.")
+    path = f"/services/v2/service_types/{service_type_id}/plans/{plan_id}/item_reorder"
+    api_request(
+        "POST",
+        base_url,
+        path,
+        access_token,
+        json={"data": {"type": "PlanItemReorder", "attributes": {"sequence": ordered}}},
+    )
+    if _item_order(list_plan_items(*args)) != ordered:
+        raise PcoSyncError(
+            "Could not verify the published order. Review the plan again."
+        )
 
 
 def _sync_pco_item_delta(
@@ -528,355 +702,60 @@ def _sync_pco_item_delta(
     payloads,
     existing_items=None,
     expected_links=None,
-    allow_removals=True,
 ):
     db = get_gateway_connection()
+    args = (base_url, access_token, service_type_id, plan_id)
     if existing_items is None:
-        existing_items = list_plan_items(
-            base_url, access_token, service_type_id, plan_id
-        )
-    existing_item_ids = {
-        str(item.get("id")) for item in existing_items if item.get("id") is not None
-    }
-    linked_rows = list_service_pco_item_links(service_id, db=db)
-    if expected_links is not None and linked_rows != expected_links:
+        existing_items = list_plan_items(*args)
+    links = list_service_pco_item_links(service_id, db=db)
+    if expected_links is not None and links != expected_links:
         raise PcoSyncError("Item links changed. Review the plan again.")
-    linked_by_token = {row["ordinarium_token"]: row for row in linked_rows}
-    claimed_item_ids = {str(row["pco_item_id"]) for row in linked_rows}
-    desired_tokens = [payload["token"] for payload in payloads if payload.get("token")]
-
-    rebuild = _requires_order_rebuild(payloads, linked_by_token, existing_item_ids)
-    if not allow_removals and (
-        rebuild
-        or any(
-            row["ordinarium_token"] not in desired_tokens
-            and str(row["pco_item_id"]) in existing_item_ids
-            for row in linked_rows
-        )
-    ):
-        raise PcoSyncError(
-            "Imported items require further changes. Review the plan again."
-        )
-    if rebuild:
-        _rebuild_linked_plan_items(
-            service_id,
-            base_url,
-            access_token,
-            service_type_id,
-            plan_id,
-            payloads,
-            linked_by_token,
-            existing_item_ids,
-            db,
-        )
-        return
-
-    for row in linked_rows:
-        token = row["ordinarium_token"]
-        pco_item_id = str(row["pco_item_id"])
-        if token in desired_tokens:
-            continue
-        if pco_item_id in existing_item_ids:
-            delete_plan_item(
-                base_url, access_token, service_type_id, plan_id, pco_item_id
+    plan = publication_plan(service_id, existing_items, links, payloads)
+    if plan["review"]["destructive"] and expected_links is None:
+        raise PcoSyncError("Review changes in Planning Center before publishing.")
+    expected = [k for k in _item_order(existing_items) if k not in plan["removing"]]
+    ids = {}
+    previous = {r["ordinarium_token"]: r for r in links}
+    for payload, key, needs_update in plan["changes"]:
+        token = payload["token"]
+        if not key:
+            created = create_plan_item(
+                *args, _marked_pco_item_payload(service_id, payload)[0]
             )
-        delete_service_pco_item_link(service_id, token, db=db)
-
-    for payload in payloads:
-        token = payload.get("token")
-        if not token:
-            continue
-        linked = linked_by_token.get(token)
-        pco_item_id = str(linked["pco_item_id"]) if linked else ""
-        marked_payload, marker = _marked_pco_item_payload(service_id, payload)
-        if linked and pco_item_id in existing_item_ids:
-            if linked.get("last_content_hash") != payload["content_hash"]:
-                update_plan_item(
-                    base_url,
-                    access_token,
-                    service_type_id,
-                    plan_id,
-                    pco_item_id,
-                    marked_payload,
-                )
-            upsert_service_pco_item_link(
-                service_id,
-                token,
-                pco_item_id,
-                last_content_hash=payload["content_hash"],
-                last_position=payload["position"],
-                db=db,
+            key = _extract_pco_item_id(created)
+            if not key:
+                raise PcoSyncError("Planning Center item creation failed.")
+            expected.append(key)
+        elif needs_update:
+            update_plan_item(
+                *args, key, _marked_pco_item_payload(service_id, payload)[0]
             )
+        ids[token] = key
+        old = previous.get(token)
+        if (
+            old
+            and str(old["pco_item_id"]) == key
+            and old["last_content_hash"] == payload["content_hash"]
+            and old["last_position"] == payload["position"]
+        ):
             continue
-        reconciled = [
-            item
-            for item in existing_items
-            if str(item.get("id")) not in claimed_item_ids
-            and _remote_pco_item_marker(item) == marker
-        ]
-        if len(reconciled) > 1:
-            raise PcoSyncError(
-                "Planning Center item creation has an uncertain result: multiple items match."
-            )
-        if reconciled:
-            created_id = str(reconciled[0]["id"])
-            claimed_item_ids.add(created_id)
-            upsert_service_pco_item_link(
-                service_id,
-                token,
-                created_id,
-                last_content_hash=payload["content_hash"],
-                last_position=payload["position"],
-                db=db,
-            )
-            continue
-        created = create_plan_item(
-            base_url,
-            access_token,
-            service_type_id,
-            plan_id,
-            marked_payload,
-        )
-        created_id = _extract_pco_item_id(created)
-        if not created_id:
-            raise PcoSyncError("PCO item creation failed.")
-        claimed_item_ids.add(created_id)
         upsert_service_pco_item_link(
             service_id,
             token,
-            created_id,
+            key,
             last_content_hash=payload["content_hash"],
             last_position=payload["position"],
             db=db,
         )
 
-
-def _adopt_pco_plan_items(
-    service_id,
-    user_id,
-    service,
-    base_url,
-    access_token,
-    service_type_id,
-    plan_id,
-    payloads,
-    existing_items=None,
-):
-    db = get_gateway_connection()
-    if existing_items is None:
-        existing_items = list_plan_items(
-            base_url, access_token, service_type_id, plan_id
-        )
-    if not existing_items:
-        return
-
-    gateway = get_database_gateway()
-    revision = service["revision"]
-    statements = checkpoint(
-        user_id, service_id, revision, "Before Planning Center import"
-    )
-    existing_order_tokens = parse_plan_tokens(service["text_order"])
-    disabled_tokens = parse_plan_tokens(service["text_disabled"])
-    payload_by_token = {
-        payload["token"]: payload for payload in payloads if payload.get("token")
-    }
-    matched_by_item_id = _match_pco_items_to_payloads(existing_items, payloads)
-    linked_by_item_id = {
-        str(row["pco_item_id"]): row
-        for row in list_service_pco_item_links(service_id, db=db)
-    }
-    final_order = []
-    seen_tokens = set()
-    pco_item_id_by_token = {}
-
-    for item in existing_items:
-        item_id = _extract_pco_item_id({"data": item})
-        if not item_id:
-            continue
-        matched = matched_by_item_id.get(item_id)
-        if matched:
-            token = matched["token"]
-        elif item_id in linked_by_item_id:
-            token = linked_by_item_id[item_id]["ordinarium_token"]
-        else:
-            token = _create_custom_element_from_pco_item(
-                gateway, statements, service_id, user_id, item
-            )
-        if not token or token in seen_tokens:
-            continue
-        final_order.append(token)
-        seen_tokens.add(token)
-        pco_item_id_by_token[token] = item_id
-
-    for token in existing_order_tokens:
-        if token not in seen_tokens:
-            final_order.append(token)
-            seen_tokens.add(token)
-    for payload in payloads:
-        token = payload.get("token")
-        if token and token not in seen_tokens:
-            final_order.append(token)
-            seen_tokens.add(token)
-
-    statements.append(
-        SQL(
-            """
-        update services set
-          revision=revision+1,
-          text_order=?,
-          updated_at=CURRENT_TIMESTAMP
-        where id=? and user_id=?
-        """,
-            (json.dumps(final_order), service_id, user_id),
-        )
-    )
-    try:
-        run_guarded(gateway, statements, {service_id: revision}, user_id)
-    except ServiceConflict as exc:
-        raise PcoSyncError("Service changed during import. Review again.") from exc
-
-    custom_payloads = _build_custom_payloads_for_tokens(db, service_id, final_order)
-    final_payload_by_token = {**payload_by_token, **custom_payloads}
-    clear_service_pco_item_links(service_id, db=db)
-    for position, token in enumerate(
-        [token for token in final_order if token not in disabled_tokens]
-    ):
-        payload = final_payload_by_token.get(token)
-        item_id = pco_item_id_by_token.get(token)
-        if not payload or not item_id:
-            continue
-        upsert_service_pco_item_link(
-            service_id,
-            token,
-            item_id,
-            last_content_hash=payload["content_hash"],
-            last_position=position,
-            db=db,
-        )
-
-
-def _match_pco_items_to_payloads(existing_items, payloads):
-    unmatched_payloads = [payload for payload in payloads if payload.get("token")]
-    matches = {}
-
-    def match_with_key(item_key_fn, payload_key_fn):
-        nonlocal unmatched_payloads
-        payloads_by_key = {}
-        for payload in unmatched_payloads:
-            key = payload_key_fn(payload)
-            if _is_empty_match_key(key):
-                continue
-            payloads_by_key.setdefault(key, []).append(payload)
-        items_by_key = {}
-        for item in existing_items:
-            item_id = _extract_pco_item_id({"data": item})
-            if not item_id or item_id in matches:
-                continue
-            key = item_key_fn(item)
-            if _is_empty_match_key(key):
-                continue
-            items_by_key.setdefault(key, []).append((item_id, item))
-
-        used_tokens = {
-            match["token"] for match in matches.values() if match.get("token")
-        }
-        for key, item_matches in items_by_key.items():
-            candidates = payloads_by_key.get(key, [])
-            if len(item_matches) != 1 or len(candidates) != 1:
-                continue
-            item_id, _item = item_matches[0]
-            if candidates[0]["token"] in used_tokens:
-                continue
-            matches[item_id] = candidates[0]
-            used_tokens.add(candidates[0]["token"])
-        next_unmatched = []
-        for payload in unmatched_payloads:
-            if payload["token"] not in used_tokens:
-                next_unmatched.append(payload)
-        unmatched_payloads = next_unmatched
-
-    match_with_key(
-        lambda item: (
-            _pco_item_title(item),
-            _pco_item_html_details(item),
-        ),
-        lambda payload: (
-            payload["payload"]["data"]["attributes"].get("title") or "",
-            payload["payload"]["data"]["attributes"].get("html_details") or "",
-        ),
-    )
-    match_with_key(
-        lambda item: (
-            _normalize_match_text(_pco_item_title(item)),
-            _normalize_match_text(_pco_item_html_details(item)),
-        ),
-        lambda payload: (
-            _normalize_match_text(
-                payload["payload"]["data"]["attributes"].get("title") or ""
-            ),
-            _normalize_match_text(
-                payload["payload"]["data"]["attributes"].get("html_details") or ""
-            ),
-        ),
-    )
-    match_with_key(
-        lambda item: _normalize_match_text(_pco_item_title(item)),
-        lambda payload: _normalize_match_text(
-            payload["payload"]["data"]["attributes"].get("title") or ""
-        ),
-    )
-    return matches
-
-
-def _create_custom_element_from_pco_item(
-    gateway, statements, service_id, user_id, item
-):
-    title = _pco_item_title(item) or "Untitled PCO item"
-    text = _pco_item_html_details(item)
-    custom_id = gateway.allocate_id("service_custom_elements")
-    statements.append(
-        SQL(
-            "insert into service_custom_elements (id,service_id,user_id,title,text) values (?,?,?,?,?)",
-            (custom_id, service_id, user_id, title, text),
-        )
-    )
-    token = f"custom:{custom_id}"
-    item["_ordinarium_adopted_token"] = token
-    return token
-
-
-def _build_custom_payloads_for_tokens(db, service_id, order_tokens):
-    custom_ids = []
-    for token in order_tokens:
-        if not token.startswith("custom:"):
-            continue
-        try:
-            custom_ids.append(int(token.split(":", 1)[1]))
-        except (TypeError, ValueError):
-            continue
-    if not custom_ids:
-        return {}
-    placeholders = ",".join(["?"] * len(custom_ids))
-    rows = db.execute(
-        f"""
-        select id, title, text
-        from service_custom_elements
-        where service_id=? and id in ({placeholders})
-        """,
-        [service_id, *custom_ids],
-    ).fetchall()
-    payloads = build_pco_item_payloads(
-        [
-            {
-                "token": f"custom:{row['id']}",
-                "title": row["title"],
-                "text": row["text"],
-                "type": "custom",
-            }
-            for row in rows
-        ]
-    )
-    return {payload["token"]: payload for payload in payloads}
+    for row in plan["removed_links"]:
+        key = str(row["pco_item_id"])
+        if key in plan["removing"]:
+            delete_plan_item(*args, key)
+        delete_service_pco_item_link(service_id, row["ordinarium_token"], db=db)
+    if plan["review"]["order"]:
+        ordered = [ids[token] if token else key for token, key in plan["order"]]
+        _reorder_plan_items(*args, expected, ordered)
 
 
 def _reset_pco_plan_items(
@@ -924,95 +803,6 @@ def _reset_pco_plan_items(
 
 def _pco_item_title(item):
     return ((item.get("attributes") or {}).get("title") or "").strip()
-
-
-def _pco_item_html_details(item):
-    return (item.get("attributes") or {}).get("html_details") or ""
-
-
-def _normalize_match_text(value):
-    value = re.sub(r"<[^>]+>", " ", value or "")
-    value = re.sub(r"\s+", " ", value)
-    return value.strip().lower()
-
-
-def _is_empty_match_key(key):
-    if isinstance(key, tuple):
-        return all(_is_empty_match_key(value) for value in key)
-    return not str(key or "").strip()
-
-
-def _requires_order_rebuild(payloads, linked_by_token, existing_item_ids):
-    desired_linked = [
-        payload
-        for payload in payloads
-        if payload.get("token")
-        and payload.get("token") in linked_by_token
-        and str(linked_by_token[payload["token"]]["pco_item_id"]) in existing_item_ids
-    ]
-    if len(desired_linked) < 2:
-        return any(
-            linked_by_token[payload["token"]]["last_position"] != payload["position"]
-            for payload in desired_linked
-        )
-    previous_order = sorted(
-        desired_linked,
-        key=lambda payload: (
-            linked_by_token[payload["token"]]["last_position"]
-            if linked_by_token[payload["token"]]["last_position"] is not None
-            else payload["position"]
-        ),
-    )
-    if [payload["token"] for payload in previous_order] != [
-        payload["token"] for payload in desired_linked
-    ]:
-        return True
-    return any(
-        linked_by_token[payload["token"]]["last_position"] != payload["position"]
-        for payload in desired_linked
-    )
-
-
-def _rebuild_linked_plan_items(
-    service_id,
-    base_url,
-    access_token,
-    service_type_id,
-    plan_id,
-    payloads,
-    linked_by_token,
-    existing_item_ids,
-    db,
-):
-    for row in linked_by_token.values():
-        pco_item_id = str(row["pco_item_id"])
-        if pco_item_id in existing_item_ids:
-            delete_plan_item(
-                base_url, access_token, service_type_id, plan_id, pco_item_id
-            )
-        delete_service_pco_item_link(service_id, row["ordinarium_token"], db=db)
-    for payload in payloads:
-        token = payload.get("token")
-        if not token:
-            continue
-        created = create_plan_item(
-            base_url,
-            access_token,
-            service_type_id,
-            plan_id,
-            _marked_pco_item_payload(service_id, payload)[0],
-        )
-        created_id = _extract_pco_item_id(created)
-        if not created_id:
-            raise PcoSyncError("PCO item creation failed.")
-        upsert_service_pco_item_link(
-            service_id,
-            token,
-            created_id,
-            last_content_hash=payload["content_hash"],
-            last_position=payload["position"],
-            db=db,
-        )
 
 
 def _extract_pco_item_id(payload):

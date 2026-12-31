@@ -1,13 +1,26 @@
-# Planning Center sync decision
+# Publishing to Planning Center
 
-Keep the per-user Planning Center Services API connection for now. Ordinarium already tracks item IDs, reconciles interrupted creates and processes queued jobs using the planner’s OAuth connection. The [new MCP write tools](https://www.planningcenter.com/changelog/global/new-mcp-write-tools-for-services) support several useful operations. This assessment used the published tool contracts and mocked plans. No live plan was edited.
+Ordinarium publishes the liturgy. Planning Center manages songs, media, scheduling, assignments, notes, and other production details. Publishing never writes Planning Center content back to the local service. **Published** records a successful publication and does not monitor subsequent remote edits.
 
-| Operation | Fit for Ordinarium |
-| --- | --- |
-| Create from template | The MCP tool creates 1–12 plans from a template or previous plan and derives timing from the service type’s recent schedule. Ordinarium accepts an explicit date and time for each plan and permits creation without a template. Check irregular services and missing times before switching. |
-| Create, update or delete items | All three operations are available. A migration would need to preserve per-user authorization, item mapping, operation markers, retry handling and the review step. Deleting items also removes their notes, assignments and attachments. |
-| Reorder items | The MCP tool accepts the entire order with each ID exactly once. This is the strongest candidate for a follow-up. Test mixed linked and unlinked items on a disposable plan, including concurrent additions, and verify that notes and attachments survive. |
+## Ownership and review
 
-## Review limits
+- Linking an existing plan leaves its contents intact. Matching titles do not establish ownership. Review the first publication for possible duplicate titles, especially on plans built by hand.
+- Standard publication updates only the title and HTML details of managed items. A mapping connects a service element to its Planning Center item ID. A per-element operation marker can recover a successful create if recording its ID failed. Ambiguous markers stop publication. Legacy mappings to songs, headers or media never authorize changing or deleting those items in standard publication.
+- Compare the live title and details to the last published fingerprint and the proposed text. A remote edit requires explicit approval before overwrite. A missing managed item is flagged for recreation. Removed or disabled managed elements are listed for deletion. Removing an item can destroy notes, assignments, timing, slides and attachments.
+- Local undo, redo, versions, copying and templates preserve the current publication records. Older snapshots may contain obsolete mappings. Restoring them ignores those fields. Disconnecting clears the local link without changing the plan.
+- **Replace entire plan contents** is available only for one linked service under **Advanced options**. It deliberately deletes every reviewed plan item, including independently added items, before recreating the liturgy. Local undo cannot reverse this.
 
-Reviews expire after 15 minutes. Each active batch row is checked again before execution. Remote changes during a sync and partial provider failures remain possible. Check the plan before retrying a failed operation. An order change can still require deleting and recreating linked items. The preview flags this and requires confirmation. A new plan may also inherit items from a selected Planning Center template. Local undo cannot restore remote data.
+## API decision
+
+The [Planning Center MCP write tools](https://www.planningcenter.com/changelog/global/new-mcp-write-tools-for-services) support item creation, editing, deletion and reorder. The [Services API](https://api.planningcenteronline.com/services/v2/documentation) also exposes the plan's `item_reorder` action. Keep the existing per-user OAuth connection, explicit service dates and times, and durable queue. A plan template supplies teams, positions and notes with item copying disabled.
+
+For order changes, place the desired liturgy in the managed positions, preserving the relative order of other items. Send every ID exactly once to `item_reorder` and check the result. A stale list or failed reorder stops publication. There is no delete-and-recreate fallback.
+
+Reviews expire after 15 minutes. Confirmation rechecks the service, mappings and plan. Each queued row rechecks its own review before writing. Publishing and changes to the plan connection share a per-service lock. Planning Center calls cannot form a single transaction. If an error occurs after partial publication, inspect the plan and review again before retrying.
+
+## Disposable plan check
+
+1. Use a dedicated test service and a disposable plan. Add a song, header, assignment and note in Planning Center. Record their IDs.
+2. Link and publish. Confirm a second review shows no duplicate additions. Edit a managed text and reorder two managed items in Ordinarium. Publish again and verify that existing IDs and production details survive.
+3. Edit a managed title or text in Planning Center. Check the comparison, cancel, and verify that neither side changed. Change the plan after opening a review and verify that confirming the stale review sends no writes.
+4. Disable a managed item and confirm that only it is listed for removal. Undo locally and review again. Test full replacement only on a plan whose entire contents can be discarded.

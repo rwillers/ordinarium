@@ -1,4 +1,8 @@
 import threading
+import time
+import uuid
+from contextlib import contextmanager
+from functools import wraps
 from datetime import date, datetime
 
 from flask import (
@@ -19,6 +23,8 @@ from .feature_flags import FEATURE_PCO_SYNC, user_has_feature
 from .pco_auth import get_valid_pco_connection
 from .pco_batch_jobs import (
     BATCH_JOB_FAILED,
+    claim_pco_service_sync,
+    release_pco_service_sync,
     BATCH_JOB_SUCCEEDED,
     complete_pco_batch_sync_job,
     create_pco_batch_sync_job,
@@ -56,15 +62,7 @@ from .pco_sync import (
 )
 
 BATCH_SYNC_LIMIT = 25
-BATCH_SYNC_MODES = {
-    "sync_linked",
-    "adopt_linked",
-    "reset_linked",
-    "link_existing",
-    "reset_existing",
-    "create_new",
-    "skip",
-}
+BATCH_SYNC_MODES = {"sync_linked", "link_existing", "create_new", "skip"}
 
 
 def _to_text(value):
@@ -141,7 +139,6 @@ def _run_service_sync(
     service_type_id,
     plan_id,
     db,
-    sync_mode="delta",
     reviewed=None,
     propagate_retryable=False,
 ):
@@ -153,7 +150,7 @@ def _run_service_sync(
             base_url,
             service_type_id,
             plan_id,
-            sync_mode=sync_mode,
+            sync_mode="delta",
             reviewed=reviewed,
         )
     except Exception as exc:
@@ -196,7 +193,7 @@ def _summarize_batch_results(results):
 def _validate_batch_sync_payload(payload):
     raw_rows = payload.get("rows")
     if not isinstance(raw_rows, list) or not raw_rows:
-        return "Select at least one upcoming service for PCO sync."
+        return "Select at least one upcoming service to publish."
     if len(raw_rows) > BATCH_SYNC_LIMIT:
         return f"Select up to {BATCH_SYNC_LIMIT} services at a time."
     tz_offset = _to_text(payload.get("pco_plan_tz_offset"))
@@ -306,19 +303,32 @@ def _execute_pco_batch_sync(
         index = row["index"]
         if index in results_by_index:
             continue
-        result = _execute_pco_batch_row(
-            row,
-            user_id,
-            access_token,
-            base_url,
-            default_plan_time,
-            tz_offset,
+        with _publication_slot(
             db,
-            services_by_id,
-            links_by_id,
-            duplicate_indexes,
-        )
-        db.commit()
+            row["service_id"],
+            row["mode"] != "skip" and row["service_id"] in services_by_id,
+        ) as acquired:
+            if not acquired:
+                result = dict(
+                    service_id=row["service_id"],
+                    mode=row["mode"],
+                    status="failed",
+                    error=BUSY_MESSAGE,
+                )
+            else:
+                result = _execute_pco_batch_row(
+                    row,
+                    user_id,
+                    access_token,
+                    base_url,
+                    default_plan_time,
+                    tz_offset,
+                    db,
+                    services_by_id,
+                    links_by_id,
+                    duplicate_indexes,
+                )
+                db.commit()
         store_result(index, result)
 
     ordered_results = []
@@ -352,11 +362,11 @@ def _duplicate_batch_target_indexes(
         if not service:
             continue
         target = None
-        if mode in {"sync_linked", "adopt_linked", "reset_linked"}:
+        if mode == "sync_linked":
             link = links_by_id.get(row["service_id"])
             if link:
                 target = (link["pco_service_type_id"], link["pco_plan_id"])
-        elif mode in {"link_existing", "reset_existing"}:
+        elif mode == "link_existing":
             service_type_id = row["pco_service_type_id"]
             plan_id = row["pco_plan_id"]
             if service_type_id and plan_id:
@@ -414,6 +424,10 @@ def _execute_pco_batch_row(
             "Multiple rows target the same Planning Center plan in this batch."
         )
         return result
+    if mode not in BATCH_SYNC_MODES:
+        return dict(
+            result, status="failed", error="This action has been retired. Review again."
+        )
     reviewed = {}
     if row.get("review_revision"):
         try:
@@ -432,7 +446,7 @@ def _execute_pco_batch_row(
                 status="failed",
                 error="Service or plan changed after review. Review again.",
             )
-    if mode in {"sync_linked", "adopt_linked", "reset_linked"}:
+    if mode == "sync_linked":
         return _execute_pco_linked_batch_row(
             result,
             service_id,
@@ -453,7 +467,7 @@ def _execute_pco_batch_row(
     service_type_name = row["pco_service_type_name"] or None
     plan_id = None
     plan_title = None
-    if mode in {"link_existing", "reset_existing"}:
+    if mode == "link_existing":
         plan_id, plan_title, error = _resolve_existing_pco_plan(
             base_url,
             access_token,
@@ -517,11 +531,6 @@ def _execute_pco_batch_row(
         "pco_plan_id": plan_id,
         "pco_plan_title": plan_title,
     }
-    sync_mode = "delta"
-    if mode == "link_existing":
-        sync_mode = "adopt"
-    elif mode == "reset_existing":
-        sync_mode = "reset"
     ok, sync_data = _run_service_sync(
         service_id,
         user_id,
@@ -530,7 +539,6 @@ def _execute_pco_batch_row(
         service_type_id,
         plan_id,
         db,
-        sync_mode=sync_mode,
         reviewed=reviewed,
         propagate_retryable=propagate_retryable,
     )
@@ -547,7 +555,7 @@ def _execute_pco_batch_row(
         result["status"] = "success"
         return result
     result["status"] = "failed"
-    result["error"] = sync_data.get("error") or "PCO sync failed."
+    result["error"] = sync_data.get("error") or "Publication failed."
     return result
 
 
@@ -577,7 +585,6 @@ def _execute_pco_linked_batch_row(
         link["pco_plan_id"],
         db,
         reviewed=reviewed,
-        sync_mode=_sync_mode_for_linked_batch_mode(result.get("mode")),
         propagate_retryable=propagate_retryable,
     )
     result.update(
@@ -593,16 +600,8 @@ def _execute_pco_linked_batch_row(
         result["status"] = "success"
         return result
     result["status"] = "failed"
-    result["error"] = sync_data.get("error") or "PCO sync failed."
+    result["error"] = sync_data.get("error") or "Publication failed."
     return result
-
-
-def _sync_mode_for_linked_batch_mode(mode):
-    if mode == "adopt_linked":
-        return "adopt"
-    if mode == "reset_linked":
-        return "reset"
-    return "delta"
 
 
 def _resolve_existing_pco_plan(
@@ -754,22 +753,60 @@ def _run_pco_batch_sync_worker(app, job_id, user_id):
             close_db(None)
 
 
+BUSY_MESSAGE = (
+    "This service is already being published. Wait for it to finish, then review again."
+)
+
+
+@contextmanager
+def _publication_slot(db, service_id, needed=True):
+    """Use the same per-service lock as the queue worker for interactive writes."""
+    if not needed:
+        yield True
+        return
+    token = uuid.uuid4().hex
+    acquired = claim_pco_service_sync(service_id, token, int(time.time()) + 180, db=db)
+    db.commit()
+    try:
+        yield acquired
+    finally:
+        if acquired:
+            release_pco_service_sync(service_id, token, db=db)
+            db.commit()
+
+
 def register_service_pco_routes(bp):
     def _pco_feature_enabled():
         return user_has_feature(g.user, FEATURE_PCO_SYNC)
 
+    def publication_access(view):
+        @wraps(view)
+        def guarded(service_id):
+            if not _pco_feature_enabled():
+                return render_error("Not found.", 404)
+            db = get_gateway_connection()
+            owner = db.execute(
+                "select id from services where id=? and user_id=? limit 1",
+                (service_id, g.user["id"]),
+            ).fetchone()
+            if not owner:
+                return render_error("Service not found.", 404)
+            needs_lock = request.endpoint != "main.service_pco_sync" or bool(
+                request.form.get("review_token")
+            )
+            with _publication_slot(db, service_id, needs_lock) as acquired:
+                if not acquired:
+                    if request.accept_mimetypes.best == "application/json":
+                        return jsonify(ok=False, error=BUSY_MESSAGE), 409
+                    return render_error(BUSY_MESSAGE, 409)
+                return view(service_id, db)
+
+        return guarded
+
     @bp.route("/service/<int:service_id>/pco/link", methods=["POST"])
     @login_required
-    def service_pco_link(service_id):
-        if not _pco_feature_enabled():
-            return render_error("Not found.", 404)
-        db = get_gateway_connection()
-        owner = db.execute(
-            "select id from services where id=? and user_id=? limit 1",
-            (service_id, g.user["id"]),
-        ).fetchone()
-        if not owner:
-            return render_error("Service not found.", 404)
+    @publication_access
+    def service_pco_link(service_id, db):
         try:
             connection = get_valid_pco_connection(g.user["id"], db)
         except PcoAuthError as exc:
@@ -866,16 +903,8 @@ def register_service_pco_routes(bp):
 
     @bp.route("/service/<int:service_id>/pco/unlink", methods=["POST"])
     @login_required
-    def service_pco_unlink(service_id):
-        if not _pco_feature_enabled():
-            return render_error("Not found.", 404)
-        db = get_gateway_connection()
-        owner = db.execute(
-            "select id from services where id=? and user_id=? limit 1",
-            (service_id, g.user["id"]),
-        ).fetchone()
-        if not owner:
-            return render_error("Service not found.", 404)
+    @publication_access
+    def service_pco_unlink(service_id, db):
         clear_service_pco_link(service_id, db=db)
         db.commit()
         flash("Planning Center link removed.", "success")
@@ -970,17 +999,9 @@ def register_service_pco_routes(bp):
 
     @bp.route("/service/<int:service_id>/pco/sync", methods=["POST"])
     @login_required
-    def service_pco_sync(service_id):
+    @publication_access
+    def service_pco_sync(service_id, db):
         wants_json = "application/json" in request.headers.get("Accept", "")
-        if not _pco_feature_enabled():
-            return render_error("Not found.", 404)
-        db = get_gateway_connection()
-        owner = db.execute(
-            "select id from services where id=? and user_id=? limit 1",
-            (service_id, g.user["id"]),
-        ).fetchone()
-        if not owner:
-            return render_error("Service not found.", 404)
         try:
             connection = get_valid_pco_connection(g.user["id"], db)
         except PcoAuthError as exc:
@@ -1029,11 +1050,10 @@ def register_service_pco_routes(bp):
         sync_mode = request.form.get("pco_sync_mode") or "delta"
         modes = {
             "delta": "sync_linked",
-            "adopt": "adopt_linked",
             "reset": "reset_linked",
         }
         if sync_mode not in modes:
-            return render_error("Unknown sync action.", 400)
+            return render_error("Unknown publication action.", 400)
         row = {"service_id": service_id, "mode": modes[sync_mode]}
         try:
             reviewed = {}
@@ -1118,7 +1138,7 @@ def register_service_pco_routes(bp):
                     ),
                     400,
                 )
-            return render_error("PCO sync failed.", 400)
+            return render_error("Publication failed.", 400)
         update_service_pco_sync_status(
             service_id, "success", error=None, synced_at=result.get("synced_at"), db=db
         )
@@ -1131,7 +1151,7 @@ def register_service_pco_routes(bp):
                     "synced_at": result.get("synced_at"),
                 }
             )
-        flash("Planning Center sync complete.", "success")
+        flash("Published to Planning Center.", "success")
         return redirect(url_for("main.service", service_id=service_id))
 
     @bp.route("/services/pco/batch-sync", methods=["POST"])
@@ -1245,7 +1265,7 @@ def register_service_pco_routes(bp):
                 return (
                     jsonify(
                         ok=False,
-                        error="Review these plans again and confirm any removals.",
+                        error="Review these plans again and confirm any overwrites or removals.",
                     ),
                     409,
                 )
@@ -1295,7 +1315,7 @@ def register_service_pco_routes(bp):
             return jsonify({"ok": False, "error": "Not found."}), 404
         job = get_pco_batch_sync_job(job_id, g.user["id"], db=get_gateway_connection())
         if not job:
-            return jsonify({"ok": False, "error": "Batch sync job not found."}), 404
+            return jsonify({"ok": False, "error": "Publication job not found."}), 404
         return jsonify(
             {
                 "ok": job["status"] in {BATCH_JOB_SUCCEEDED, BATCH_JOB_FAILED},

@@ -68,7 +68,7 @@ def raise_if_terminal_pco_error(error):
         raise TerminalPcoJobError(str(error), category="validation") from error
     if error.__class__.__name__ != "PcoSyncError":
         return
-    message = str(error) or "Planning Center sync validation failed."
+    message = str(error) or "Planning Center publication validation failed."
     category = (
         "manual_resolution"
         if "manual resolution" in message.lower()

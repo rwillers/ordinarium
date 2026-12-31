@@ -36,7 +36,7 @@
 		</form>
 	</div>
 	{% if pco_enabled and not pco_connected %}
-	<p class="plan-meta">Connect Planning Center in Settings to enable batch sync.</p>
+	<p class="plan-meta">Connect Planning Center in Settings to publish multiple services.</p>
 	{% endif %}
 	{% if current_services %}
 	<div class="shared-table-wrap">
@@ -55,7 +55,7 @@
 				</th>
 				{% if pco_enabled %}
 				<th class="shared-table-sortable" data-sort-key="pco_sync" data-sort-dir="none" aria-sort="none">
-					<button class="shared-table-sort" type="button">PCO sync</button>
+					<button class="shared-table-sort" type="button">Planning Center</button>
 				</th>
 				{% endif %}
 				<th class="shared-table-actions"></th>
@@ -89,7 +89,7 @@
 					{% if pco_enabled %}
 						<td data-pco-sync-cell data-sort-value="{{ service.pco_status.state if service.pco_status else '' }} {{ service.pco_status.label | lower if service.pco_status else '' }}">
 							{% if service.pco_status %}
-							<span class="services-pco-status" aria-label="PCO sync: {{ service.pco_status.label }}">
+							<span class="services-pco-status" aria-label="Planning Center: {{ service.pco_status.label }}">
 								<span class="pco-sync-icon" data-pco-sync-icon data-state="{{ service.pco_status.icon_state }}" aria-hidden="true"></span>
 								<span class="home-service-pco-status" data-pco-sync-label>{{ service.pco_status.label }}</span>
 							</span>
@@ -338,8 +338,8 @@
 	<div class="share-modal" id="service-pco-batch-modal" aria-hidden="true">
 		<div class="share-modal-backdrop" data-service-pco-batch-close></div>
 		<div class="share-modal-card service-pco-batch-card" role="dialog" aria-modal="true" aria-labelledby="service-pco-batch-title">
-			<h3 id="service-pco-batch-title">Batch Planning Center sync</h3>
-			<p>Choose an action for each date, then review all plans. Import brings unmatched plan items into Ordinarium. Replacement deletes existing plan items.</p>
+			<h3 id="service-pco-batch-title">Publish to Planning Center</h3>
+			<p>Choose a plan for each date, then review the changes. Items added separately in Planning Center stay in the plan.</p>
 			<p class="plan-field">
 				<label>
 					<span>Default time for newly created plans</span>
@@ -452,8 +452,7 @@
 	const maxMultiServices = 10
 	const batchPlanCache = new Map()
 	const batchTemplateCache = new Map()
-	const batchEditableServiceTypeModes = new Set(['link_existing', 'reset_existing', 'create_new'])
-	const batchLinkedPlanModes = new Set(['sync_linked', 'adopt_linked', 'reset_linked'])
+	const batchEditableServiceTypeModes = new Set(['link_existing', 'create_new'])
 	let pcoBatchServiceTypeApplyPromptShown = false
 	let pcoBatchTemplateApplyPromptShown = false
 
@@ -969,13 +968,13 @@
 
 	const resolvePcoStatusPresentation = (state) => {
 		if (state === 'synced') {
-			return { state: 'synced', iconState: 'synced', label: 'Synced' }
+			return { state: 'synced', iconState: 'synced', label: 'Published' }
 		}
 		if (state === 'failed') {
-			return { state: 'failed', iconState: 'unsynced', label: 'Last sync failed' }
+			return { state: 'failed', iconState: 'unsynced', label: 'Publication failed' }
 		}
 		if (state === 'unsynced') {
-			return { state: 'unsynced', iconState: 'unsynced', label: 'Unsynced changes' }
+			return { state: 'unsynced', iconState: 'unsynced', label: 'Unpublished changes' }
 		}
 		if (state === 'disconnected') {
 			return { state: 'disconnected', iconState: 'unlinked', label: 'Not connected' }
@@ -1002,7 +1001,7 @@
 			statusWrap.className = 'services-pco-status'
 			syncCell.appendChild(statusWrap)
 		}
-		statusWrap.setAttribute('aria-label', `PCO sync: ${presentation.label}`)
+		statusWrap.setAttribute('aria-label', `Planning Center: ${presentation.label}`)
 		let iconNode = statusWrap.querySelector('[data-pco-sync-icon]')
 		if (!iconNode) {
 			iconNode = document.createElement('span')
@@ -1041,18 +1040,14 @@
 		select.innerHTML = ''
 		const options = linked
 			? [
-				{ value: 'sync_linked', label: 'Sync changes' },
-				{ value: 'adopt_linked', label: 'Import additional items' },
-				{ value: 'reset_linked', label: 'Replace plan contents' },
-				{ value: 'link_existing', label: 'Link and import from another plan' },
-				{ value: 'reset_existing', label: 'Replace another plan' },
-				{ value: 'create_new', label: 'Create plan' },
+				{ value: 'sync_linked', label: 'Publish changes' },
+				{ value: 'link_existing', label: 'Publish to another plan' },
+				{ value: 'create_new', label: 'Create and publish' },
 				{ value: 'skip', label: 'Skip' },
 			]
 			: [
-				{ value: 'link_existing', label: 'Link and import items' },
-				{ value: 'reset_existing', label: 'Link and replace contents' },
-				{ value: 'create_new', label: 'Create plan' },
+				{ value: 'link_existing', label: 'Link and publish' },
+				{ value: 'create_new', label: 'Create and publish' },
 				{ value: 'skip', label: 'Skip' },
 			]
 		options.forEach((item) => {
@@ -1233,9 +1228,9 @@
 		const linkedPlanId = row.dataset.pcoPlanId || ''
 		const linkedPlanTitle = row.dataset.pcoPlanTitle || linkedPlanId || 'Linked plan'
 		const mode = modeSelect ? modeSelect.value : 'skip'
-		const usesLinkedPlan = batchLinkedPlanModes.has(mode)
-		const usesServiceType = mode === 'link_existing' || mode === 'reset_existing' || mode === 'create_new'
-		const usesPlan = mode === 'link_existing' || mode === 'reset_existing'
+		const usesLinkedPlan = mode === 'sync_linked'
+		const usesServiceType = mode === 'link_existing' || mode === 'create_new'
+		const usesPlan = mode === 'link_existing'
 		if (linked && serviceTypeSelect && linkedServiceTypeId) {
 			ensureSelectOption(serviceTypeSelect, linkedServiceTypeId, linkedServiceTypeName)
 		}
@@ -1364,7 +1359,7 @@
 			}
 			serviceTypeSelect?.addEventListener('change', async () => {
 				setBatchResultStatus(clone, 'Pending', 'pending')
-				if (modeSelect && (modeSelect.value === 'link_existing' || modeSelect.value === 'reset_existing')) {
+				if (modeSelect?.value === 'link_existing') {
 					await loadBatchPlansForRow(clone, true)
 				} else if (modeSelect && modeSelect.value === 'create_new') {
 					await loadBatchTemplatesForRow(clone, true)
@@ -1405,7 +1400,7 @@
 			setBatchResultStatus(row, 'Pending', 'pending')
 			updateBatchRowControls(row)
 			const modeSelect = row.querySelector('[data-batch-mode]')
-			if (modeSelect && (modeSelect.value === 'link_existing' || modeSelect.value === 'reset_existing')) {
+			if (modeSelect?.value === 'link_existing') {
 				await loadBatchPlansForRow(row, true)
 			} else if (modeSelect && modeSelect.value === 'create_new') {
 				await loadBatchTemplatesForRow(row, true)
@@ -1506,10 +1501,10 @@
 			if (!serviceId || !mode) {
 				return { rows: [], error: 'Each row must include a valid service and mode.' }
 			}
-			if ((mode === 'link_existing' || mode === 'reset_existing' || mode === 'create_new') && !serviceTypeId) {
+			if ((mode === 'link_existing' || mode === 'create_new') && !serviceTypeId) {
 				return { rows: [], error: 'Choose a service type for each row that links or creates a plan.' }
 			}
-			if ((mode === 'link_existing' || mode === 'reset_existing') && !planId) {
+			if (mode === 'link_existing' && !planId) {
 				return { rows: [], error: 'Choose a plan for each row that uses an existing plan.' }
 			}
 			payloadRows.push({
@@ -1611,7 +1606,7 @@
 			})
 			const payload = await response.json().catch(() => ({}))
 			if (!response.ok) {
-				throw new Error(payload?.error || 'Batch sync failed.')
+				throw new Error(payload?.error || 'Publication failed.')
 			}
 			updateBatchRowsFromResults(payload.results || [])
 			delayMs = payload.poll_after_ms || 1000
@@ -1619,10 +1614,10 @@
 				return payload
 			}
 			if (payload.status === 'failed') {
-				throw new Error(payload?.error || 'Batch sync failed.')
+				throw new Error(payload?.error || 'Publication failed.')
 			}
 		}
-		throw new Error('Batch sync status was not available.')
+		throw new Error('Publication status was not available.')
 	}
 
 	const applySuccessfulBatchLinksToTable = (results) => {
@@ -1845,7 +1840,7 @@
 				const payload = await response.json().catch(() => ({}))
 				clearReview()
 				if (!response.ok || !payload.ok) {
-					setPcoBatchError(payload?.error || 'Batch sync failed.')
+					setPcoBatchError(payload?.error || 'Publication failed.')
 					return
 				}
 				if (payload.review_token) {
@@ -1853,7 +1848,7 @@
 					pcoBatchResults.style.display = 'none'
 					batchReview.innerHTML = payload.review_html
 					batchReview.hidden = false
-					pcoBatchRunButton.firstChild.textContent = 'Confirm sync'
+					pcoBatchRunButton.firstChild.textContent = 'Publish'
 					batchReview.focus()
 					return
 				}
@@ -1873,7 +1868,7 @@
 				updateBatchRowsFromResults(results)
 				applySuccessfulBatchLinksToTable(results)
 			} catch (error) {
-				setPcoBatchError(error?.message || 'Batch sync failed.')
+				setPcoBatchError(error?.message || 'Publication failed.')
 			} finally {
 				pcoBatchRunButton.disabled = false
 				pcoBatchRunButton.classList.remove('is-loading')

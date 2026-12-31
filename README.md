@@ -106,7 +106,7 @@ Choose **Add services** next to a saved template. Select **Multiple services** t
 
 To apply a saved template to existing services, select upcoming services of the same rite, choose **Apply template**, then review and confirm.
 
-To copy from another service, open **Copy elements to...** in the source service. Choose the fields and destinations, then **Review changes**. Copying the order disconnects the destination’s Planning Center item links. Replacing only custom elements disconnects just their links. The linked plan remains connected. Check the listed removals before applying changes.
+To copy from another service, open **Copy elements to...** in the source service. Choose the fields and destinations, then **Review changes**. Copies preserve the destination’s Planning Center publication records. Review any resulting plan changes when publishing. Check the listed removals before applying changes.
 
 ## Recovering a service
 
@@ -119,8 +119,10 @@ Use **Retry save** after a connection failure. If another tab saved first, copy 
 ## Roadmap
 - Refer to [TODO](TODO.md)
 
-## Reviewing Planning Center sync
+## Publishing to Planning Center
 
-With Planning Center connected, open **Planning Center** in a service’s Actions menu. Create or link a plan for an unlinked service. For a linked plan, choose **Sync changes** or **Import additional items**. Import converts unmatched plan items into local custom elements and adopts the plan order before syncing. **Advanced actions** includes replacement and disconnection. Disconnecting leaves the remote plan intact.
+Open **Actions → Planning Center** in the service editor. Create a plan or link an existing one, then choose **Review and publish**. Planning Center items added separately stay in the plan. Check the proposed order, title and text comparisons, additions and removals. Edits made in Planning Center require confirmation before they are overwritten.
 
-For multiple dates, select upcoming services and choose **Planning Center → Review changes**. Expand each group to inspect item titles. Confirm only after checking removals, including any linked items recreated to change their order. If the plan or service changes, review again. See the [sync decision and limitations](docs/planning-center-sync.md).
+For multiple dates, select upcoming services and choose **Planning Center → Review changes**. Choose a destination for each service, check the previews, and select **Publish**. Publication is one-way. Local recovery never undoes changes in Planning Center.
+
+For one linked service, **Advanced options → Disconnect** leaves the plan intact. **Replace entire plan contents** deletes all items in the reviewed plan, including songs and their attached production details. See the [publication rules and disposable plan checklist](docs/planning-center-sync.md).

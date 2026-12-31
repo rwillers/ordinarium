@@ -3,21 +3,42 @@
 	<h3>{{ preview.action }}</h3>
 	<strong>{{ preview.date }} · {{ preview.plan }}</strong>
 	<p class="template-hint">{{ preview.service_type }}</p>
-	{% if preview.template %}<p>Planning Center will copy template {{ preview.template }} into the new plan. Its items are additional to the list below.</p>{% endif %}
+	{% if preview.template %}<p>Planning Center will copy template {{ preview.template }} into the new plan. Only teams, needed positions and notes are copied from the template.</p>{% endif %}
 	{% if preview.switches %}<p>The previous plan will be disconnected. Its contents will stay in Planning Center.</p>{% endif %}
-	{% if preview.adopt %}<p>Unmatched items become custom elements here. The service will follow the plan’s order before the remaining elements sync.</p>{% endif %}
-	{% if preview.rebuild %}<p class="review-warning">The order changed. Sync will delete and recreate linked items to match the new order.</p>{% endif %}
+	{% if preview.conflicts %}
+	<div class="review-warning">
+		<h4>Changes in Planning Center</h4>
+		<ul>{% for conflict in preview.conflicts %}<li>{{ conflict }}</li>{% endfor %}</ul>
+	</div>
+	{% endif %}
+	{% if preview.order %}
+	<details open>
+		<summary>New plan order</summary>
+		<ol>{% for title in preview.order %}<li>{{ title }}</li>{% endfor %}</ol>
+	</details>
+	{% endif %}
 	{% for group, titles in preview.groups.items() %}
 	{% if titles %}
-	<details {% if group == 'Remove from plan' %}open class="review-warning"{% endif %}>
+	<details {% if group == 'Remove from plan' %}open class="review-warning"{% elif group == 'Update in plan' and preview.conflicts %}open{% endif %}>
 		<summary>{{ group }} ({{ titles|length }})</summary>
+		{% if group == 'Update in plan' %}
+		{% for item in preview.comparisons %}
+		<div class="publication-comparison">
+			<div><small>Planning Center</small><strong>{{ item.old }}</strong>{{ item.before|striptags or 'No text' }}</div>
+			<div><small>Ordinarium</small><strong>{{ item.new }}</strong>{{ item.after|striptags or 'No text' }}</div>
+		</div>
+		{% endfor %}
+		{% else %}
 		<ul>{% for title in titles %}<li>{{ title }}</li>{% endfor %}</ul>
+		{% endif %}
 	</details>
 	{% endif %}
 	{% endfor %}
 </section>
 {% endfor %}
 {% if previews|selectattr('destructive')|list %}
+{% if previews|selectattr("removing_items")|list %}
 <p class="review-warning">Removing a plan item also deletes its notes, assignments and attachments. Ordinarium’s Undo cannot reverse those changes in Planning Center.</p>
-<label class="auth-toggle"><input required type="checkbox" name="confirm_removals" value="yes">I confirm the listed removals or replacements.</label>
+{% endif %}
+<label class="auth-toggle"><input required type="checkbox" name="confirm_removals" value="yes">I approve the highlighted changes in Planning Center.</label>
 {% endif %}
