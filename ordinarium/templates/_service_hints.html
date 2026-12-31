@@ -1,0 +1,10 @@
+{% if rubric_hints %}
+<section class="plan-rubric-hints" aria-labelledby="plan-rubric-hints-title">
+	<h3 id="plan-rubric-hints-title">Rubric hints</h3>
+	<ul>
+		{% for hint in rubric_hints %}
+		<li>{{ hint }}</li>
+		{% endfor %}
+	</ul>
+</section>
+{% endif %}

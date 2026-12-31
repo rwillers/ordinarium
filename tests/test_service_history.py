@@ -172,3 +172,36 @@ def test_copy_undo_recovers_item_links(app, auth_client, service_factory):
             .fetchone()[0]
             == "existing"
         )
+
+
+def test_inline_history_returns_rendered_rows_and_revision(
+    auth_client, service_factory
+):
+    client, owner = auth_client
+    service_factory(owner, 101, service_date="2099-01-04", text_order="[68]")
+    path = "/service/101"
+    created = client.post(
+        path + "/custom-element",
+        data={"title": "Notice <test>", "text": "Original", "autosave": "1"},
+    )
+    custom = created.json["custom_id"]
+
+    def step(action, revision):
+        return client.post(
+            path + "/history",
+            data={"action": action, "revision": revision},
+            headers={"Accept": "application/json", "X-Service-Revision": str(revision)},
+        )
+
+    undo = step("undo", 1)
+    assert undo.status_code == 200
+    assert undo.headers["X-Service-Revision"] == "2"
+    assert undo.json["has_redo"] and not undo.json["has_undo"]
+    assert 'data-custom-id="' + str(custom) + '"' not in undo.json["rows"]
+    assert "<tr" in undo.json["rows"] and "<script" not in undo.json["rows"]
+    assert step("redo", 1).status_code == 409
+    redo = step("redo", 2)
+    assert redo.headers["X-Service-Revision"] == "3"
+    assert redo.json["has_undo"] and not redo.json["has_redo"]
+    assert "Notice &lt;test&gt;" in redo.json["rows"]
+    assert "Change redone" not in client.get(path).text

@@ -2,9 +2,11 @@
 
 import json
 
-from flask import flash, g, jsonify, redirect, request, url_for
+from flask import flash, g, jsonify, redirect, render_template, request, url_for
 
 from .auth_session import login_required
+from .plan_context import build_plan_context
+from .service_defaults import DEFAULT_RITE, OFFERTORY_DEFAULT_PREFIX
 from .db import get_database_gateway
 from .error_pages import render_error
 from .infrastructure import DatabaseStatement as SQL
@@ -165,6 +167,31 @@ def _restore_children(owner, service_id, entry, skip_links=False):
     return statements
 
 
+def history_response(db, owner, service_id, revision):
+    context = build_plan_context(
+        service_id, DEFAULT_RITE, owner, OFFERTORY_DEFAULT_PREFIX
+    )
+    history = history_context(db, owner, service_id)
+    # A second editor may have saved between the batch and the readback.
+    current = db.fetch_one(
+        "select revision from services where id=? and user_id=?", (service_id, owner)
+    )
+    if not current or current["revision"] != revision:
+        raise ServiceConflict
+    g.saved_revision = revision
+    return jsonify(
+        ok=True,
+        rows=render_template("_service_rows.html", **context),
+        observance=render_template("_service_observance.html", **context),
+        hints=render_template("_service_hints.html", **context),
+        service=context["service"],
+        lesson_alternate_options=context["lesson_alternate_options"],
+        can_share=context["can_share"],
+        has_undo=history["has_undo"],
+        has_redo=history["has_redo"],
+    )
+
+
 def register_history_routes(bp):
     @bp.errorhandler(ServiceConflict)
     def conflict(_error):
@@ -254,6 +281,11 @@ def register_history_routes(bp):
         else:
             return render_error("Unknown history action.", 400)
         run_guarded(db, statements, {service_id: revision}, owner)
+        if (
+            action in ("undo", "redo")
+            and request.accept_mimetypes.best == "application/json"
+        ):
+            return history_response(db, owner, service_id, revision + 1)
         flash(message, "success")
         return redirect(url_for("main.service", service_id=service_id))
 
