@@ -16,6 +16,7 @@ them in filename order with Wrangler.
 - `0007_password_reset_cleanup_index.sql` bounds expired delivery-material
   cleanup to actionable password-reset states and expiry.
 - `0008_service_templates.sql` stores named service configurations and a default per account and rite.
+- `0009_service_history.sql` adds service revisions and account-scoped recovery snapshots.
 
 Regenerate the first two files from a freshly initialized main SQLite database:
 
@@ -24,7 +25,7 @@ Regenerate the first two files from a freshly initialized main SQLite database:
 ```
 
 The generator deliberately excludes `schema_migrations`, `id_sequences`,
-`user_text_overrides`, and `service_templates`. The latter three are maintained as explicit cross-backend
+`user_text_overrides`, `service_templates`, and `service_history`. The latter four are maintained as explicit cross-backend
 migrations so existing and newly initialized D1 databases follow the same
 reviewed forward-migration path.
 

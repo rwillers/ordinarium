@@ -25,8 +25,9 @@ EXCLUDED_TABLES = {
     "schema_migrations",
     "user_text_overrides",
     "service_templates",
+    "service_history",
 }
-EXCLUDED_OBJECT_PREFIXES = ("sync_id_sequence_",)
+EXCLUDED_OBJECT_PREFIXES = ("sync_id_sequence_", "service_history_limit")
 EXCLUDED_INDEXES = {
     "idx_service_custom_elements_stable_token",
     "idx_services_creation_token",
@@ -43,7 +44,7 @@ POST_BASELINE_COLUMNS = {
         "  refresh_claim_expires_at INTEGER,\n",
     ),
     "service_custom_elements": ("  stable_token TEXT,\n",),
-    "services": ("  creation_token TEXT,\n",),
+    "services": ("  creation_token TEXT,\n", "  revision INTEGER NOT NULL DEFAULT 0,\n"),
 }
 
 

@@ -12,7 +12,7 @@
 
 	<div class="table-toolbar">
 		<h3>Upcoming services</h3>
-		<form class="shared-table-bulk" id="services-upcoming-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-upcoming-table" data-bulk-confirm="Delete the selected services? This cannot be undone.">
+		<form class="shared-table-bulk" id="services-upcoming-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-upcoming-table" data-bulk-confirm="Delete the selected services? You can restore deleted services for 30 days. Sharing and Planning Center links will be removed.">
 			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 			<div class="shared-table-bulk-actions">
 				<button class="plan-submit" type="button" id="service-add-toggle" aria-expanded="false" aria-controls="service-add-modal">Add service</button>
@@ -108,7 +108,7 @@
 						) %}
 							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service', service_id=service.id) }}">{{ dropdown_item_icon('edit') }}Edit</a>
 							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_view', service_id=service.id) }}">{{ dropdown_item_icon('view') }}View</a>
-							<form action="{{ url_for('main.service_delete', service_id=service.id) }}" method="post" onsubmit="return confirm('Delete this service? This cannot be undone.')">
+							<form action="{{ url_for('main.service_delete', service_id=service.id) }}" method="post" onsubmit="return confirm('Delete this service? You can restore deleted services for 30 days. Sharing and Planning Center links will be removed.')">
 								<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 								<button class="dropdown-menu-item dropdown-menu-delete" type="submit" role="menuitem">{{ dropdown_item_icon('delete') }}Delete</button>
 							</form>
@@ -128,7 +128,7 @@
 	<div class="table-toolbar">
 		<h3>Past services</h3>
 		{% if past_services %}
-		<form class="shared-table-bulk" id="services-past-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-past-table" data-bulk-confirm="Delete the selected services? This cannot be undone.">
+		<form class="shared-table-bulk" id="services-past-bulk" method="post" action="{{ url_for('main.services_bulk_delete') }}" data-bulk-actions data-bulk-target="#services-past-table" data-bulk-confirm="Delete the selected services? You can restore deleted services for 30 days. Sharing and Planning Center links will be removed.">
 			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 			<div class="shared-table-bulk-actions">
 				<button class="plan-submit" type="submit" data-bulk-submit disabled>Delete</button>
@@ -175,7 +175,7 @@
 						) %}
 							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service', service_id=service.id) }}">{{ dropdown_item_icon('edit') }}Edit</a>
 							<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_view', service_id=service.id) }}">{{ dropdown_item_icon('view') }}View</a>
-							<form action="{{ url_for('main.service_delete', service_id=service.id) }}" method="post" onsubmit="return confirm('Delete this service? This cannot be undone.')">
+							<form action="{{ url_for('main.service_delete', service_id=service.id) }}" method="post" onsubmit="return confirm('Delete this service? You can restore deleted services for 30 days. Sharing and Planning Center links will be removed.')">
 								<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 								<button class="dropdown-menu-item dropdown-menu-delete" type="submit" role="menuitem">{{ dropdown_item_icon('delete') }}Delete</button>
 							</form>
@@ -190,6 +190,19 @@
 	<p>No past services.</p>
 	{% endif %}
 
+	{% if deleted_services %}
+	<details class="deleted-services" id="recently-deleted">
+		<summary>Recently deleted ({{ deleted_services|length }})</summary>
+		<p class="template-hint">Restore a service within 30 days of deletion. Previous sharing links and Planning Center connections will stay disconnected.</p>
+		{% for item in deleted_services %}
+		<form method="post" class="version-row" action="{{ url_for('main.recover_service',entry=item.id) }}">
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+			<div><strong>{{ item.label }}</strong><small>{{ item.service_date or 'Undated' }} · Deleted {{ item.created_at }} UTC</small></div>
+			<button class="plan-submit" type="submit">Restore</button>
+		</form>
+		{% endfor %}
+	</details>
+	{% endif %}
 	<div class="share-modal" id="service-add-modal" aria-hidden="true">
 		<div class="share-modal-backdrop" data-service-add-close></div>
 		<div class="share-modal-card" role="dialog" aria-modal="true" aria-labelledby="service-add-title">
@@ -1840,4 +1853,5 @@
 
 </script>
 
+<script src="{{ url_for('static', filename='scripts/service_dialogs.js') }}"></script>
 {% endblock %}

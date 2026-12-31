@@ -14,6 +14,13 @@ from .service_planning import build_plan_context
 from .service_formatting import format_services
 from .service_options import load_rite_options
 from .feature_flags import FEATURE_PCO_SYNC, user_has_feature
+from .service_history import (
+    archive_services,
+    checkpoint,
+    deleted_services,
+    history_context,
+    run_guarded,
+)
 from .service_copy import (
     create_service_from_copy,
     load_service_copy_source,
@@ -198,6 +205,7 @@ def register_service_overview_routes(bp):
 
         return render_template(
             "services.html",
+            deleted_services=deleted_services(db, g.user["id"]),
             current_services=formatted_current_services,
             past_services=format_services(past_services),
             copy_services=format_services(copy_services),
@@ -354,7 +362,7 @@ def register_service_overview_routes(bp):
     def service(service_id, rite=DEFAULT_RITE):
         db = get_database_gateway()
         existing_owner = db.fetch_one(
-            "select user_id from services where id=? limit 1", (service_id,)
+            "select user_id, revision from services where id=? limit 1", (service_id,)
         )
         if not existing_owner or existing_owner["user_id"] != g.user["id"]:
             return render_error("Service not found.", 404)
@@ -417,6 +425,8 @@ def register_service_overview_routes(bp):
                 "pco_sync_state": pco_sync_state,
                 "pco_sync_at": pco_sync_at,
                 "default_service_time": user_settings["default_service_time"],
+                **history_context(db, g.user["id"], service_id),
+                "revision": existing_owner["revision"],
                 "copy_target_services": format_services(copy_target_rows),
             }
         )
@@ -551,15 +561,24 @@ def register_service_overview_routes(bp):
         # Keep each destination atomic and stay within the D1 bridge's
         # 50-statement limit even for a season of services.
         statements = []
+        revisions = {}
         for target in targets:
-            changes = configuration_statements(
+            version = target["payload"]["revision"]
+            changes = checkpoint(
+                g.user["id"],
+                target["id"],
+                version,
+                "Before template" if template_id else "Before copy",
+            ) + configuration_statements(
                 db, g.user["id"], source_copy, target["id"], target["payload"], fields
             )
             if statements and len(statements) + len(changes) > 50:
-                db.batch(statements)
+                run_guarded(db, statements, revisions, g.user["id"])
                 statements = []
+                revisions = {}
+            revisions[target["id"]] = version
             statements.extend(changes)
-        db.batch(statements)
+        run_guarded(db, statements, revisions, g.user["id"])
         if template_id:
             count = len(targets)
             flash(
@@ -572,23 +591,7 @@ def register_service_overview_routes(bp):
     @bp.route("/service/<int:service_id>/delete", methods=["POST"])
     @login_required
     def service_delete(service_id):
-        db = get_database_gateway()
-        db.batch(
-            [
-                DatabaseStatement(
-                    "delete from service_custom_elements where service_id=? and user_id=?",
-                    (service_id, g.user["id"]),
-                ),
-                DatabaseStatement(
-                    "delete from service_shares where service_id=?",
-                    (service_id,),
-                ),
-                DatabaseStatement(
-                    "delete from services where id=? and user_id=?",
-                    (service_id, g.user["id"]),
-                ),
-            ]
-        )
+        archive_services(get_database_gateway(), g.user["id"], [service_id])
         return redirect(url_for("main.services"))
 
     @bp.route("/services/bulk-delete", methods=["POST"])
@@ -604,23 +607,5 @@ def register_service_overview_routes(bp):
         if not service_ids:
             return redirect(url_for("main.services"))
 
-        placeholders = ",".join(["?"] * len(service_ids))
-        params = [g.user["id"], *service_ids]
-        db = get_database_gateway()
-        db.batch(
-            [
-                DatabaseStatement(
-                    f"delete from service_custom_elements where user_id=? and service_id in ({placeholders})",
-                    params,
-                ),
-                DatabaseStatement(
-                    f"delete from service_shares where service_id in ({placeholders})",
-                    service_ids,
-                ),
-                DatabaseStatement(
-                    f"delete from services where user_id=? and id in ({placeholders})",
-                    params,
-                ),
-            ]
-        )
+        archive_services(get_database_gateway(), g.user["id"], service_ids)
         return redirect(url_for("main.services"))

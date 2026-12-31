@@ -11,9 +11,9 @@ Help clergy and liturgists prepare, review, distribute, and celebrate a complete
 - [x] Let planners choose what to copy when creating a service or overwriting future services. Select order, enabled and disabled elements, liturgical options, and custom elements by default. Make lesson overrides, proper overrides, and the offertory sentence opt-in.
 - [x] Preview changes before overwriting each destination. Explain which date-specific choices will be preserved or replaced and flag any custom elements or Planning Center (PCO) item links that will be removed.
 - [x] Verify copying between different Sundays with overrides on both services. Preserve destination overrides unless the planner selects them for replacement.
-- [ ] Add undo, redo, named versions, and restoration for individual planners. Save recovery points before bulk changes and allow recovery of recently deleted services.
-- [ ] Finish pending saves before navigation, export, sharing, or sync. Show failures with a retry option and detect conflicting edits across tabs.
-- [ ] Make menus, dialogs, and reordering usable by keyboard, with visible focus, accessible labels, and announced save and error states.
+- [x] Add undo, redo, named versions, and restoration for individual planners. Save recovery points before bulk changes and allow recovery of recently deleted services.
+- [x] Finish pending saves before navigation, export, sharing, or sync. Show failures with a retry option and detect conflicting edits across tabs.
+- [x] Make menus, dialogs, and reordering usable by keyboard, with visible focus, accessible labels, and announced save and error states.
 
 ### Service actions and Planning Center
 

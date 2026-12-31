@@ -3,6 +3,7 @@ import json
 from flask import flash, g, jsonify, redirect, request, url_for
 
 from .auth_session import login_required
+from .infrastructure import DatabaseStatement
 from .db import get_database_gateway
 from .error_pages import render_error
 from .service_defaults import DEFAULT_RITE
@@ -66,11 +67,11 @@ def register_service_custom_routes(bp):
                         404,
                     )
                 return render_error("Custom element not found.", 404)
-            db.execute(
+            change = DatabaseStatement(
                 "update service_custom_elements set title=?, text=? where id=?",
                 (title, text_value, custom_id),
             )
-            update_service_columns(db, service_id, service_data)
+            update_service_columns(db, service_id, service_data, [change])
             if is_autosave:
                 return jsonify(
                     {
@@ -86,7 +87,7 @@ def register_service_custom_routes(bp):
             service_data["rite"] = rite
 
         custom_id = db.allocate_id("service_custom_elements")
-        db.execute(
+        change = DatabaseStatement(
             "insert into service_custom_elements (id, service_id, user_id, title, text) values (?, ?, ?, ?, ?)",
             (custom_id, service_id, g.user["id"], title, text_value),
         )
@@ -104,6 +105,7 @@ def register_service_custom_routes(bp):
                 (service_id, g.user["id"]),
             )
             order_tokens.extend([f"custom:{row['id']}" for row in custom_rows])
+            order_tokens.append(custom_token)
         else:
             order_tokens = [token for token in order_tokens if token != custom_token]
             order_tokens.append(custom_token)
@@ -117,7 +119,7 @@ def register_service_custom_routes(bp):
                 order_tokens.insert(insert_index + 1, custom_token)
         service_data["text_order"] = json.dumps(order_tokens)
 
-        update_service_columns(db, service_id, service_data)
+        update_service_columns(db, service_id, service_data, [change])
         if is_autosave:
             return jsonify(
                 {
@@ -152,7 +154,7 @@ def register_service_custom_routes(bp):
             if wants_json:
                 return jsonify({"ok": False, "error": "Custom element not found."}), 404
             return render_error("Custom element not found.", 404)
-        db.execute(
+        change = DatabaseStatement(
             "delete from service_custom_elements where id=? and service_id=? and user_id=?",
             (custom_id, service_id, g.user["id"]),
         )
@@ -166,7 +168,7 @@ def register_service_custom_routes(bp):
         if disabled_tokens:
             disabled_tokens = [value for value in disabled_tokens if value != token]
             service_data["text_disabled"] = json.dumps(disabled_tokens)
-        update_service_columns(db, service_id, service_data)
+        update_service_columns(db, service_id, service_data, [change])
         if wants_json:
             return jsonify({"ok": True, "custom_id": custom_id, "token": token})
         return redirect(url_for("main.service", service_id=service_id))

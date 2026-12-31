@@ -1,3 +1,4 @@
+from .service_history import register_history_routes
 from .service_custom_routes import register_service_custom_routes
 from .service_overview_routes import register_service_overview_routes
 from .service_persist_routes import register_service_persist_routes
@@ -6,6 +7,7 @@ from .service_template_routes import register_service_template_routes
 
 
 def register_service_routes(bp):
+    register_history_routes(bp)
     register_service_overview_routes(bp)
     register_service_template_routes(bp)
     register_service_share_routes(bp)

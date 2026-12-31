@@ -669,6 +669,7 @@ def _adopt_pco_plan_items(
     db.execute(
         """
         update services set
+          revision=revision+1,
           text_order=?,
           updated_at=CURRENT_TIMESTAMP
         where id=? and user_id=?

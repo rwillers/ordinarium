@@ -1,0 +1,167 @@
+import json
+from ordinarium.db import get_db
+
+
+def test_history_and_versions(app, auth_client, service_factory):
+    client, owner = auth_client
+    service_factory(owner, 101, service_date="2099-01-04", text_order="[68]")
+    path = "/service/101"
+
+    def edit(rev, order):
+        return client.patch(
+            path,
+            data={"autosave": "1", "ids": order},
+            headers={"X-Service-Revision": str(rev)},
+        )
+
+    def history(rev, action, **kwargs):
+        return client.post(
+            path + "/history", data={"revision": rev, "action": action, **kwargs}
+        )
+
+    def order():
+        with app.app_context():
+            return json.loads(
+                get_db()
+                .execute("select text_order from services where id=101")
+                .fetchone()[0]
+            )
+
+    assert history(0, "name", label="Original").status_code == 302
+    assert edit(0, "69").headers["X-Service-Revision"] == "1"
+    assert edit(0, "70").status_code == 409
+    assert edit(1, "70").status_code == 200
+    assert history(2, "undo").status_code == 302
+    assert order() == ["text:69"]
+    assert history(3, "undo").status_code == 302
+    assert order() == [68]
+    assert history(4, "redo").status_code == 302
+    assert order() == ["text:69"]
+    assert history(5, "redo").status_code == 302
+    assert order() == ["text:70"]
+    with app.app_context():
+        named = (
+            get_db()
+            .execute("select id from service_history where kind='named'")
+            .fetchone()[0]
+        )
+    assert history(6, "restore", version_id=named).status_code == 302
+    assert order() == [68]
+    assert history(7, "undo").status_code == 302
+    assert order() == ["text:70"]
+    assert edit(7, "71").status_code == 409
+    assert edit(8, "71").status_code == 200
+    assert history(9, "redo").status_code == 404
+    assert history(8, "undo").status_code == 409
+    assert "Original" in client.get(path).text
+
+
+def test_custom_undo_delete_and_recovery(
+    app, auth_client, user_factory, service_factory
+):
+    client, owner = auth_client
+    other = user_factory(email="else@example.com")
+    service_factory(owner, 101, service_date="2099-01-04")
+    path = "/service/101"
+    edit = path + "/custom-element"
+    response = client.post(
+        edit, data={"title": "Notice", "text": "Original", "autosave": "1"}
+    )
+    custom = response.json["custom_id"]
+    data = {"title": "Notice", "text": "Updated", "autosave": "1", "custom_id": custom}
+    assert (
+        client.post(edit, data=data, headers={"X-Service-Revision": "0"}).status_code
+        == 409
+    )
+    assert (
+        client.post(edit, data=data, headers={"X-Service-Revision": "1"}).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            path + "/history", data={"action": "undo", "revision": 2}
+        ).status_code
+        == 302
+    )
+    with app.app_context():
+        db = get_db()
+        assert (
+            db.execute(
+                "select text from service_custom_elements where id=?", (custom,)
+            ).fetchone()[0]
+            == "Original"
+        )
+        db.execute(
+            "insert into service_shares(service_id,share_uuid) values(101,'old-link')"
+        )
+        db.commit()
+    client.post(path + "/delete")
+    assert client.get(path).status_code == 404
+    assert "Recently deleted" in client.get("/services").text
+    with app.app_context():
+        entry = (
+            get_db()
+            .execute("select id from service_history where kind='deleted'")
+            .fetchone()[0]
+        )
+    restore = f"/services/deleted/{entry}/restore"
+    with client.session_transaction() as session:
+        session["_user_id"] = str(other)
+    assert client.post(restore).status_code == 404
+    with client.session_transaction() as session:
+        session["_user_id"] = str(owner)
+    assert client.post(restore).status_code == 302
+    assert client.post(restore).status_code == 404
+    with app.app_context():
+        db = get_db()
+        assert not db.execute(
+            "select * from service_shares where service_id=101"
+        ).fetchone()
+        assert (
+            db.execute(
+                "select text from service_custom_elements where id=?", (custom,)
+            ).fetchone()[0]
+            == "Original"
+        )
+    client.post("/services/bulk-delete", data={"service_ids": [101]})
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "update service_history set created_at=datetime('now','-31 days') where kind='deleted'"
+        )
+        db.commit()
+    assert "Recently deleted (" not in client.get("/services").text
+
+
+def test_copy_undo_recovers_item_links(app, auth_client, service_factory):
+    import re
+
+    client, owner = auth_client
+    for sid in [101, 102]:
+        service_factory(owner, sid, service_date="2099-01-04")
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "insert into service_pco_item_links(service_id,ordinarium_token,pco_item_id) values (102,'text:68','existing')"
+        )
+        db.commit()
+    path = "/service/101/copy-elements"
+    data = {"service_ids": 102}
+    preview = client.post(path, data=data)
+    data["revision"] = re.search(r'name="revision" value="([^"]+)"', preview.text)[1]
+    assert client.post(path, data=data).status_code == 302
+    assert (
+        client.post(
+            "/service/102/history", data={"action": "undo", "revision": 1}
+        ).status_code
+        == 302
+    )
+    with app.app_context():
+        assert (
+            get_db()
+            .execute(
+                "select pco_item_id from service_pco_item_links where service_id=102"
+            )
+            .fetchone()[0]
+            == "existing"
+        )
