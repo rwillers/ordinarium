@@ -15,6 +15,10 @@ def load_service_copy_source(db, source_id, user_id):
         """
         select
           id,
+          title,
+          service_date,
+          season,
+          observance_handle,
           rite,
           text_order,
           text_disabled,

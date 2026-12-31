@@ -1,32 +1,74 @@
 {% extends 'base.html' %}
 {% set page_layout = 'workspace' %}
 {% block content %}
+{% set count = targets|length %}
+{% set noun = 'service' if count == 1 else 'services' %}
+{% set cancel = url_for('main.services') if template_id else url_for('main.service', service_id=service_id) %}
 <div id="page">
-	<h2>Review changes</h2>
-	{% if changed %}<p role="alert">A service changed since your last review. Check these changes again before copying.</p>{% endif %}
-	<p>Copy from service #{{ service_id }} &middot; {{ source.service.rite }}</p>
-	<p><strong>Replace</strong> &middot; {% for key in fields %}{{ copy_fields[key] }}{{ ', ' if not loop.last }}{% endfor %}</p>
-	<p><strong>Keep</strong> &middot; Date, observance, title and plan connection{% for key in copy_fields if key not in fields %}, {{ copy_fields[key] | lower }}{% endfor %}</p>
-	{% if 'custom' in fields %}<p>Incoming custom elements &middot; {% for item in source.custom_rows %}{{ item.title or 'Untitled' }}{{ ', ' if not loop.last }}{% else %}None{% endfor %}</p>{% endif %}
-	<form method="post" action="{{ url_for('main.service_copy_elements', service_id=service_id) }}">
-		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-		<input type="hidden" name="revision" value="{{ revision }}">
-		{% for key in fields %}<input type="hidden" name="fields" value="{{ key }}">{% endfor %}
-		{% for target in targets %}
-		<section>
-			<input type="hidden" name="service_ids" value="{{ target.id }}">
-			<h3>{{ target.payload.service_date }} &middot; {{ target.payload.title or 'Untitled service' }} (#{{ target.id }})</h3>
-			{% for key in ('lesson_overrides','proper_overrides','offertory_sentence_id') %}
-			<div>{{ copy_fields[key] }} &middot; {% if key not in fields %}Keep current value{% elif source[key] == target.payload[key] %}Unchanged{% elif source[key] %}Replace with source selection{% else %}Clear and use default{% endif %}</div>
-			{% endfor %}
-			{% if target.custom %}<p><strong>Remove {{ target.custom|length }} custom element(s)</strong> &middot; {% for item in target.custom %}{{ item.title or 'Untitled' }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-			{% if target.links %}<p><strong>Disconnect {{ target.links|length }} Planning Center item link(s)</strong> &middot; {% for link in target.links %}{{ link.ordinarium_token }}{{ ', ' if not loop.last }}{% endfor %}. The items remain in Planning Center.</p>{% endif %}
-		</section>
-		{% endfor %}
-		<div class="plan-custom-actions">
-			<a href="{{ url_for('main.service', service_id=service_id) }}">Cancel</a>
-			<button class="plan-submit" type="submit">Apply to {{ targets|length }} service{{ 's' if targets|length != 1 }}</button>
+	<div class="copy-review">
+		<h2>Review changes</h2>
+		<p>The changes below will apply to {{ 'one service' if count == 1 else 'all ' ~ count ~ ' selected services' }}. Check each date for removals before you confirm.</p>
+		{% if changed %}<p class="review-warning" role="alert">A service changed since your last review. Check the updated details before applying.</p>{% endif %}
+		<div class="review-source">
+			<span>{{ 'Saved template' if template_id else 'Copy from' }}</span>
+			<strong>{{ source_name }}</strong>
+			<small>{{ source.service.rite }}</small>
 		</div>
-	</form>
+		<div class="review-summary">
+			<section>
+				<h3>Replace</h3>
+				<ul>
+					{% for key in fields %}<li>{{ copy_fields[key] }}{% if key == 'custom' %}{% if not source.custom_rows %} (none to add){% endif %}{% endif %}</li>{% endfor %}
+				</ul>
+				{% if 'custom' in fields and source.custom_rows %}
+				<details><summary>View incoming elements</summary>
+					<ul>{% for item in source.custom_rows %}<li>{{ item.title or 'Untitled' }}</li>{% endfor %}</ul>
+				</details>
+				{% endif %}
+			</section>
+			<section>
+				<h3>Keep</h3>
+				<ul>
+					<li>Date, observance and title</li>
+					{% for key in copy_fields if key not in fields %}<li>{{ copy_fields[key] }}</li>{% endfor %}
+					<li>Planning Center plan connection</li>
+				</ul>
+			</section>
+		</div>
+		<h3>Services to update ({{ count }})</h3>
+		<form method="post" action="{{ url_for('main.apply_service_template') if template_id else url_for('main.service_copy_elements', service_id=service_id) }}">
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+			<input type="hidden" name="revision" value="{{ revision }}">
+			{% if template_id %}<input type="hidden" name="template_id" value="{{ template_id }}">{% endif %}
+			{% for key in fields %}<input type="hidden" name="fields" value="{{ key }}">{% endfor %}
+			{% for target in targets %}
+			<section class="review-target">
+				<input type="hidden" name="service_ids" value="{{ target.id }}">
+				<div><strong>{{ target.display.title }}</strong><small>{{ target.display.display_date }}</small></div>
+				<div>
+					{% for key in ('lesson_overrides','proper_overrides','offertory_sentence_id') if key in fields %}
+					<div>{{ copy_fields[key] }} — {% if source[key] == target.payload[key] %}unchanged{% elif source[key] %}use source selection{% else %}reset to default{% endif %}</div>
+					{% endfor %}
+					{% if target.custom %}
+					<div class="review-warning"><strong>Remove {{ target.custom|length }} custom element{{ 's' if target.custom|length != 1 }}</strong>
+						<div>{{ target.custom|map(attribute='title')|map('default', 'Untitled', true)|join(', ') }}</div>
+					</div>
+					{% endif %}
+					{% if target.links %}
+					<details class="review-warning">
+						<summary>Disconnect {{ target.links|length }} Planning Center item link{{ 's' if target.links|length != 1 }}</summary>
+						The items stay in Planning Center. Affected links include {{ target.links|map(attribute='ordinarium_token')|join(', ') }}.
+					</details>
+					{% endif %}
+					{% if not target.custom and not target.links %}<small>No custom elements or item links will be removed.</small>{% endif %}
+				</div>
+			</section>
+			{% endfor %}
+			<div class="review-actions">
+				<a class="plan-submit" href="{{ cancel }}">Cancel</a>
+				<button class="plan-submit primary-action" type="submit">Apply to {{ count }} {{ noun }}</button>
+			</div>
+		</form>
+	</div>
 </div>
 {% endblock %}

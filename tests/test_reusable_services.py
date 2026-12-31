@@ -248,3 +248,75 @@ def test_season_copy_respects_gateway_batch_limit(
             .fetchone()[0]
         )
         assert count == 13 * 21
+
+
+def test_apply_template_reviews_multiple_services_before_updating(
+    app, auth_client, service_factory, user_factory
+):
+    client, owner = auth_client
+    other = user_factory(email="elsewhere@example.com")
+    service_factory(
+        owner,
+        101,
+        service_date="2099-01-04",
+        text_order="[68,69]",
+        lesson_overrides={"gospel": "Source"},
+    )
+    for service_id in (102, 103):
+        service_factory(
+            owner,
+            service_id,
+            service_date=f"2099-01-{11 if service_id==102 else 18}",
+            text_order="[69,68]",
+            lesson_overrides={"gospel": "Local"},
+        )
+    service_factory(
+        owner, 104, service_date="2099-02-01", rite="Anglican Standard Text"
+    )
+    service_factory(other, 105, service_date="2099-02-01")
+    service_factory(owner, 106, service_date="2001-02-01")
+    client.post(
+        "/services/templates", data={"name": "Sunday morning", "source_id": 101}
+    )
+    with app.app_context():
+        template_id = get_db().execute("select id from service_templates").fetchone()[0]
+    page = client.get("/services").text
+    assert (
+        page.index("Use rite defaults")
+        < page.index("Use saved template")
+        < page.index("Copy from existing service")
+    )
+    assert "Apply template" in page
+    path = "/services/apply-template"
+    data = {
+        "template_id": template_id,
+        "service_ids": [102, 103],
+        "fields": ["lesson_overrides"],
+    }
+    for invalid, code in ((104, 400), (105, 404), (106, 400)):
+        assert (
+            client.post(path, data={**data, "service_ids": [102, invalid]}).status_code
+            == code
+        )
+    preview = client.post(path, data=data)
+    assert "Sunday morning" in preview.text and "Apply to 2 services" in preview.text
+    assert "January 11, 2099" in preview.text and "January 18, 2099" in preview.text
+    with app.app_context():
+        assert (
+            get_db()
+            .execute(
+                "select count(*) from services where id in (102,103) and text_order='[69,68]'"
+            )
+            .fetchone()[0]
+            == 2
+        )
+    data["revision"] = revision(preview)
+    result = client.post(path, data=data, follow_redirects=True)
+    assert "Applied Sunday morning to 2 services" in result.text
+    with app.app_context():
+        for row in get_db().execute("select * from services where id in (102,103)"):
+            assert json.loads(row["text_order"]) == ["text:68", "text:69"]
+            assert json.loads(row["lesson_overrides"]) == {"gospel": "Local"}
+    with client.session_transaction() as session:
+        session["_user_id"] = str(other)
+    assert client.post(path, data={**data, "service_ids": [105]}).status_code == 404

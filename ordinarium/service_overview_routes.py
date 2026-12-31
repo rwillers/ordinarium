@@ -3,7 +3,7 @@ import json
 import uuid
 from datetime import date
 
-from flask import current_app, g, redirect, render_template, request, url_for
+from flask import current_app, flash, g, redirect, render_template, request, url_for
 
 from .auth_session import login_required
 from .db import get_database_gateway
@@ -425,6 +425,14 @@ def register_service_overview_routes(bp):
     @bp.route("/service/<int:service_id>/copy-elements", methods=["POST"])
     @login_required
     def service_copy_elements(service_id):
+        return review_copy(service_id=service_id)
+
+    @bp.post("/services/apply-template")
+    @login_required
+    def apply_service_template():
+        return review_copy(template_id=request.form.get("template_id", ""))
+
+    def review_copy(service_id=None, template_id=None):
         raw_ids = request.form.getlist("service_ids")
         target_ids = []
         for raw_id in raw_ids:
@@ -441,9 +449,29 @@ def register_service_overview_routes(bp):
             return render_error("Cannot copy a service to itself.", 400)
 
         db = get_database_gateway()
-        source_copy = load_service_copy_source(db, service_id, g.user["id"])
-        if not source_copy:
-            return render_error("Service not found.", 404)
+        if template_id is not None:
+            template = db.fetch_one(
+                "select name, configuration from service_templates where id=? and user_id=?",
+                (template_id, g.user["id"]),
+            )
+            if not template:
+                return render_error("Template not found.", 404)
+            source_copy = json.loads(template["configuration"])
+            source_name = template["name"]
+            fields = list(REUSABLE)
+        else:
+            source_copy = load_service_copy_source(db, service_id, g.user["id"])
+            if not source_copy:
+                return render_error("Service not found.", 404)
+            source = format_services([source_copy["service"]], long_date=True)[0]
+            source_name = source["title"]
+            if source["display_date"]:
+                source_name += " · " + source["display_date"]
+            fields = request.form.getlist("fields") or (
+                [] if request.form.get("selective") else list(REUSABLE)
+            )
+            if not fields or not set(fields).issubset(COPY_FIELDS):
+                return render_error("Select what to copy.", 400)
 
         placeholders = ",".join(["?"] * len(target_ids))
         target_rows = db.fetch_all(
@@ -466,11 +494,6 @@ def register_service_overview_routes(bp):
             if not row["service_date"] or row["service_date"] < today:
                 return render_error("Select future services only.", 400)
 
-        fields = request.form.getlist("fields") or (
-            [] if request.form.get("selective") else list(REUSABLE)
-        )
-        if not fields or not set(fields).issubset(COPY_FIELDS):
-            return render_error("Select what to copy.", 400)
         targets = []
         for target_id in target_ids:
             payload = load_service_payload(db, target_id, g.user["id"])
@@ -496,6 +519,9 @@ def register_service_overview_routes(bp):
                 dict(
                     id=target_id,
                     payload=payload,
+                    display=format_services(
+                        [dict(payload, id=target_id)], long_date=True
+                    )[0],
                     custom=[dict(c) for c in custom],
                     links=[
                         dict(link)
@@ -505,13 +531,17 @@ def register_service_overview_routes(bp):
                     ],
                 )
             )
-        snapshot = json.dumps([source_copy, fields, targets], sort_keys=True)
+        snapshot = json.dumps(
+            [template_id, source_copy, fields, targets], sort_keys=True
+        )
         revision = hashlib.sha256(snapshot.encode()).hexdigest()
         confirmed = request.form.get("revision")
         if confirmed != revision:
             return render_template(
                 "copy_review.html",
                 service_id=service_id,
+                template_id=template_id,
+                source_name=source_name,
                 targets=targets,
                 fields=fields,
                 revision=revision,
@@ -530,6 +560,13 @@ def register_service_overview_routes(bp):
                 statements = []
             statements.extend(changes)
         db.batch(statements)
+        if template_id:
+            count = len(targets)
+            flash(
+                f"Applied {source_name} to {count} service{'s' if count != 1 else ''}.",
+                "success",
+            )
+            return redirect(url_for("main.services"))
         return redirect(url_for("main.service", service_id=service_id))
 
     @bp.route("/service/<int:service_id>/delete", methods=["POST"])

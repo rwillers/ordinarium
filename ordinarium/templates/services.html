@@ -17,6 +17,9 @@
 			<div class="shared-table-bulk-actions">
 				<button class="plan-submit" type="button" id="service-add-toggle" aria-expanded="false" aria-controls="service-add-modal">Add service</button>
 				{% if current_services %}
+				{% if service_templates %}
+				<button class="plan-submit" type="button" id="apply-template" data-bulk-submit disabled>Apply template</button>
+				{% endif %}
 				{% if pco_enabled %}
 				<button
 					class="plan-submit"
@@ -63,6 +66,7 @@
 				{% set pco_link = pco_links.get(service.id) if pco_links else None %}
 				<tr
 					data-service-id="{{ service.id }}"
+					data-rite="{{ service.rite }}"
 					data-service-title="{{ service.title | e }}"
 					data-service-date="{{ service.service_date or '' }}"
 					data-service-season="{{ service.season or '' }}"
@@ -118,6 +122,8 @@
 	{% else %}
 	<p>No upcoming services.</p>
 	{% endif %}
+
+	{% include '_service_templates.html' %}
 
 	<div class="table-toolbar">
 		<h3>Past services</h3>
@@ -184,7 +190,6 @@
 	<p>No past services.</p>
 	{% endif %}
 
-	{% include '_service_templates.html' %}
 	<div class="share-modal" id="service-add-modal" aria-hidden="true">
 		<div class="share-modal-backdrop" data-service-add-close></div>
 		<div class="share-modal-card" role="dialog" aria-modal="true" aria-labelledby="service-add-title">
@@ -192,8 +197,8 @@
 			<form class="plan-custom-form service-add-form" action="{{ url_for('main.services_create') }}" method="post">
 				<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 				<div class="pco-link-toggle" role="tablist" aria-label="Add mode">
-					<button class="pco-link-option is-active" type="button" data-service-add-mode="single">Single</button>
-					<button class="pco-link-option" type="button" data-service-add-mode="multiple">Multiple</button>
+					<button class="pco-link-option is-active" type="button" data-service-add-mode="single">One service</button>
+					<button class="pco-link-option" type="button" data-service-add-mode="multiple">Multiple services</button>
 				</div>
 				<input type="hidden" name="add_mode" id="service-add-mode" value="single">
 				<div id="service-add-single">
@@ -274,22 +279,23 @@
 						<input type="radio" name="mode" value="defaults" checked>
 						Use rite defaults
 					</label>
-					<label class="auth-toggle">
-						<input type="radio" name="mode" value="copy"{% if not copy_services %} disabled{% endif %}>
-						Copy from existing service
-					</label>
 					<label class="auth-toggle" id="template-choice">
 						<input type="radio" name="mode" value="template">
 						Use saved template
 					</label>
+					<label class="auth-toggle">
+						<input type="radio" name="mode" value="copy"{% if not copy_services %} disabled{% endif %}>
+						Copy from existing service
+					</label>
 				</p>
-				<label class="plan-field" id="template-field">Template
+				<label class="plan-field" id="template-field"><span>Template</span>
 					<select name="template_id" disabled required>
 						{% for item in service_templates %}
 						<option value="{{ item.id }}" data-rite="{{ item.rite }}" data-default="{{ item.is_default }}">{{ item.name }}</option>
 						{% endfor %}
 					</select>
 				</label>
+				<p id="template-multi-help" class="template-hint" hidden>All dates will use this template. Readings and propers follow each date.</p>
 				<div id="service-copy-fields"{% if not copy_services %} style="display: none;"{% endif %}>
 					<p>
 						<label class="plan-field">
@@ -459,7 +465,53 @@
 		return available
 	}
 
-	const templateSelect = document.querySelector('[name="template_id"]')
+	const templateSelect = document.querySelector('#template-field select')
+	document.querySelector('#new-service-template')?.addEventListener('click', () => {
+		const dialog = document.querySelector('#save-template-dialog')
+		const selected = document.querySelectorAll('#services-upcoming-table [name="service_ids"]:checked')
+		if (selected.length === 1) dialog.querySelector('select').value = selected[0].value
+		dialog.showModal()
+	})
+	document.querySelectorAll('[data-dismiss-template]').forEach(button => {
+		button.addEventListener('click', () => button.closest('dialog').close())
+	})
+	document.querySelectorAll('[data-use-template]').forEach(button => {
+		button.addEventListener('click', () => {
+			serviceRiteSelect.value = button.dataset.rite
+			templateToggle.checked = true
+			templateSelect.value = button.dataset.useTemplate
+			serviceAddToggle.click()
+		})
+	})
+	document.querySelector('#apply-template')?.addEventListener('click', () => {
+		const dialog = document.querySelector('#apply-template-dialog')
+		const selected = Array.from(document.querySelectorAll('#services-upcoming-table [name="service_ids"]:checked'))
+		const rites = new Set(selected.map(input => input.closest('tr').dataset.rite))
+		const select = dialog.querySelector('select')
+		const matches = Array.from(select.options).filter(option => {
+			option.hidden = option.disabled = rites.size !== 1 || !rites.has(option.dataset.rite)
+			return !option.disabled
+		})
+		const message = dialog.querySelector('[data-selection-message]')
+		if (matches.length) {
+			select.value = (matches.find(option => option.dataset.default === '1') || matches[0]).value
+			message.textContent = selected.length + ' service' + (selected.length === 1 ? '' : 's') + ' selected · ' + select.selectedOptions[0].dataset.rite
+		} else {
+			message.textContent = rites.size > 1 ? 'Choose services of the same rite to apply a template together.' : 'There are no saved templates for this rite. Save one from a matching service first.'
+		}
+		select.disabled = !matches.length
+		select.closest('label').style.display = matches.length ? '' : 'none'
+		dialog.querySelector('[data-apply-hint]').hidden = !matches.length
+		dialog.querySelector('[type="submit"]').disabled = !matches.length
+		dialog.querySelector('[data-template-targets]').replaceChildren(...selected.map(input => {
+			const field = document.createElement('input')
+			field.type = 'hidden'
+			field.name = 'service_ids'
+			field.value = input.value
+			return field
+		}))
+		dialog.showModal()
+	})
 	const templateToggle = document.querySelector('#template-choice input')
 	document.querySelectorAll('[data-delete-template]').forEach(button => {
 		button.addEventListener('click', event => {
@@ -488,6 +540,7 @@
 		if (matches.length && !matches.includes(templateSelect.selectedOptions[0])) templateSelect.value = matches[0].value
 		templateSelect.disabled = !templateToggle.checked || !matches.length
 		document.querySelector('#template-field').style.display = templateSelect.disabled ? 'none' : ''
+		document.querySelector('#template-multi-help').hidden = templateSelect.disabled || serviceAddModeInput.value !== 'multiple'
 		const selected = document.querySelector('input[name="mode"]:checked')
 		let isCopy = selected && selected.value === 'copy'
 		const available = filterCopyOptions()
@@ -809,6 +862,7 @@
 
 	const setServiceAddMode = (mode) => {
 		const isMultiple = mode === 'multiple'
+		document.querySelector('#template-multi-help').hidden = templateSelect.disabled || !isMultiple
 		if (serviceAddModeInput) {
 			serviceAddModeInput.value = mode
 		}
