@@ -215,49 +215,41 @@
 			{% set display_date = service.service_date %}
 		{% endif %}
 	{% endif %}
-	<h3 id="plan-observance-row" class="plan-observance-row">
-		<span id="plan-observance-display" data-observance-title="{{ observance_title or '' }}">
-			{% if observance_title %}
-				{{ observance_title }}
-			{% elif service.service_date %}
-				<abbr title="No Sunday or feast day observance was found for this date. You may proceed with creating a service plan, but some elements (e.g., Collect of the Day) will not populate correctly.">No observance found</abbr>
-			{% else %}
-				Auto-detect
+	<div class="service-summary">
+		<h3 id="plan-observance-row" class="plan-observance-row">
+			<span id="plan-observance-display" data-observance-title="{{ observance_title or '' }}">
+				{% if observance_title %}
+					{{ observance_title }}
+				{% elif service.service_date %}
+					<abbr title="No Sunday or feast day observance was found for this date. You may proceed with creating a service plan, but some elements (e.g., Collect of the Day) will not populate correctly.">No observance found</abbr>
+				{% else %}
+					Auto-detect
+				{% endif %}
+				{% if display_date %}
+					({{ display_date }})
+				{% endif %}
+			</span>
+			{% if pco_connected %}
+			<span
+				class="pco-sync-indicator{% if not service.service_date %} is-hidden{% endif %}"
+				data-pco-sync-indicator
+				data-pco-linked="{{ '1' if pco_link else '0' }}"
+				data-pco-sync-state="{{ pco_sync_state or '' }}"
+				data-pco-sync-at="{{ pco_sync_at or '' }}"
+			>
+				<button class="pco-sync-icon-button" type="button" data-pco-manage aria-label="Planning Center sync status">
+					<span class="pco-sync-icon-label">PCO sync</span>
+					<span class="pco-sync-icon" data-pco-sync-icon aria-hidden="true"></span>
+				</button>
+				<div class="pco-sync-tooltip" role="status">
+					<div class="pco-sync-label">PCO sync</div>
+					<p class="pco-sync-status" data-pco-sync-status></p>
+				</div>
+			</span>
 			{% endif %}
-			{% if display_date %}
-				({{ display_date }})
-			{% endif %}
-		</span>
-		<span class="pco-sync-indicator save-status-indicator is-hidden" data-save-status-indicator>
-			<button class="pco-sync-icon-button save-status-chip" type="button" data-save-status-chip>
-				<span class="pco-sync-icon-label">Changes</span>
-				<span class="pco-sync-icon" data-save-status-icon aria-hidden="true"></span>
-			</button>
-			<div class="pco-sync-tooltip" role="status">
-				<div class="pco-sync-label">Changes</div>
-				<p class="pco-sync-status" id="plan-save-status" aria-live="polite"></p>
-			</div>
-		</span>
-		{% if pco_connected %}
-		<span
-			class="pco-sync-indicator{% if not service.service_date %} is-hidden{% endif %}"
-			data-pco-sync-indicator
-			data-pco-linked="{{ '1' if pco_link else '0' }}"
-			data-pco-sync-state="{{ pco_sync_state or '' }}"
-			data-pco-sync-at="{{ pco_sync_at or '' }}"
-		>
-			<button class="pco-sync-icon-button" type="button" data-pco-manage aria-label="Planning Center sync status">
-				<span class="pco-sync-icon-label">PCO sync</span>
-				<span class="pco-sync-icon" data-pco-sync-icon aria-hidden="true"></span>
-			</button>
-			<div class="pco-sync-tooltip" role="status">
-				<div class="pco-sync-label">PCO sync</div>
-				<p class="pco-sync-status" data-pco-sync-status></p>
-			</div>
-		</span>
-		{% endif %}
-	</h3>
-	{% include "_service_history.html" %}
+		</h3>
+		{% include "_service_history.html" %}
+	</div>
 	<div id="plan-season-row" class="plan-meta plan-meta-inline">
 		<p class="plan-meta-copy">
 			Season: <span id="plan-season-display">{{ service.season or 'Auto-detect' }}</span>
@@ -710,9 +702,6 @@
 		const pcoSyncIndicator = document.querySelector('[data-pco-sync-indicator]')
 		const pcoSyncStatus = document.querySelector('[data-pco-sync-status]')
 			const pcoSyncIcon = document.querySelector('[data-pco-sync-icon]')
-			const saveStatusIndicator = document.querySelector('[data-save-status-indicator]')
-			const saveStatusIcon = document.querySelector('[data-save-status-icon]')
-			const saveStatusChip = document.querySelector('[data-save-status-chip]')
 			const pcoManageButtons = document.querySelectorAll('[data-pco-manage]')
 			const dropdownGroup = 'service-page'
 			const closeServiceDropdownMenus = () => {
@@ -890,7 +879,7 @@
 		const planSeasonDisplay = document.querySelector('#plan-season-display')
 		const planObservanceDisplay = document.querySelector('#plan-observance-display')
 		const planObservanceSelect = document.querySelector('#plan-observance-select')
-		const planSaveStatus = document.querySelector('#plan-save-status')
+		const planSaveStatus = document.querySelector('#save-feedback')
 		const planSaveError = document.querySelector('#plan-save-error')
 		const planList = document.querySelector('.plan-list')
 		const planPresetSelect = document.querySelector('[data-plan-preset-select]')
@@ -1018,27 +1007,8 @@
 		}
 
 		const setSaveStatus = (message, variant = '') => {
-			if (!planSaveStatus) {
-				return
-			}
-			planSaveStatus.textContent = message
-			const state = variant === 'saving'
-				? 'saving'
-				: variant === 'error'
-					? 'error'
-					: variant === 'saved'
-						? 'saved'
-						: ''
-			planSaveStatus.dataset.state = state
-			if (saveStatusIcon) {
-				saveStatusIcon.dataset.state = state
-			}
-			if (saveStatusChip) {
-				saveStatusChip.setAttribute('aria-label', message || 'Changes status')
-			}
-			if (saveStatusIndicator) {
-				saveStatusIndicator.classList.toggle('is-hidden', !message)
-			}
+			planSaveStatus.dataset.state = variant
+			if (planSaveStatus.textContent !== message) planSaveStatus.textContent = message
 		}
 
 		const setSaveError = (message) => {
@@ -1101,7 +1071,7 @@
 			updatePlanInputs()
 			const formData = new FormData(planMetaForm)
 			formData.set('autosave', '1')
-			setSaveStatus('Saving...', 'saving')
+			setSaveStatus('Saving…', 'saving')
 			try {
 				const response = await saver.write(planMetaForm.action, {
 					method: 'PATCH',
@@ -3402,7 +3372,7 @@
 					return
 				}
 				setSaveError('')
-				setSaveStatus('Saving...', 'saving')
+				setSaveStatus('Saving…', 'saving')
 				if (customModal.dataset.mode === 'edit') {
 					const fields = customForm.elements
 					if (!saver.custom.dirty && (fields.title.value.trim() !== fields.initial_title.value || fields.text.value !== fields.initial_text.value)) saver.custom.schedule(0)

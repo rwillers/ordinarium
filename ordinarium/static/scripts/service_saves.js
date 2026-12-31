@@ -4,7 +4,6 @@ function createServiceSaver({ revision, savePlan, saveCustom, status, error }) {
 	let writes = 0
 	let conflict = false
 	let leaving = false
-	const feedback = document.querySelector('#save-feedback')
 	const problem = document.querySelector('#save-problem')
 	const retry = document.querySelector('#retry-save')
 	const reload = document.querySelector('#reload-service')
@@ -20,7 +19,6 @@ function createServiceSaver({ revision, savePlan, saveCustom, status, error }) {
 		reload.hidden = !conflict
 		if (text || conflict) {
 			status('Not saved', 'error')
-			feedback.textContent = 'Not saved'
 		}
 	}
 
@@ -28,7 +26,6 @@ function createServiceSaver({ revision, savePlan, saveCustom, status, error }) {
 		writes++
 		const task = tail.then(async () => {
 			if (conflict) throw new Error(message)
-			feedback.textContent = 'Saving…'
 			status('Saving…', 'saving')
 			const response = await fetch(url, {
 				...options,
@@ -54,7 +51,6 @@ function createServiceSaver({ revision, savePlan, saveCustom, status, error }) {
 			undo.disabled = false
 			redo.disabled = true
 			status('Saved', 'saved')
-			feedback.textContent = 'Saved'
 			showError('')
 			return response
 		}).catch(cause => {
@@ -73,7 +69,7 @@ function createServiceSaver({ revision, savePlan, saveCustom, status, error }) {
 			schedule(delay) {
 				generation++
 				state.dirty = true
-				if (!conflict) feedback.textContent = 'Unsaved changes'
+				if (!conflict) status('Unsaved', 'pending')
 				clearTimeout(timer)
 				timer = setTimeout(state.flush, delay)
 			},
@@ -111,6 +107,11 @@ function createServiceSaver({ revision, savePlan, saveCustom, status, error }) {
 		} while (pending())
 		return !conflict
 	}
+	const versionDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+	versions.querySelectorAll('time').forEach(time => {
+		const date = new Date(time.dateTime)
+		if (!Number.isNaN(date.getTime())) time.textContent = versionDate.format(date)
+	})
 	retry.addEventListener('click', flush)
 	document.querySelector('#show-versions').addEventListener('click', async () => {
 		if (await flush()) versions.showModal()
