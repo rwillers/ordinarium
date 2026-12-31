@@ -1,0 +1,11 @@
+<fieldset class="copy-fields">
+	<legend>What to copy</legend>
+	<input type="hidden" name="selective" value="1">
+	{% for key, label in copy_fields.items() %}
+	<label class="auth-toggle">
+		<input type="checkbox" name="fields" value="{{ key }}"{% if key in reusable_fields %} checked{% endif %}>
+		{{ label }}
+	</label>
+	{% endfor %}
+</fieldset>
+<p class="plan-meta-copy">Unchecked choices keep their destination values or use the new date’s defaults. Custom elements include their position and visibility.</p>

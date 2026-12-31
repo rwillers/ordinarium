@@ -1,7 +1,7 @@
 import json
 
 from .db import get_database_gateway
-from .infrastructure import DatabaseGateway
+from .infrastructure import DatabaseGateway, DatabaseStatement
 from .service_defaults import DEFAULT_RITE
 from .service_planning import _parse_json_object
 
@@ -28,9 +28,15 @@ def create_service(db, payload):
 
 
 def create_service_record(gateway: DatabaseGateway, payload):
-    serialized = serialize_service_payload(payload)
     service_id = gateway.allocate_id("services")
-    gateway.execute(
+    statement = service_insert_statement(service_id, payload)
+    gateway.execute(statement.sql, statement.params)
+    return service_id
+
+
+def service_insert_statement(service_id, payload):
+    serialized = serialize_service_payload(payload)
+    return DatabaseStatement(
         """
         insert into services (
           id,
@@ -64,7 +70,6 @@ def create_service_record(gateway: DatabaseGateway, payload):
             serialized["service_option_values"],
         ),
     )
-    return service_id
 
 
 def get_service_record(gateway: DatabaseGateway, service_id, user_id=None):
@@ -146,8 +151,13 @@ def load_service_payload(db, service_id, user_id=None):
 
 
 def update_service_columns(db, service_id, payload):
+    statement = service_update_statement(service_id, payload)
+    db.execute(statement.sql, statement.params)
+
+
+def service_update_statement(service_id, payload):
     serialized = serialize_service_payload(payload)
-    db.execute(
+    return DatabaseStatement(
         """
         update services set
           title=?,

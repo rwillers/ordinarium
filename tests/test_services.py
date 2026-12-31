@@ -124,6 +124,13 @@ def test_services_new_copies_service_template(app, auth_client, service_factory)
         "/services",
         data={
             "mode": "copy",
+            "fields": [
+                "order",
+                "enabled",
+                "custom",
+                "service_option_values",
+                "proper_overrides",
+            ],
             "from_service_id": str(source_id),
             "rite": "Renewed Ancient Text",
             "service_date": "2024-12-01",
@@ -226,6 +233,17 @@ def test_service_copy_modal_lists_only_future_same_rite_targets(
     assert 'name="service_ids" value="5202"' not in body
     assert 'name="service_ids" value="5203"' not in body
     assert 'name="service_ids" value="5204"' not in body
+
+
+def _review_and_apply(client, source_id, ids):
+    from ordinarium.service_copy import COPY_FIELDS
+
+    path = f"/service/{source_id}/copy-elements"
+    data = {"service_ids": ids, "fields": list(COPY_FIELDS)}
+    review = client.post(path, data=data)
+    assert review.status_code == 200
+    data["revision"] = re.search(r'name="revision" value="([^"]+)"', review.text)[1]
+    return client.post(path, data=data)
 
 
 def test_service_copy_elements_overwrites_targets_and_preserves_metadata(
@@ -332,9 +350,8 @@ def test_service_copy_elements_overwrites_targets_and_preserves_metadata(
         )
         db.commit()
 
-    response = client.post(
-        f"/service/{source_id}/copy-elements",
-        data={"service_ids": [str(target_id), str(second_target_id)]},
+    response = _review_and_apply(
+        client, source_id, [str(target_id), str(second_target_id)]
     )
 
     assert response.status_code == 302
@@ -454,10 +471,7 @@ def test_service_copy_elements_clears_empty_source_customizations(
         )
         db.commit()
 
-    response = client.post(
-        f"/service/{source_id}/copy-elements",
-        data={"service_ids": [str(target_id)]},
-    )
+    response = _review_and_apply(client, source_id, [str(target_id)])
 
     assert response.status_code == 302
     with app.app_context():

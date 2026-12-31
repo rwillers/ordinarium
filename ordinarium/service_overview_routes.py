@@ -1,3 +1,6 @@
+import hashlib
+import json
+import uuid
 from datetime import date
 
 from flask import current_app, g, redirect, render_template, request, url_for
@@ -14,7 +17,10 @@ from .feature_flags import FEATURE_PCO_SYNC, user_has_feature
 from .service_copy import (
     create_service_from_copy,
     load_service_copy_source,
-    overwrite_service_from_copy,
+    configuration_statements,
+    template_configuration,
+    COPY_FIELDS,
+    REUSABLE,
     service_copy_rite,
 )
 from .service_store import blank_service_payload, create_service, load_service_payload
@@ -27,6 +33,77 @@ from .user_settings import resolve_user_settings
 
 
 def register_service_overview_routes(bp):
+    @bp.context_processor
+    def copy_options():
+        return dict(copy_fields=COPY_FIELDS, reusable_fields=REUSABLE)
+
+    @bp.post("/services/templates")
+    @login_required
+    def save_service_template():
+        db = get_database_gateway()
+        owner = g.user["id"]
+        name = request.form.get("name", "").strip()
+        if not name or len(name) > 80:
+            return render_error("Enter a template name of up to 80 characters.", 400)
+        source = load_service_copy_source(
+            db, request.form.get("source_id", type=int), owner
+        )
+        if not source:
+            return render_error("Service not found.", 404)
+        rite = service_copy_rite(source)
+        if db.fetch_one(
+            "select id from service_templates where user_id=? and rite=? and name=?",
+            (owner, rite, name),
+        ):
+            return render_error(
+                "A template with this name already exists for this rite.", 409
+            )
+        db.execute(
+            "insert into service_templates (id,user_id,name,rite,configuration) values (?,?,?,?,?)",
+            (
+                uuid.uuid4().hex,
+                owner,
+                name,
+                rite,
+                json.dumps(template_configuration(source)),
+            ),
+        )
+        return redirect(url_for("main.services", _anchor="templates"))
+
+    @bp.post("/services/templates/<template_id>")
+    @login_required
+    def manage_service_template(template_id):
+        db = get_database_gateway()
+        owner = g.user["id"]
+        params = (owner, template_id)
+        template = db.fetch_one(
+            "select rite from service_templates where user_id=? and id=?", params
+        )
+        if not template:
+            return render_error("Template not found.", 404)
+        action = request.form.get("action")
+        if action == "delete":
+            db.execute("delete from service_templates where user_id=? and id=?", params)
+        elif action in ("default", "clear"):
+            statements = []
+            if action == "default":
+                statements.append(
+                    DatabaseStatement(
+                        "update service_templates set is_default=0 where user_id=? and rite=?",
+                        (owner, template["rite"]),
+                    )
+                )
+            statements.append(
+                DatabaseStatement(
+                    "update service_templates set is_default=? where user_id=? and id=?",
+                    (int(action == "default"), *params),
+                )
+            )
+            db.batch(statements)
+        else:
+            return render_error("Unknown template action.", 400)
+        return redirect(url_for("main.services", _anchor="templates"))
+
     @bp.route("/services")
     @login_required
     def services():
@@ -124,6 +201,10 @@ def register_service_overview_routes(bp):
             current_services=formatted_current_services,
             past_services=format_services(past_services),
             copy_services=format_services(copy_services),
+            service_templates=db.fetch_all(
+                "select id,name,rite,is_default from service_templates where user_id=? order by rite,name",
+                (g.user["id"],),
+            ),
             default_rite=user_settings["default_rite"],
             default_service_time=user_settings["default_service_time"],
             rite_options=rite_options,
@@ -152,8 +233,24 @@ def register_service_overview_routes(bp):
         rite = request.form.get("rite") or user_settings["default_rite"]
 
         source_copy = None
+        fields = REUSABLE
+        if mode == "template":
+            template = db.fetch_one(
+                "select configuration from service_templates where id=? and user_id=? and rite=?",
+                (request.form.get("template_id"), g.user["id"], rite),
+            )
+            if not template:
+                return render_error("Template not found for this rite.", 404)
+            source_copy = json.loads(template["configuration"])
+        elif mode not in ("defaults", "copy"):
+            return render_error("Invalid service mode.", 400)
 
         if mode == "copy":
+            fields = request.form.getlist("fields") or (
+                [] if request.form.get("selective") else list(REUSABLE)
+            )
+            if not fields or not set(fields).issubset(COPY_FIELDS):
+                return render_error("Select what to copy.", 400)
             raw_source_id = request.form.get("from_service_id")
             try:
                 source_id = int(raw_source_id)
@@ -191,9 +288,9 @@ def register_service_overview_routes(bp):
             )
 
         def create_service_from_payload(base_payload):
-            if mode == "copy":
+            if source_copy:
                 return create_service_from_copy(
-                    db, g.user["id"], source_copy, base_payload
+                    db, g.user["id"], source_copy, base_payload, fields
                 )
 
             payload = blank_service_payload(g.user["id"], rite)
@@ -212,6 +309,7 @@ def register_service_overview_routes(bp):
             if len(raw_dates) != count:
                 return render_error("Provide a service date for each service.", 400)
             raw_handles = request.form.getlist("observance_handles")
+            payloads = []
             for index, raw_date in enumerate(raw_dates):
                 normalized_date = normalize_value(raw_date)
                 handle = (
@@ -227,7 +325,9 @@ def register_service_overview_routes(bp):
                         else error
                     )
                     return render_error(message, 400)
-                create_service_from_payload(base_payload)
+                payloads.append(base_payload)
+            for payload in payloads:
+                create_service_from_payload(payload)
             return redirect(url_for("main.services"))
 
         raw_date = normalize_value(request.form.get("service_date"))
@@ -366,13 +466,70 @@ def register_service_overview_routes(bp):
             if not row["service_date"] or row["service_date"] < today:
                 return render_error("Select future services only.", 400)
 
+        fields = request.form.getlist("fields") or (
+            [] if request.form.get("selective") else list(REUSABLE)
+        )
+        if not fields or not set(fields).issubset(COPY_FIELDS):
+            return render_error("Select what to copy.", 400)
+        targets = []
         for target_id in target_ids:
-            target_payload = load_service_payload(db, target_id, g.user["id"])
-            if not target_payload:
+            payload = load_service_payload(db, target_id, g.user["id"])
+            if not payload:
                 return render_error("Service not found.", 404)
-            overwrite_service_from_copy(
-                db, g.user["id"], source_copy, target_id, target_payload
+            custom = (
+                db.fetch_all(
+                    "select id,title,text from service_custom_elements where service_id=? order by id",
+                    (target_id,),
+                )
+                if "custom" in fields
+                else []
             )
+            links = (
+                db.fetch_all(
+                    "select ordinarium_token,pco_item_id from service_pco_item_links where service_id=? order by id",
+                    (target_id,),
+                )
+                if "custom" in fields or "order" in fields
+                else []
+            )
+            targets.append(
+                dict(
+                    id=target_id,
+                    payload=payload,
+                    custom=[dict(c) for c in custom],
+                    links=[
+                        dict(link)
+                        for link in links
+                        if "order" in fields
+                        or link["ordinarium_token"].startswith("custom:")
+                    ],
+                )
+            )
+        snapshot = json.dumps([source_copy, fields, targets], sort_keys=True)
+        revision = hashlib.sha256(snapshot.encode()).hexdigest()
+        confirmed = request.form.get("revision")
+        if confirmed != revision:
+            return render_template(
+                "copy_review.html",
+                service_id=service_id,
+                targets=targets,
+                fields=fields,
+                revision=revision,
+                changed=bool(confirmed),
+                source=source_copy,
+            )
+        # Keep each destination atomic and stay within the D1 bridge's
+        # 50-statement limit even for a season of services.
+        statements = []
+        for target in targets:
+            changes = configuration_statements(
+                db, g.user["id"], source_copy, target["id"], target["payload"], fields
+            )
+            if statements and len(statements) + len(changes) > 50:
+                db.batch(statements)
+                statements = []
+            statements.extend(changes)
+        db.batch(statements)
         return redirect(url_for("main.service", service_id=service_id))
 
     @bp.route("/service/<int:service_id>/delete", methods=["POST"])

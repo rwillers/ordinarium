@@ -1,0 +1,250 @@
+import json
+import re
+
+from ordinarium.db import get_db
+
+
+def revision(response):
+    assert response.status_code == 200
+    return re.search(r'name="revision" value="([^"]+)"', response.text)[1]
+
+
+def test_selective_review_preserves_date_choices_and_checks_revision(
+    app, auth_client, service_factory
+):
+    client, owner = auth_client
+    service_factory(
+        owner,
+        101,
+        service_date="2099-01-04",
+        lesson_overrides={"gospel": "John 1"},
+        text_order="[68,69]",
+    )
+    service_factory(
+        owner,
+        102,
+        service_date="2099-01-11",
+        lesson_overrides={"gospel": "Mark 2"},
+        text_order="[69,68]",
+    )
+    path = "/service/101/copy-elements"
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "update services set proper_overrides=?,offertory_sentence_id=48 where id=102",
+            (json.dumps({"collect_of_the_day": 1}),),
+        )
+        db.execute(
+            "insert into service_custom_elements(service_id,user_id,title,text) values (102,?,'Parish notices','Keep me')",
+            (owner,),
+        )
+        db.commit()
+    data = {"service_ids": "102"}
+    preview = client.post(path, data=data)
+    assert "Parish notices" in preview.text
+    data["revision"] = revision(preview)
+    with app.app_context():
+        db = get_db()
+        assert (
+            db.execute("select text_order from services where id=102").fetchone()[0]
+            == "[69,68]"
+        )
+        db.execute("update services set title='Changed' where id=102")
+        db.commit()
+    changed = client.post(path, data=data)
+    assert "changed since" in changed.text
+    data["revision"] = revision(changed)
+    assert client.post(path, data=data).status_code == 302
+    with app.app_context():
+        target = get_db().execute("select * from services where id=102").fetchone()
+        assert target["title"] == "Changed"
+        assert json.loads(target["lesson_overrides"]) == {"gospel": "Mark 2"}
+        assert json.loads(target["proper_overrides"]) == {"collect_of_the_day": 1}
+        assert target["offertory_sentence_id"] == 48
+        assert json.loads(target["text_order"]) == ["text:68", "text:69"]
+
+
+def test_templates_are_private_snapshots_with_fresh_dates(
+    app, auth_client, user_factory, service_factory
+):
+    client, owner = auth_client
+    other = user_factory(email="other@example.com")
+    service_factory(
+        owner,
+        101,
+        service_date="2026-01-04",
+        lesson_overrides={"gospel": "John 1"},
+        service_option_values={"lords_prayer.form": "contemporary"},
+    )
+    service_factory(other, 102)
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "insert into service_custom_elements(id,service_id,user_id,title,text) values (1212,101,?,'Blessing','Custom text')",
+            (owner,),
+        )
+        db.execute(
+            """update services set text_order='["text:68","custom:1212"]', text_disabled='["custom:1212"]',offertory_sentence_id=48 where id=101"""
+        )
+        db.commit()
+    path = "/services/templates"
+    assert client.post(path, data={"name": "Lent", "source_id": 102}).status_code == 404
+    assert client.post(path, data={"name": "Lent", "source_id": 101}).status_code == 302
+    with app.app_context():
+        item = get_db().execute("select * from service_templates").fetchone()
+        assert "John 1" not in item["configuration"]
+    manage = f"{path}/{item['id']}"
+    assert client.post(manage, data={"action": "default"}).status_code == 302
+    assert 'data-default="1">Lent' in client.get("/services").text
+    assert client.post("/service/101/delete").status_code == 302
+    data = {
+        "mode": "template",
+        "template_id": item["id"],
+        "add_mode": "multiple",
+        "multi_count": "2",
+        "service_dates": ["2027-03-07", "2027-03-14"],
+    }
+    assert (
+        client.post(
+            "/services", data={**data, "rite": "Anglican Standard Text"}
+        ).status_code
+        == 404
+    )
+    assert client.post("/services", data=data).status_code == 302
+    with app.app_context():
+        rows = (
+            get_db()
+            .execute(
+                "select * from services where user_id=? order by service_date", (owner,)
+            )
+            .fetchall()
+        )
+        assert [r["service_date"] for r in rows] == data["service_dates"]
+        assert rows[0]["text_order"] != rows[1]["text_order"]
+        for row in rows:
+            assert row["offertory_sentence_id"] is None
+            assert json.loads(row["lesson_overrides"]) == {}
+            assert json.loads(row["service_option_values"]) == {
+                "lords_prayer.form": "contemporary"
+            }
+            custom = (
+                get_db()
+                .execute(
+                    "select * from service_custom_elements where service_id=?",
+                    (row["id"],),
+                )
+                .fetchone()
+            )
+            assert custom["text"] == "Custom text"
+            assert json.loads(row["text_disabled"]) == [f"custom:{custom['id']}"]
+            assert json.loads(row["text_order"]) == [
+                "text:68",
+                f"custom:{custom['id']}",
+            ]
+    with client.session_transaction() as session:
+        session["_user_id"] = str(other)
+    assert client.post("/services", data=data).status_code == 404
+    assert client.post(manage, data={"action": "delete"}).status_code == 404
+
+
+def test_options_only_copy_keeps_custom_elements_and_plan_links(
+    app, auth_client, service_factory
+):
+    client, owner = auth_client
+    service_factory(
+        owner,
+        101,
+        service_date="2099-01-04",
+        service_option_values={"lords_prayer.form": "contemporary"},
+    )
+    service_factory(
+        owner,
+        102,
+        service_date="2099-01-11",
+        text_order='["text:68","custom:1212"]',
+        text_disabled='["custom:1212"]',
+    )
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "insert into service_custom_elements(id,service_id,user_id,title,text) values (1212,102,?,'Local','Keep')",
+            (owner,),
+        )
+        db.execute(
+            "insert into service_pco_links(service_id,pco_service_type_id,pco_plan_id) values (102,'type','plan')"
+        )
+        db.execute(
+            "insert into service_pco_item_links(service_id,ordinarium_token,pco_item_id) values (102,'custom:1212','pc-item')"
+        )
+        db.commit()
+    path = "/service/101/copy-elements"
+    data = {"service_ids": "102", "selective": "1"}
+    assert client.post(path, data=data).status_code == 400
+    default_preview = client.post(path, data={"service_ids": "102"})
+    assert "Disconnect 1 Planning Center" in default_preview.text
+    data["fields"] = "service_option_values"
+    preview = client.post(path, data=data)
+    assert "Disconnect" not in preview.text
+    data["revision"] = revision(preview)
+    assert client.post(path, data=data).status_code == 302
+    with app.app_context():
+        db = get_db()
+        row = db.execute("select * from services where id=102").fetchone()
+        assert json.loads(row["service_option_values"]) == {
+            "lords_prayer.form": "contemporary"
+        }
+        assert json.loads(row["text_order"]) == ["text:68", "custom:1212"]
+        assert json.loads(row["text_disabled"]) == ["custom:1212"]
+        assert (
+            db.execute(
+                "select title from service_custom_elements where id=1212"
+            ).fetchone()[0]
+            == "Local"
+        )
+        assert (
+            db.execute(
+                "select pco_item_id from service_pco_item_links where service_id=102"
+            ).fetchone()[0]
+            == "pc-item"
+        )
+
+
+def test_season_copy_respects_gateway_batch_limit(
+    app, auth_client, service_factory, monkeypatch
+):
+    from ordinarium.infrastructure import SQLiteGateway
+
+    client, owner = auth_client
+    service_factory(owner, 101, service_date="2099-01-04")
+    with app.app_context():
+        db = get_db()
+        db.executemany(
+            "insert into service_custom_elements(service_id,user_id,title,text) values (101,?,?,?)",
+            [(owner, f"Element {i}", "Custom") for i in range(21)],
+        )
+        db.executemany(
+            "insert into services(id,user_id,service_date,rite) values (?,?,'2099-01-11','Renewed Ancient Text')",
+            [(i, owner) for i in range(102, 115)],
+        )
+        db.commit()
+    original = SQLiteGateway.batch
+
+    def bounded_batch(self, statements):
+        assert len(statements) <= 50
+        assert all(len(statement.params) <= 100 for statement in statements)
+        return original(self, statements)
+
+    monkeypatch.setattr(SQLiteGateway, "batch", bounded_batch)
+    path = "/service/101/copy-elements"
+    data = {"service_ids": [str(i) for i in range(102, 115)]}
+    data["revision"] = revision(client.post(path, data=data))
+    assert client.post(path, data=data).status_code == 302
+    with app.app_context():
+        count = (
+            get_db()
+            .execute(
+                "select count(*) from service_custom_elements where service_id between 102 and 114"
+            )
+            .fetchone()[0]
+        )
+        assert count == 13 * 21

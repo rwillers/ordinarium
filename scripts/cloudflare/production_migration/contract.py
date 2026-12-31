@@ -15,6 +15,7 @@ MIGRATED_TABLES = (
     "service_custom_elements",
     "service_custom_templates",
     "user_text_overrides",
+    "service_templates",
 )
 
 REFERENCE_TABLES = {

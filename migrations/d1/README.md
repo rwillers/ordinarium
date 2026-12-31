@@ -15,6 +15,7 @@ them in filename order with Wrangler.
   canonical liturgical texts.
 - `0007_password_reset_cleanup_index.sql` bounds expired delivery-material
   cleanup to actionable password-reset states and expiry.
+- `0008_service_templates.sql` stores named service configurations and a default per account and rite.
 
 Regenerate the first two files from a freshly initialized main SQLite database:
 
@@ -22,8 +23,8 @@ Regenerate the first two files from a freshly initialized main SQLite database:
 ./venv/bin/python scripts/cloudflare/generate_d1_baseline.py
 ```
 
-The generator deliberately excludes `schema_migrations`, `id_sequences`, and
-`user_text_overrides`. The latter two are maintained as explicit cross-backend
+The generator deliberately excludes `schema_migrations`, `id_sequences`,
+`user_text_overrides`, and `service_templates`. The latter three are maintained as explicit cross-backend
 migrations so existing and newly initialized D1 databases follow the same
 reviewed forward-migration path.
 

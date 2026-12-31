@@ -1,0 +1,26 @@
+<details id="templates"{% if service_templates %} open{% endif %}>
+	<summary>Service templates</summary>
+	<p>Save the order, visibility, liturgical options and custom elements of a service. Readings, propers and the offertory sentence follow the new date.</p>
+	{% if copy_services %}
+	<form class="plan-custom-form" action="{{ url_for('main.save_service_template') }}" method="post">
+		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+		<label class="plan-field">Source service
+			<select name="source_id" required>
+				{% for item in copy_services %}<option value="{{ item.id }}">{{ item.display_date }} · {{ item.title }} · {{ item.rite }}</option>{% endfor %}
+			</select>
+		</label>
+		<label class="plan-field">Template name
+			<input type="text" name="name" required maxlength="80" placeholder="Sunday Eucharist in Lent">
+		</label>
+		<button class="plan-submit" type="submit">Save template</button>
+	</form>
+	{% endif %}
+	{% for item in service_templates %}
+	<form class="template-row" method="post" action="{{ url_for('main.manage_service_template', template_id=item.id) }}">
+		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+		<span><strong>{{ item.name }}</strong> · {{ item.rite }}{% if item.is_default %} · Default{% endif %}</span>
+		<button class="plan-submit" name="action" value="{{ 'clear' if item.is_default else 'default' }}">{{ 'Clear default' if item.is_default else 'Make default' }}</button>
+		<button class="plan-submit" name="action" value="delete" data-delete-template>Delete</button>
+	</form>
+	{% endfor %}
+</details>
