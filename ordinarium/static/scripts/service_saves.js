@@ -1,0 +1,153 @@
+// Serialize editor writes so each request uses the revision returned by the last.
+function createServiceSaver({ revision, savePlan, saveCustom, status, error }) {
+	let tail = Promise.resolve()
+	let writes = 0
+	let conflict = false
+	let leaving = false
+	const feedback = document.querySelector('#save-feedback')
+	const problem = document.querySelector('#save-problem')
+	const retry = document.querySelector('#retry-save')
+	const reload = document.querySelector('#reload-service')
+	const versions = document.querySelector('#versions')
+	const undo = document.querySelector('[data-history] [value="undo"]')
+	const redo = document.querySelector('[data-history] [value="redo"]')
+	const message = 'Another tab changed this service. Copy any unsaved text before reloading. Reloading discards your local changes.'
+
+	function showError(text) {
+		error(conflict ? message : text)
+		problem.hidden = !text && !conflict
+		retry.hidden = conflict || !(plan.dirty || custom.dirty)
+		reload.hidden = !conflict
+		if (text || conflict) {
+			status('Not saved', 'error')
+			feedback.textContent = 'Not saved'
+		}
+	}
+
+	function write(url, options) {
+		writes++
+		const task = tail.then(async () => {
+			if (conflict) throw new Error(message)
+			feedback.textContent = 'Saving…'
+			status('Saving…', 'saving')
+			const response = await fetch(url, {
+				...options,
+				headers: { ...options.headers, 'X-Service-Revision': String(revision) },
+				signal: AbortSignal.timeout(30000)
+			})
+			if (response.status === 409) {
+				conflict = true
+				showError(message)
+				throw new Error(message)
+			}
+			const next = response.headers.get('X-Service-Revision')
+			if (!response.ok) {
+				const data = await response.clone().json().catch(() => null)
+				showError(data?.error || 'Could not save. Check your connection and try again.')
+				return response
+			}
+			if (!next || Number(next) !== revision + 1) {
+				throw new Error('Save was not confirmed. Check your session and try again.')
+			}
+			revision = Number(next)
+			document.querySelectorAll('[data-history] [name="revision"]').forEach(field => field.value = next)
+			undo.disabled = false
+			redo.disabled = true
+			status('Saved', 'saved')
+			feedback.textContent = 'Saved'
+			showError('')
+			return response
+		}).catch(cause => {
+			showError('Save was not confirmed. Check your connection and retry.')
+			throw cause
+		}).finally(() => { writes-- })
+		tail = task.catch(() => {})
+		return task
+	}
+
+	function debounceSave(save) {
+		let timer, running
+		let generation = 0
+		const state = {
+			dirty: false,
+			schedule(delay) {
+				generation++
+				state.dirty = true
+				if (!conflict) feedback.textContent = 'Unsaved changes'
+				clearTimeout(timer)
+				timer = setTimeout(state.flush, delay)
+			},
+			discard() {
+				clearTimeout(timer)
+				state.dirty = false
+			},
+			async flush() {
+				clearTimeout(timer)
+				if (running) return running
+				running = (async () => {
+					while (state.dirty) {
+						const before = generation
+						if (conflict || !await save()) {
+							showError('Changes are still unsaved. Check your entries and retry.')
+							return false
+						}
+						if (generation === before) state.dirty = false
+					}
+					return true
+				})().finally(() => { running = null })
+				return running
+			}
+		}
+		return state
+	}
+
+	const plan = debounceSave(savePlan)
+	const custom = debounceSave(saveCustom)
+	const pending = () => writes || plan.dirty || custom.dirty
+	async function flush() {
+		do {
+			if (conflict || !await plan.flush() || !await custom.flush()) return false
+			await tail
+		} while (pending())
+		return !conflict
+	}
+	retry.addEventListener('click', flush)
+	document.querySelector('#show-versions').addEventListener('click', async () => {
+		if (await flush()) versions.showModal()
+	})
+	versions.querySelector('[data-close-versions]').addEventListener('click', () => versions.close())
+	window.addEventListener('beforeunload', event => {
+		if (!leaving && (pending() || conflict)) {
+			event.preventDefault()
+			event.returnValue = true
+		}
+	})
+	document.addEventListener('visibilitychange', () => {
+		if (document.hidden && pending()) flush()
+	})
+	document.addEventListener('click', async event => {
+		const link = event.target.closest('a[href]')
+		if (!link || link.getAttribute('href').startsWith('#') || event.defaultPrevented) return
+		if (link === reload) {
+			if (!confirm('Discard unsaved changes and reload the latest service?')) event.preventDefault()
+			else leaving = true
+			return
+		}
+		if (!pending() && !conflict) return
+		event.preventDefault()
+		if (await flush()) window.location.assign(link.href)
+	}, true)
+	document.addEventListener('submit', async event => {
+		const form = event.target
+		if (!form.matches('[data-history], #service-copy-modal form, #pco-modal form')) return
+		if (event.submitter?.value === 'restore' && !confirm('Restore this version? You can undo this change.')) {
+			event.preventDefault()
+			return
+		}
+		if (!pending() && !conflict) return
+		event.preventDefault()
+		event.stopImmediatePropagation()
+		if (await flush()) form.requestSubmit(event.submitter || undefined)
+	}, true)
+	return { write, flush, plan, custom, showError, get conflict() { return conflict } }
+}

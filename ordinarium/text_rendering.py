@@ -287,6 +287,7 @@ def build_rendered_ordinaries(
     include_metadata=False,
     link_lesson_references=True,
     overrides_by_text_id=None,
+    stable_choices=False,
 ):
     if not saved_service:
         return None
@@ -301,6 +302,8 @@ def build_rendered_ordinaries(
             load_user_text_overrides(owner_user_id) if owner_user_id is not None else {}
         )
     text_cache = {}
+    # A reviewed sync must render the same defaults when the worker runs.
+    choice_order = "order by id" if stable_choices else "order by random()"
 
     def resolve_canonical_row(row):
         if not row:
@@ -314,7 +317,7 @@ def build_rendered_ordinaries(
         key = (text_type, filter_type, filter_content)
         if key in text_cache:
             return text_cache[key]
-        order_clause = "order by random()" if random_choice else ""
+        order_clause = choice_order if random_choice else ""
         row = db.fetch_one(
             f"select id, type, title, detailed_title, default_order, text from texts where type=? and filter_type=? and filter_content=? {order_clause} limit 1",
             (text_type, filter_type, filter_content),
@@ -392,7 +395,7 @@ def build_rendered_ordinaries(
     if not acclamation:
         acclamation = resolve_canonical_row(
             db.fetch_one(
-                "select id, type, title, detailed_title, default_order, text from texts where type=? and ((filter_type=? and filter_content=?) or (filter_type=? and filter_content=?)) order by random() limit 1",
+                f"select id, type, title, detailed_title, default_order, text from texts where type=? and ((filter_type=? and filter_content=?) or (filter_type=? and filter_content=?)) {choice_order} limit 1",
                 ("acclamation", "other", "At Any Time", "day", "The Lord’s Day"),
             )
         )
@@ -407,7 +410,7 @@ def build_rendered_ordinaries(
     if not proper_preface:
         proper_preface = resolve_canonical_row(
             db.fetch_one(
-                "select id, type, title, detailed_title, default_order, text from texts where type=? and ((filter_type=? and filter_content=?) or (filter_type=? and filter_content=?)) order by random() limit 1",
+                f"select id, type, title, detailed_title, default_order, text from texts where type=? and ((filter_type=? and filter_content=?) or (filter_type=? and filter_content=?)) {choice_order} limit 1",
                 (
                     "proper_preface",
                     "other",

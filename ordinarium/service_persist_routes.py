@@ -58,6 +58,7 @@ def register_service_persist_routes(bp):
         proper_overrides = existing_data.get("proper_overrides") or {}
         payload = {
             "user_id": g.user["id"],
+            "revision": existing_data["revision"],
             "title": existing_data.get("title"),
             "rite": existing_data.get("rite", DEFAULT_RITE),
             "season": None,

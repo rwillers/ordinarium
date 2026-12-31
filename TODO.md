@@ -11,17 +11,17 @@ Help clergy and liturgists prepare, review, distribute, and celebrate a complete
 - [x] Let planners choose what to copy when creating a service or overwriting future services. Select order, enabled and disabled elements, liturgical options, and custom elements by default. Make lesson overrides, proper overrides, and the offertory sentence opt-in.
 - [x] Preview changes before overwriting each destination. Explain which date-specific choices will be preserved or replaced and flag any custom elements or Planning Center (PCO) item links that will be removed.
 - [x] Verify copying between different Sundays with overrides on both services. Preserve destination overrides unless the planner selects them for replacement.
-- [ ] Add undo, redo, named versions, and restoration for individual planners. Save recovery points before bulk changes and allow recovery of recently deleted services.
-- [ ] Finish pending saves before navigation, export, sharing, or sync. Show failures with a retry option and detect conflicting edits across tabs.
-- [ ] Make menus, dialogs, and reordering usable by keyboard, with visible focus, accessible labels, and announced save and error states.
+- [x] Add undo, redo, named versions, and restoration for individual planners. Save recovery points before bulk changes and allow recovery of recently deleted services.
+- [x] Finish pending saves before navigation, export, sharing, or sync. Show failures with a retry option and detect conflicting edits across tabs.
+- [x] Make menus, dialogs, and reordering usable by keyboard, with visible focus, accessible labels, and announced save and error states.
 
 ### Service actions and Planning Center
 
-- [ ] Evaluate whether to move the PCO sync approach to Planning Center’s newly launched MCP server, including its [Services write tools](https://www.planningcenter.com/changelog/global/new-mcp-write-tools-for-services).
-- [ ] Use consistent actions in the service editor’s Actions menu, PCO sync dialog, and the Services table’s row and bulk menus.
-- [ ] Offer **Create plan** and **Link existing plan** for unlinked services. Make **Sync changes** the primary action for linked services.
-- [ ] Explain that **Import additional items** brings unmatched PCO items into Ordinarium. Group **Replace plan contents** and **Disconnect** under advanced actions and explain their different effects.
-- [ ] Preview additions, changes, preserved items, and removals for each plan before single or batch sync. Require explicit confirmation before replacing plan contents.
+- [x] Evaluate whether to move the PCO sync approach to Planning Center’s newly launched MCP server, including its [Services write tools](https://www.planningcenter.com/changelog/global/new-mcp-write-tools-for-services).
+- [x] Use consistent actions in the service editor’s Actions menu, PCO sync dialog, and the Services table’s row and bulk menus.
+- [x] Offer **Create plan** and **Link existing plan** for unlinked services. Make **Sync changes** the primary action for linked services.
+- [x] Explain that **Import additional items** brings unmatched PCO items into Ordinarium. Group **Replace plan contents** and **Disconnect** under advanced actions and explain their different effects.
+- [x] Preview additions, changes, preserved items, and removals for each plan before single or batch sync. Require explicit confirmation before replacing plan contents.
 
 ## Phase 2 — Speed up weekly preparation
 

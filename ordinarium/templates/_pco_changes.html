@@ -1,0 +1,23 @@
+{% for preview in previews %}
+<section class="sync-review">
+	<h3>{{ preview.action }}</h3>
+	<strong>{{ preview.date }} · {{ preview.plan }}</strong>
+	<p class="template-hint">{{ preview.service_type }}</p>
+	{% if preview.template %}<p>Planning Center will copy template {{ preview.template }} into the new plan. Its items are additional to the list below.</p>{% endif %}
+	{% if preview.switches %}<p>The previous plan will be disconnected. Its contents will stay in Planning Center.</p>{% endif %}
+	{% if preview.adopt %}<p>Unmatched items become custom elements here. The service will follow the plan’s order before the remaining elements sync.</p>{% endif %}
+	{% if preview.rebuild %}<p class="review-warning">The order changed. Sync will delete and recreate linked items to match the new order.</p>{% endif %}
+	{% for group, titles in preview.groups.items() %}
+	{% if titles %}
+	<details {% if group == 'Remove from plan' %}open class="review-warning"{% endif %}>
+		<summary>{{ group }} ({{ titles|length }})</summary>
+		<ul>{% for title in titles %}<li>{{ title }}</li>{% endfor %}</ul>
+	</details>
+	{% endif %}
+	{% endfor %}
+</section>
+{% endfor %}
+{% if previews|selectattr('destructive')|list %}
+<p class="review-warning">Removing a plan item also deletes its notes, assignments and attachments. Ordinarium’s Undo cannot reverse those changes in Planning Center.</p>
+<label class="auth-toggle"><input required type="checkbox" name="confirm_removals" value="yes">I confirm the listed removals or replacements.</label>
+{% endif %}

@@ -8,7 +8,9 @@ from html.parser import HTMLParser
 
 from flask import current_app
 
-from .db import get_gateway_connection
+from .db import get_gateway_connection, get_database_gateway
+from .service_history import checkpoint, run_guarded, ServiceConflict
+from .infrastructure import DatabaseStatement as SQL
 from .plan_tokens import parse_json_object, parse_plan_tokens
 from .pco_client import api_request, list_all_pages, PcoApiError
 from .pco_store import (
@@ -58,6 +60,7 @@ def _load_service_plan(service_id, user_id):
         """
         select
           services.id,
+          services.revision,
           services.user_id,
           services.rite,
           services.text_order,
@@ -94,6 +97,7 @@ def _load_service_plan(service_id, user_id):
         saved_data,
         user_id=user_id,
         link_lesson_references=False,
+        stable_choices=True,
     )
     return saved, ordinaries or []
 
@@ -445,11 +449,22 @@ def sync_service_plan(
     service_type_id,
     plan_id,
     sync_mode="delta",
+    reviewed=None,
 ):
     _service, items = _load_service_plan(service_id, user_id)
     if not _service:
         raise PcoSyncError("Service not found.")
     payloads = build_pco_item_payloads(items)
+    remote = None
+    if reviewed:
+        if (
+            reviewed["plan_id"] != plan_id
+            or reviewed["type_id"] != service_type_id
+            or reviewed["revision"] != _service["revision"]
+            or reviewed["payloads"] != payloads
+        ):
+            raise PcoSyncError("The service changed. Review the plan again.")
+        remote = reviewed["remote"]
     try:
         if sync_mode == "adopt":
             _adopt_pco_plan_items(
@@ -461,6 +476,7 @@ def sync_service_plan(
                 service_type_id,
                 plan_id,
                 payloads,
+                existing_items=remote,
             )
             _service, items = _load_service_plan(service_id, user_id)
             payloads = build_pco_item_payloads(items)
@@ -471,6 +487,8 @@ def sync_service_plan(
                 service_type_id,
                 plan_id,
                 payloads,
+                existing_items=remote,
+                allow_removals=False,
             )
         elif sync_mode == "reset":
             _reset_pco_plan_items(
@@ -480,6 +498,7 @@ def sync_service_plan(
                 service_type_id,
                 plan_id,
                 payloads,
+                existing_items=remote,
             )
         else:
             _sync_pco_item_delta(
@@ -489,6 +508,8 @@ def sync_service_plan(
                 service_type_id,
                 plan_id,
                 payloads,
+                existing_items=remote,
+                expected_links=reviewed["links"] if reviewed else None,
             )
     except PcoApiError as exc:
         raise PcoSyncError(str(exc)) from exc
@@ -505,18 +526,38 @@ def _sync_pco_item_delta(
     service_type_id,
     plan_id,
     payloads,
+    existing_items=None,
+    expected_links=None,
+    allow_removals=True,
 ):
     db = get_gateway_connection()
-    existing_items = list_plan_items(base_url, access_token, service_type_id, plan_id)
+    if existing_items is None:
+        existing_items = list_plan_items(
+            base_url, access_token, service_type_id, plan_id
+        )
     existing_item_ids = {
         str(item.get("id")) for item in existing_items if item.get("id") is not None
     }
     linked_rows = list_service_pco_item_links(service_id, db=db)
+    if expected_links is not None and linked_rows != expected_links:
+        raise PcoSyncError("Item links changed. Review the plan again.")
     linked_by_token = {row["ordinarium_token"]: row for row in linked_rows}
     claimed_item_ids = {str(row["pco_item_id"]) for row in linked_rows}
     desired_tokens = [payload["token"] for payload in payloads if payload.get("token")]
 
-    if _requires_order_rebuild(payloads, linked_by_token, existing_item_ids):
+    rebuild = _requires_order_rebuild(payloads, linked_by_token, existing_item_ids)
+    if not allow_removals and (
+        rebuild
+        or any(
+            row["ordinarium_token"] not in desired_tokens
+            and str(row["pco_item_id"]) in existing_item_ids
+            for row in linked_rows
+        )
+    ):
+        raise PcoSyncError(
+            "Imported items require further changes. Review the plan again."
+        )
+    if rebuild:
         _rebuild_linked_plan_items(
             service_id,
             base_url,
@@ -619,12 +660,21 @@ def _adopt_pco_plan_items(
     service_type_id,
     plan_id,
     payloads,
+    existing_items=None,
 ):
     db = get_gateway_connection()
-    existing_items = list_plan_items(base_url, access_token, service_type_id, plan_id)
+    if existing_items is None:
+        existing_items = list_plan_items(
+            base_url, access_token, service_type_id, plan_id
+        )
     if not existing_items:
         return
 
+    gateway = get_database_gateway()
+    revision = service["revision"]
+    statements = checkpoint(
+        user_id, service_id, revision, "Before Planning Center import"
+    )
     existing_order_tokens = parse_plan_tokens(service["text_order"])
     disabled_tokens = parse_plan_tokens(service["text_disabled"])
     payload_by_token = {
@@ -649,7 +699,9 @@ def _adopt_pco_plan_items(
         elif item_id in linked_by_item_id:
             token = linked_by_item_id[item_id]["ordinarium_token"]
         else:
-            token = _create_custom_element_from_pco_item(db, service_id, user_id, item)
+            token = _create_custom_element_from_pco_item(
+                gateway, statements, service_id, user_id, item
+            )
         if not token or token in seen_tokens:
             continue
         final_order.append(token)
@@ -666,15 +718,22 @@ def _adopt_pco_plan_items(
             final_order.append(token)
             seen_tokens.add(token)
 
-    db.execute(
-        """
+    statements.append(
+        SQL(
+            """
         update services set
+          revision=revision+1,
           text_order=?,
           updated_at=CURRENT_TIMESTAMP
         where id=? and user_id=?
         """,
-        (json.dumps(final_order), service_id, user_id),
+            (json.dumps(final_order), service_id, user_id),
+        )
     )
+    try:
+        run_guarded(gateway, statements, {service_id: revision}, user_id)
+    except ServiceConflict as exc:
+        raise PcoSyncError("Service changed during import. Review again.") from exc
 
     custom_payloads = _build_custom_payloads_for_tokens(db, service_id, final_order)
     final_payload_by_token = {**payload_by_token, **custom_payloads}
@@ -769,17 +828,19 @@ def _match_pco_items_to_payloads(existing_items, payloads):
     return matches
 
 
-def _create_custom_element_from_pco_item(db, service_id, user_id, item):
+def _create_custom_element_from_pco_item(
+    gateway, statements, service_id, user_id, item
+):
     title = _pco_item_title(item) or "Untitled PCO item"
     text = _pco_item_html_details(item)
-    cursor = db.execute(
-        """
-        insert into service_custom_elements (service_id, user_id, title, text)
-        values (?, ?, ?, ?)
-        """,
-        (service_id, user_id, title, text),
+    custom_id = gateway.allocate_id("service_custom_elements")
+    statements.append(
+        SQL(
+            "insert into service_custom_elements (id,service_id,user_id,title,text) values (?,?,?,?,?)",
+            (custom_id, service_id, user_id, title, text),
+        )
     )
-    token = f"custom:{cursor.lastrowid}"
+    token = f"custom:{custom_id}"
     item["_ordinarium_adopted_token"] = token
     return token
 
@@ -825,9 +886,13 @@ def _reset_pco_plan_items(
     service_type_id,
     plan_id,
     payloads,
+    existing_items=None,
 ):
     db = get_gateway_connection()
-    existing_items = list_plan_items(base_url, access_token, service_type_id, plan_id)
+    if existing_items is None:
+        existing_items = list_plan_items(
+            base_url, access_token, service_type_id, plan_id
+        )
     for item in existing_items:
         item_id = _extract_pco_item_id({"data": item})
         if item_id:

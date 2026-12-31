@@ -2,6 +2,7 @@ import json
 
 from .db import get_database_gateway
 from .infrastructure import DatabaseGateway, DatabaseStatement
+from .service_history import save_edit
 from .service_defaults import DEFAULT_RITE
 from .service_planning import _parse_json_object
 
@@ -114,6 +115,7 @@ def load_service_payload(db, service_id, user_id=None):
         return None
     query = """
         select
+          services.revision,
           services.user_id,
           services.title,
           services.rite,
@@ -150,9 +152,10 @@ def load_service_payload(db, service_id, user_id=None):
     return payload
 
 
-def update_service_columns(db, service_id, payload):
-    statement = service_update_statement(service_id, payload)
-    db.execute(statement.sql, statement.params)
+def update_service_columns(db, service_id, payload, extra=()):
+    save_edit(
+        db, service_id, payload, service_update_statement(service_id, payload), extra
+    )
 
 
 def service_update_statement(service_id, payload):
@@ -160,6 +163,7 @@ def service_update_statement(service_id, payload):
     return DatabaseStatement(
         """
         update services set
+          revision=revision+1,
           title=?,
           rite=?,
           text_order=?,

@@ -1,7 +1,16 @@
 import threading
 from datetime import date, datetime
 
-from flask import current_app, flash, g, jsonify, redirect, request, url_for
+from flask import (
+    current_app,
+    flash,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
 from .auth_session import login_required
 from .db import close_db, get_gateway_connection
@@ -34,6 +43,7 @@ from .queue_publisher import (
     publish_pco_row,
     queue_publishing_is_configured,
 )
+from .pco_preview import preview_row, receipt, read_receipt
 from .pco_sync import (
     PcoSyncError,
     create_plan,
@@ -132,6 +142,7 @@ def _run_service_sync(
     plan_id,
     db,
     sync_mode="delta",
+    reviewed=None,
     propagate_retryable=False,
 ):
     try:
@@ -143,6 +154,7 @@ def _run_service_sync(
             service_type_id,
             plan_id,
             sync_mode=sync_mode,
+            reviewed=reviewed,
         )
     except Exception as exc:
         if propagate_retryable:
@@ -243,6 +255,7 @@ def _execute_pco_batch_sync(
         mode = _to_text(raw.get("mode"))
         prepared_row = {
             "index": index,
+            "review_revision": raw.get("review_revision"),
             "service_id": service_id,
             "mode": mode,
             "pco_service_type_id": _to_text(raw.get("pco_service_type_id")),
@@ -401,6 +414,24 @@ def _execute_pco_batch_row(
             "Multiple rows target the same Planning Center plan in this batch."
         )
         return result
+    reviewed = {}
+    if row.get("review_revision"):
+        try:
+            latest = preview_row(db, user_id, row, base_url, access_token, reviewed)
+        except (PcoApiError, PcoSyncError) as exc:
+            if propagate_retryable:
+                raise_if_retryable_pco_error(exc)
+            return dict(
+                result,
+                status="failed",
+                error="Unable to verify the reviewed plan. Review again.",
+            )
+        if latest["revision"] != row["review_revision"]:
+            return dict(
+                result,
+                status="failed",
+                error="Service or plan changed after review. Review again.",
+            )
     if mode in {"sync_linked", "adopt_linked", "reset_linked"}:
         return _execute_pco_linked_batch_row(
             result,
@@ -410,6 +441,7 @@ def _execute_pco_batch_row(
             base_url,
             db,
             links_by_id,
+            reviewed=reviewed,
             propagate_retryable=propagate_retryable,
         )
 
@@ -499,6 +531,7 @@ def _execute_pco_batch_row(
         plan_id,
         db,
         sync_mode=sync_mode,
+        reviewed=reviewed,
         propagate_retryable=propagate_retryable,
     )
     result.update(
@@ -527,6 +560,7 @@ def _execute_pco_linked_batch_row(
     db,
     links_by_id,
     *,
+    reviewed=None,
     propagate_retryable=False,
 ):
     link = links_by_id.get(service_id)
@@ -542,6 +576,7 @@ def _execute_pco_linked_batch_row(
         link["pco_service_type_id"],
         link["pco_plan_id"],
         db,
+        reviewed=reviewed,
         sync_mode=_sync_mode_for_linked_batch_mode(result.get("mode")),
         propagate_retryable=propagate_retryable,
     )
@@ -991,10 +1026,51 @@ def register_service_pco_routes(bp):
                     400,
                 )
             return render_error("Planning Center plan not linked.", 400)
+        sync_mode = request.form.get("pco_sync_mode") or "delta"
+        modes = {
+            "delta": "sync_linked",
+            "adopt": "adopt_linked",
+            "reset": "reset_linked",
+        }
+        if sync_mode not in modes:
+            return render_error("Unknown sync action.", 400)
+        row = {"service_id": service_id, "mode": modes[sync_mode]}
         try:
-            sync_mode = request.form.get("pco_sync_mode") or "delta"
-            if sync_mode not in {"delta", "adopt", "reset"}:
-                sync_mode = "delta"
+            reviewed = {}
+            preview = preview_row(
+                db,
+                g.user["id"],
+                row,
+                current_app.config["PCO_API_BASE"],
+                connection["access_token"],
+                reviewed,
+            )
+        except (PcoApiError, PcoSyncError, PcoAuthError):
+            if wants_json:
+                return (
+                    jsonify(ok=False, error="Could not preview this plan. Try again."),
+                    400,
+                )
+            return render_error("Could not preview this plan. Try again.", 400)
+        token = request.form.get("review_token")
+        confirmed = request.form.get("confirm_removals") == "yes"
+        if not token or read_receipt(token, g.user["id"], row, confirmed) != [
+            preview["revision"]
+        ]:
+            fresh = receipt(g.user["id"], row, [preview])
+            if wants_json:
+                return jsonify(
+                    ok=True, preview=preview, review_token=fresh, changed=bool(token)
+                )
+            return render_template(
+                "pco_review.html",
+                service_id=service_id,
+                mode=sync_mode,
+                review_token=fresh,
+                previews=[preview],
+                changed=bool(token),
+            )
+        try:
             result = sync_service_plan(
                 service_id,
                 g.user["id"],
@@ -1003,6 +1079,7 @@ def register_service_pco_routes(bp):
                 link["pco_service_type_id"],
                 link["pco_plan_id"],
                 sync_mode=sync_mode,
+                reviewed=reviewed,
             )
         except PcoAuthError as exc:
             failed_at = datetime.utcnow().isoformat()
@@ -1088,6 +1165,92 @@ def register_service_pco_routes(bp):
         error = _validate_batch_sync_payload(payload)
         if error:
             return jsonify({"ok": False, "error": error}), 400
+        token = payload.pop("review_token", None)
+        confirmed = payload.pop("confirm_removals", False) is True
+        rows = payload["rows"]
+        if any(
+            not isinstance(row, dict) or row.get("mode") not in BATCH_SYNC_MODES
+            for row in rows
+        ):
+            return jsonify(ok=False, error="Invalid batch action."), 400
+        active = [row for row in rows if row["mode"] != "skip"]
+        if active and not token:
+            ids = [_parse_service_id(row.get("service_id")) for row in active]
+            if not all(ids) or len(set(ids)) != len(ids):
+                return jsonify(ok=False, error="Select each service only once."), 400
+            services = _load_batch_services(db, g.user["id"], ids)
+            if len(services) != len(ids):
+                return (
+                    jsonify(ok=False, error="Service not found or is not upcoming."),
+                    400,
+                )
+            prepared = [
+                dict(
+                    row,
+                    index=i,
+                    service_id=ids[i],
+                    pco_service_type_id=_to_text(row.get("pco_service_type_id")),
+                    pco_plan_id=_to_text(row.get("pco_plan_id")),
+                )
+                for i, row in enumerate(active)
+            ]
+            if _duplicate_batch_target_indexes(
+                prepared, {}, services, _load_batch_links(db, ids)
+            ):
+                return (
+                    jsonify(
+                        ok=False,
+                        error="Multiple rows target the same Planning Center plan.",
+                    ),
+                    400,
+                )
+            try:
+                connection = (
+                    get_valid_pco_connection(g.user["id"], db)
+                    if queued_mode
+                    else connected
+                )
+                if not connection:
+                    return (
+                        jsonify(ok=False, error="Connect Planning Center first."),
+                        400,
+                    )
+                previews = [
+                    preview_row(
+                        db,
+                        g.user["id"],
+                        row,
+                        current_app.config["PCO_API_BASE"],
+                        connection["access_token"],
+                    )
+                    for row in prepared
+                ]
+            except (PcoAuthError, PcoApiError, PcoSyncError):
+                return (
+                    jsonify(
+                        ok=False,
+                        error="Could not preview all plans. Check your selections and try again.",
+                    ),
+                    400,
+                )
+            return jsonify(
+                ok=True,
+                review_token=receipt(g.user["id"], payload, previews),
+                review_html=render_template("_pco_changes.html", previews=previews),
+                destructive=any(p["destructive"] for p in previews),
+            )
+        if active:
+            revisions = read_receipt(token, g.user["id"], payload, confirmed)
+            if not revisions or len(revisions) != len(active):
+                return (
+                    jsonify(
+                        ok=False,
+                        error="Review these plans again and confirm any removals.",
+                    ),
+                    409,
+                )
+            for row, revision in zip(active, revisions):
+                row["review_revision"] = revision
         job_id = create_pco_batch_sync_job(g.user["id"], payload, db=db)
         db.commit()
         if queued_mode:

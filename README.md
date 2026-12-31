@@ -108,5 +108,19 @@ To apply a saved template to existing services, select upcoming services of the 
 
 To copy from another service, open **Copy elements to...** in the source service. Choose the fields and destinations, then **Review changes**. Copying the order disconnects the destination’s Planning Center item links. Replacing only custom elements disconnects just their links. The linked plan remains connected. Check the listed removals before applying changes.
 
+## Recovering a service
+
+Use **Undo** or **Redo** in the service editor. The last 50 edits are available across sessions, including changes made by copying or applying a template. A new edit clears redo. **Versions** saves a named snapshot that can be restored later. Restoring a version changes the local service and can be undone. It does not reverse changes in Planning Center.
+
+Deleted services appear in **Services → Recently deleted** for 30 days. Opening Services clears expired snapshots for that account. Restoring a service does not reactivate shared links or reconnect a Planning Center plan.
+
+Use **Retry save** after a connection failure. If another tab saved first, copy any unsaved text before choosing **Reload latest**. Move an element by focusing its checkbox and pressing Alt + Up or Down.
+
 ## Roadmap
 - Refer to [TODO](TODO.md)
+
+## Reviewing Planning Center sync
+
+With Planning Center connected, open **Planning Center** in a service’s Actions menu. Create or link a plan for an unlinked service. For a linked plan, choose **Sync changes** or **Import additional items**. Import converts unmatched plan items into local custom elements and adopts the plan order before syncing. **Advanced actions** includes replacement and disconnection. Disconnecting leaves the remote plan intact.
+
+For multiple dates, select upcoming services and choose **Planning Center → Review changes**. Expand each group to inspect item titles. Confirm only after checking removals, including any linked items recreated to change their order. If the plan or service changes, review again. See the [sync decision and limitations](docs/planning-center-sync.md).
