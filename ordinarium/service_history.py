@@ -142,18 +142,15 @@ def history_context(db, owner, service_id):
     }
 
 
-def _restore_children(owner, service_id, entry, deleted=False):
+def _restore_children(owner, service_id, entry, skip_links=False):
     statements = []
     for table, key, columns in (
         ("service_custom_elements", "custom", CUSTOM),
         ("service_pco_item_links", "links", LINKS),
     ):
-        if key == "links" and deleted:
+        if key == "links" and skip_links:
             continue
-        if not deleted:
-            statements.append(
-                SQL(f"delete from {table} where service_id=?", (service_id,))
-            )
+        statements.append(SQL(f"delete from {table} where service_id=?", (service_id,)))
         prefix = "service_id,user_id" if key == "custom" else "service_id"
         values = "h.service_id,h.user_id" if key == "custom" else "h.service_id"
         extracts = ",".join(f"json_extract(j.value,'$.{col}')" for col in columns)
@@ -238,7 +235,8 @@ def register_history_routes(bp):
                     owner,
                     service_id,
                     row["id"],
-                    deleted=(plan["pco_plan_id"] if plan else None) != snapshot["plan"],
+                    skip_links=(plan["pco_plan_id"] if plan else None)
+                    != snapshot["plan"],
                 )
             )
             if action != "restore":
@@ -280,7 +278,7 @@ def register_history_routes(bp):
                     f"insert into services(id,user_id,{columns}) select service_id,user_id,{values} from service_history where id=? and user_id=? and kind='deleted'",
                     (entry, owner),
                 ),
-                *_restore_children(owner, service_id, entry, deleted=True),
+                *_restore_children(owner, service_id, entry, skip_links=True),
                 SQL(
                     "update services set revision=revision+1 where id=? and user_id=?",
                     (service_id, owner),

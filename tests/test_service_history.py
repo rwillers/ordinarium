@@ -77,6 +77,13 @@ def test_custom_undo_delete_and_recovery(
         client.post(edit, data=data, headers={"X-Service-Revision": "1"}).status_code
         == 200
     )
+    # The plan changed after the edit. Undo must still replace custom rows.
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "insert into service_pco_links(service_id,pco_service_type_id,pco_plan_id) values (101,'type','new-plan')"
+        )
+        db.commit()
     assert (
         client.post(
             path + "/history", data={"action": "undo", "revision": 2}
