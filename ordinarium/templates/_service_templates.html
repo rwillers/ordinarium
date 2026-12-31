@@ -1,26 +1,71 @@
-<details id="templates"{% if service_templates %} open{% endif %}>
-	<summary>Service templates</summary>
-	<p>Save the order, visibility, liturgical options and custom elements of a service. Readings, propers and the offertory sentence follow the new date.</p>
-	{% if copy_services %}
+<section id="templates" aria-labelledby="templates-heading">
+	<div class="table-toolbar">
+		<h3 id="templates-heading">Service templates</h3>
+		{% if copy_services %}<button type="button" class="plan-submit" id="new-service-template">Save as template</button>{% endif %}
+	</div>
+	{% if service_templates %}
+	<p class="template-hint">Create one or several new services from a template. To update existing services, select them above and choose <strong>Apply template</strong>.</p>
+	{% for item in service_templates %}
+	<div class="template-row">
+		<div class="template-name">
+			<strong>{{ item.name }}</strong>
+			{% if item.is_default %}<span>Default</span>{% endif %}
+			<small>{{ item.rite }}</small>
+		</div>
+		<button class="plan-submit" type="button" data-use-template="{{ item.id }}" data-rite="{{ item.rite }}">Add services</button>
+		{% call dropdown_menu(variant='icon', toggle_aria_label='Manage ' ~ item.name, toggle_classes='plan-menu-toggle', layered=true) %}
+			<form method="post" action="{{ url_for('main.manage_service_template', template_id=item.id) }}">
+				<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+				<button class="dropdown-menu-item" role="menuitem" name="action" value="{{ 'clear' if item.is_default else 'default' }}">{{ 'Clear default' if item.is_default else 'Make default for this rite' }}</button>
+				<button class="dropdown-menu-item dropdown-menu-delete" role="menuitem" name="action" value="delete" data-delete-template>Delete template</button>
+			</form>
+		{% endcall %}
+	</div>
+	{% endfor %}
+	{% elif copy_services %}
+	<p class="template-hint">Save a service’s order, options and custom elements to reuse them on new dates.</p>
+	{% else %}
+	<p class="template-hint">After you create a service, you can save its order and options here for future dates.</p>
+	{% endif %}
+</section>
+{% if copy_services %}
+<dialog id="save-template-dialog" class="template-dialog share-modal-card" aria-labelledby="save-template-title">
+	<h3 id="save-template-title">Save as template</h3>
 	<form class="plan-custom-form" action="{{ url_for('main.save_service_template') }}" method="post">
 		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-		<label class="plan-field">Source service
+		<p class="template-hint">Save the order, visibility, liturgical options and custom elements. Readings, propers and the offertory sentence follow each new date.</p>
+		<label class="plan-field"><span>Source service</span>
 			<select name="source_id" required>
-				{% for item in copy_services %}<option value="{{ item.id }}">{{ item.display_date }} · {{ item.title }} · {{ item.rite }}</option>{% endfor %}
+				{% for item in copy_services %}<option value="{{ item.id }}">{{ item.display_date or 'Undated' }} · {{ item.title }} · {{ item.rite }}</option>{% endfor %}
 			</select>
 		</label>
-		<label class="plan-field">Template name
+		<label class="plan-field"><span>Template name</span>
 			<input type="text" name="name" required maxlength="80" placeholder="Sunday Eucharist in Lent">
 		</label>
-		<button class="plan-submit" type="submit">Save template</button>
+		<div class="plan-custom-actions">
+			<button class="plan-submit" type="button" data-dismiss-template>Cancel</button>
+			<button class="plan-submit" type="submit">Save template</button>
+		</div>
 	</form>
-	{% endif %}
-	{% for item in service_templates %}
-	<form class="template-row" method="post" action="{{ url_for('main.manage_service_template', template_id=item.id) }}">
+</dialog>
+{% endif %}
+{% if service_templates and current_services %}
+<dialog id="apply-template-dialog" class="template-dialog share-modal-card" aria-labelledby="apply-template-title">
+	<h3 id="apply-template-title">Apply template</h3>
+	<form method="post" class="plan-custom-form" action="{{ url_for('main.apply_service_template') }}">
 		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-		<span><strong>{{ item.name }}</strong> · {{ item.rite }}{% if item.is_default %} · Default{% endif %}</span>
-		<button class="plan-submit" name="action" value="{{ 'clear' if item.is_default else 'default' }}">{{ 'Clear default' if item.is_default else 'Make default' }}</button>
-		<button class="plan-submit" name="action" value="delete" data-delete-template>Delete</button>
+		<div data-template-targets></div>
+		<p class="template-hint" data-selection-message></p>
+		<label class="plan-field"><span>Template</span>
+			<select name="template_id" required>
+				{% for item in service_templates %}<option value="{{ item.id }}" data-rite="{{ item.rite }}" data-default="{{ item.is_default }}">{{ item.name }}</option>{% endfor %}
+			</select>
+		</label>
+		<p class="template-hint" data-apply-hint>Each service keeps its date, lessons, propers and offertory sentence. You’ll review changes before saving.</p>
+		<div class="plan-custom-actions">
+			<button class="plan-submit" type="button" data-dismiss-template>Cancel</button>
+			<button class="plan-submit" type="submit">Review changes</button>
+		</div>
 	</form>
-	{% endfor %}
-</details>
+</dialog>
+{% endif %}

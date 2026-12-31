@@ -100,11 +100,13 @@ Optional env vars:
 
 ## Service templates and copying
 
-On **Services**, expand **Service templates**, select a saved service and name the template. A template keeps a snapshot of the rite, order, visibility, liturgical options and custom elements. Changes to the original service do not change the template. Select **Make default** to preselect it for that rite on your account.
+On **Services**, choose **Save as template** under **Service templates**, select a saved service and name the template. A template keeps a snapshot of the rite, order, visibility, liturgical options and custom elements. Changes to the original service do not change the template. Open the template’s menu and select **Make default for this rite** to preselect it for that rite on your account.
 
-In **Add service**, choose a template for a single date or a batch of dates. Each date gets its own observance and seasonal material. To reuse date-specific selections, choose **Copy from existing service** and explicitly select lesson overrides, proper overrides or the offertory sentence.
+Choose **Add services** next to a saved template. Select **Multiple services** to generate a list of dates from the same template. Each date gets its own observance and seasonal material. To reuse date-specific selections, choose **Copy from existing service** and explicitly select lesson overrides, proper overrides or the offertory sentence.
 
-To update existing services, open **Copy elements to...** in the source service. Choose the fields and destinations, then **Review changes**. Copying the order disconnects the destination’s Planning Center item links. Replacing only custom elements disconnects just their links. The linked plan remains connected. Check the listed removals before applying changes.
+To apply a saved template to existing services, select upcoming services of the same rite, choose **Apply template**, then review and confirm.
+
+To copy from another service, open **Copy elements to...** in the source service. Choose the fields and destinations, then **Review changes**. Copying the order disconnects the destination’s Planning Center item links. Replacing only custom elements disconnects just their links. The linked plan remains connected. Check the listed removals before applying changes.
 
 ## Roadmap
 - Refer to [TODO](TODO.md)
