@@ -3,6 +3,7 @@
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static',filename='styles/date_review.css') }}">
 <div id="page" class="date-planning">
+<nav class="home-links"><a href="{{ url_for('main.planning_calendar') }}">My calendar</a></nav>
 <a href="{{ url_for('main.services') }}">Services</a> / Multiple services
 <h2>Plan a schedule</h2>
 {% if patterns %}

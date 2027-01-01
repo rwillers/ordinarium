@@ -256,7 +256,7 @@ def review(specs=None):
     owner = g.user["id"]
     form = request.form
     signer = URLSafeTimedSerializer(current_app.secret_key, salt="service-date-review")
-    ticket = form.get("ticket")
+    ticket = form.get("ticket") if specs is None else None
     previous = None
     batch = uuid.uuid4().hex
     if ticket:
@@ -272,7 +272,7 @@ def review(specs=None):
                         spec[key] = form[name]
                 if form.get(f"accept_{i}") == "1":
                     spec["handle"] = ""
-                if form.get(f"omit_{i}"):
+                if spec.get("mode") == "copy" and form.get(f"omit_{i}"):
                     spec["fields"] = [
                         k for k in spec["fields"] if k != "proper_overrides"
                     ]
@@ -349,7 +349,11 @@ def review(specs=None):
             flash(f"{sum(bool(r.get('done')) for r in rows)} services created.")
             return redirect(url_for("main.services"))
     return render_template(
-        "date_review.html", rows=rows, ticket=token, message=message, count=len(pending)
+        "date_review.html",
+        rows=rows,
+        ticket=token,
+        message=message,
+        count=sum(not r.get("done") for r in pending),
     )
 
 

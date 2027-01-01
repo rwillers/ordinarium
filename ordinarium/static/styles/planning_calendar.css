@@ -5,7 +5,7 @@
 	grid-template-columns: repeat(7, minmax(0, 1fr));
 	border-block: 1px solid var(--rule);
 	gap: 1px;
-	background: var(--rule);
+	background: var(--band);
 	font: 15px/1.4 var(--header-font-family);
 }
 .month-grid .weekday, .month-day {
@@ -21,7 +21,7 @@
 .day-number span { display: none; }
 .month-day .observance { font: 500 18px/1.22 var(--book); margin: 6px 0; }
 .month-day small { display: block; color: var(--muted); font-size: 14px; }
-.month-day .service-planned { color: var(--ink); }
+#page.planning-calendar .month-day .service-planned { color: var(--ink); }
 .month-day .slot-needed { color: var(--wine); }
 @media (max-width: 900px) {
 	.month-grid { display: block; }
