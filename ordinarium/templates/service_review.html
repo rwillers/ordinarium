@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/service-review.css') }}">
+<div id="page" class="service-review">
+  <nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → <a href="{{ url_for('main.service', service_id=service_id) }}">Plan</a> → Review service</nav>
+  <h1>Review service</h1>
+  <p>{% if service.title %}{{ service.title }} · {% endif %}{{ display_date }}{% if destination != 'owner' %} · {{ destination_name }}{% endif %}</p>
+  <h2 aria-live="polite" tabindex="-1" id="review-result">{% if pending %}{{ pending|length }} {{ 'item needs' if pending|length == 1 else 'items need' }} attention{% else %}Ready to continue{% endif %}</h2>
+  {% if not issues %}<p>No issues found in the saved service.</p>{% endif %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="stamp" value="{{ stamp }}">
+    {% for item in issues %}
+    <section class="service-finding" tabindex="-1" data-finding="{{ item.key }}">
+      <strong>{{ 'Correction needed' if item.kind == 'block' else 'For your information' if item.kind == 'info' else 'Confirmed' if item.accepted else 'Reference only' if item.fallback else 'Check this choice' }}</strong>
+      <p id="finding-{{ loop.index }}">{{ item.message }}</p>
+      {% if item.kind == 'warning' %}
+      <label><input type="checkbox" aria-describedby="finding-{{ loop.index }}" name="accepted" value="{{ item.fingerprint }}" {% if item.accepted %}checked{% endif %}> {% if item.fallback %}Use only the reference {{ 'in this download' if destination in ('word','pdf') else 'on the shared page' if destination=='share' else 'in this view' }}{% else %}I intend to use this choice{% endif %}</label>
+      {% endif %}
+      <a href="{{ url_for('main.service', service_id=service_id, review_key=item.key, return_review=destination) }}">Check in Plan</a>
+    </section>
+    {% endfor %}
+    {% if issues|selectattr('kind','equalto','warning')|list %}
+    {% set download = destination in ('word','pdf') and issues|selectattr('fallback','defined')|list %}
+    {% if not download %}<p>Changes to a confirmed choice will prompt a new check.</p>{% endif %}
+    <button type="submit" class="plan-submit primary-action">{{ 'Download ' ~ destination_name if download else 'Save review' }}</button>
+    {% endif %}
+  </form>
+  {% if not pending and destination in ('share','pco') %}<p>Open Actions in Plan and choose {{ 'Share service link' if destination=='share' else 'Planning Center' }} to continue.</p>{% endif %}
+  <nav class="home-links" aria-label="Next steps">
+    {% if not pending and destination in ('word','pdf') %}
+    <a class="button primary-action" href="{{ url_for('main.service_export_' ~ ('docx' if destination=='word' else 'pdf'),service_id=service_id) }}">Download {{ destination_name }}</a>
+    {% endif %}
+    <a href="{{ url_for('main.service',service_id=service_id) }}">Back to Plan</a>
+    <a href="{{ url_for('main.service_view',service_id=service_id) }}">View liturgy</a>
+  </nav>
+</div>
+{% if request.args.get('focus') %}<script defer src="{{ url_for('static',filename='scripts/review-return.js') }}"></script>{% endif %}
+{% endblock %}

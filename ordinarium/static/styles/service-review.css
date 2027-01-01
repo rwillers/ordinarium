@@ -1,0 +1,10 @@
+.service-review {max-width: 44rem; margin: 1.75rem auto 4rem; overflow-wrap:anywhere}
+.service-review nav, .service-review label, .service-review .service-finding {font-family:var(--header-font-family); font-size:1rem; line-height:1.5}
+.service-review h1 {margin:1.25rem 0 .4rem}
+.service-review h2 {margin:1.75rem 0 .75rem}
+.service-review .service-finding {padding:1.1rem 0; border-block-start:1px solid #dcd3c6}
+.service-review .service-finding p {margin:.4rem 0}
+.service-review label {display:flex;align-items:center;gap:.5rem;min-height:44px}
+.service-review input[type=checkbox] {width:1.1rem;height:1.1rem;flex-shrink:0}
+.service-review .home-links {margin-top:1.75rem; flex-wrap:wrap}
+.service-review .service-finding a {display:inline-block;padding:.55rem 0}

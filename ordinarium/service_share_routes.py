@@ -2,6 +2,7 @@ from .reading_choices import selections, update_reading, remove_selection, readi
 from .planning_time import read_metadata
 from flask import flash, g, jsonify, redirect, render_template_string, request, url_for
 
+from .service_review import needs_review, review_url
 from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
@@ -90,6 +91,14 @@ def register_service_share_routes(bp):
     @bp.route("/service/<int:service_id>/share", methods=["POST"])
     @login_required
     def service_share(service_id):
+        if needs_review(service_id, g.user["id"], "share"):
+            return (
+                jsonify(
+                    error="Review the service before sharing.",
+                    review_url=review_url(service_id, "share"),
+                ),
+                409,
+            )
         share = get_or_create_service_share(service_id, g.user["id"])
         if not share:
             return render_error("Service not found.", 404)

@@ -16,6 +16,7 @@ from flask import (
     url_for,
 )
 
+from .service_review import needs_review, review_url
 from .auth_session import login_required
 from .db import close_db, get_gateway_connection
 from .error_pages import render_error
@@ -423,6 +424,12 @@ def _execute_pco_batch_row(
     if mode == "create_new" and not row.get("review_revision"):
         return dict(
             result, status="failed", error="Review the plan before creating it."
+        )
+    if needs_review(service_id, user_id, "pco"):
+        return dict(
+            result,
+            status="failed",
+            error="Open Review service in Plan before publishing.",
         )
     reviewed = {}
     if row.get("review_revision"):
@@ -978,6 +985,17 @@ def register_service_pco_routes(bp):
                     400,
                 )
             return render_error("Planning Center plan not linked.", 400)
+        if needs_review(service_id, g.user["id"], "pco"):
+            if wants_json:
+                return (
+                    jsonify(
+                        ok=False,
+                        error="Open Review service in Plan before publishing.",
+                        review_url=review_url(service_id, "pco"),
+                    ),
+                    409,
+                )
+            return redirect(review_url(service_id, "pco"))
         sync_mode = request.form.get("pco_sync_mode") or "delta"
         modes = {
             "delta": "sync_linked",

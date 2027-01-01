@@ -4,6 +4,10 @@
 
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/rubric-guide.css') }}">
+{% if request.args.get('return_review') %}
+<p class="home-links"><a class="button" href="{{ url_for('main.review_service',service_id=service_id,destination=request.args.get('return_review'),focus=request.args.get('review_key')) }}">Return to review</a></p>
+<script defer src="{{ url_for('static',filename='scripts/review-return.js') }}"></script>
+{% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/text-library.css') }}">
 <script defer src="{{ url_for('static', filename='scripts/text-library.js') }}"></script>
 
@@ -34,9 +38,11 @@
 						group='service-page'
 					) %}
 						<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_view', service_id=service_id) }}">View liturgy</a>
-						{% for ext in (['docx','pdf'] if planning_metadata.export_format == 'docx' else ['pdf','docx']) %}
+
+                        {% for ext in (['docx','pdf'] if planning_metadata.export_format == 'docx' else ['pdf','docx']) %}
                         <a class="dropdown-menu-item" role="menuitem" data-export-format="{{ ext }}" href="{{ url_for('main.service_export_' ~ ext, service_id=service_id) }}">Export to {{ 'Word' if ext=='docx' else 'PDF' }}</a>
                         {% endfor %}
+                        <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.review_service', service_id=service_id) }}">Review service</a>
                         <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_schedule', service_id=service_id) }}">Schedule and export preferences</a>
 						<button class="dropdown-menu-item" role="menuitem" type="button" data-share-url="{{ url_for('main.service_share', service_id=service_id) }}"{% if not can_share %} style="display: none;"{% endif %}>Share service link</button>
 						<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.compare_services', service_id=service_id) }}">Compare with template</a>
@@ -576,7 +582,11 @@
 						try {
 							if (!await saver.flush()) return
 							const response = await fetch(shareUrl, { method: 'POST', headers: csrfHeaders })
-							if (!response.ok) throw new Error('Share failed')
+							if (response.status === 409) {
+                                const problem = await response.json()
+                                if (problem.review_url) return window.location.assign(problem.review_url)
+                            }
+                            if (!response.ok) throw new Error('Share failed')
 							const data = await response.json()
 							if (data && data.share_url) {
 								openShareModal(data.share_url)

@@ -1,9 +1,10 @@
 from datetime import date
 from io import BytesIO
 
-from flask import current_app, g, send_file
+from flask import redirect, current_app, g, send_file
 
 from .auth_rate_limit import limiter
+from .service_review import check_service, needs_review, review_url
 from .auth_session import login_required
 from .document_service_client import render_document
 from .error_pages import render_error
@@ -67,6 +68,13 @@ def register_text_routes(bp):
         saved_service, saved_data = load_service_for_text(service_id)
         if not saved_service:
             return render_error("Service not found.", 404)
+        check = check_service(
+            service_id, saved_service["user_id"], "share", (saved_service, saved_data)
+        )
+        if check["blocked"] or any(issue.get("fallback") for issue in check["pending"]):
+            return render_error(
+                "This service is being updated. Please try again later.", 409
+            )
         return render_text_page(service_id, saved_service, saved_data)
 
 
@@ -79,7 +87,17 @@ def _sample_service():
     }
 
 
-def _export_service(extension, service_id, saved_service, saved_data, user_id=None):
+def _export_service(
+    extension, service_id, saved_service, saved_data, user_id=None, *, reviewed=False
+):
+    destination = "word" if extension == "docx" else "pdf"
+    if (
+        not reviewed
+        and service_id
+        and saved_service
+        and needs_review(service_id, user_id, destination, (saved_service, saved_data))
+    ):
+        return redirect(review_url(service_id, destination))
     try:
         context = build_text_export_context(
             service_id,

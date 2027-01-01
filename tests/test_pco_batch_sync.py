@@ -394,7 +394,7 @@ def test_services_pco_batch_sync_create_new_imports_selected_template(
     service_factory(
         user_id=user_id,
         service_id=701,
-        service_date="2099-04-01",
+        service_date="2099-04-05",
         title="Template service",
     )
     calls = []
