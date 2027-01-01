@@ -165,9 +165,11 @@ def test_accessible_service_controls(auth_client, service_factory, monkeypatch):
         "Plan title",
         "Plan date",
         "Plan time",
-        "Service sharing link",
     ):
         assert f'aria-label="{label}"' in editor
+    assert "Share and publish" in editor
+    assert client.post("/service/82/share").status_code == 200
+    assert 'aria-label="Service sharing link"' in client.get("/service/82/publish").text
     for label in ("Mode", "Service type", "Plan", "Template"):
         assert f'aria-label="{label}"' in services
     for detail in ("1", "2", "Gospel", "Psalter"):
