@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% set page_layout='workspace' %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/date_review.css') }}">
+<div id="page" class="date-planning">
+<a href="{{ url_for('main.services',_anchor='templates') }}">Service templates</a>
+<h2>Seasonal presets</h2>
+<p>Suggest changes to any template of the same rite during a season. Review them for each date before creating services. These presets are private to you.</p>
+{% for rule in rules %}
+<form class="review-row review-heading" method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div><strong>{{ rule.name }}</strong> · {{ rule.season }} · {{ rule.rite }}<br>
+{% for field in rule.fields %}{{ copy_fields[field] }}{{ ', ' if not loop.last }}{% endfor %}</div>
+<button class="plan-submit" name="remove" value="{{ rule.key }}">Remove</button>
+</form>
+{% endfor %}
+<h3>New preset</h3>
+<p>For example, save Advent notices, a penitential order for Lent or Easter acclamations in a template. Choose which parts to reuse below.</p>
+{% if choices %}
+<form method="post" class="plan-custom-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="review-fields">
+<label>Name <input name="name" required maxlength="80"></label>
+<label>Season <select name="season">{% for season in seasons %}<option>{{ season }}</option>{% endfor %}</select></label>
+<label>Take choices from <select name="template_id">{% for t in choices %}<option value="{{ t.id }}">{{ t.name }} · {{ t.rite }}{{ " · Parish" if t.parish }}</option>{% endfor %}</select></label>
+</div>
+<fieldset class="copy-fields"><legend>Use these settings</legend>
+{% for key in reusable_fields %}<label class="auth-toggle"><input type="checkbox" name="fields" value="{{ key }}">{{ copy_fields[key] }}</label>{% endfor %}
+</fieldset>
+<p>Selected settings are saved as a personal copy. Presets made from parish templates require active membership in that parish. Liturgical options replace only the options set in this snapshot. Custom elements replace the base template’s custom elements, including positions. Readings and propers follow the date.</p>
+<button class="plan-submit">Save preset</button>
+</form>
+{% else %}<a href="{{ url_for('main.services',_anchor='templates') }}">Save a template first</a>{% endif %}
+</div>
+{% endblock %}

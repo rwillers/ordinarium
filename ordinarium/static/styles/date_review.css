@@ -92,3 +92,4 @@
     #page.date-planning h3 { font-size: 23px; }
     .date-planning .review-footer .plan-submit { width: 100%; }
 }
+.review-fields > div { min-width: 0; flex: 1 1 18rem; }
