@@ -22,12 +22,12 @@
 <div class="review-fields">
 <label>Name <input name="name" required maxlength="80"></label>
 <label>Season <select name="season">{% for season in seasons %}<option>{{ season }}</option>{% endfor %}</select></label>
-<label>Take choices from <select name="template_id">{% for t in choices %}<option value="{{ t.id }}">{{ t.name }} · {{ t.rite }}</option>{% endfor %}</select></label>
+<label>Take choices from <select name="template_id">{% for t in choices %}<option value="{{ t.id }}">{{ t.name }} · {{ t.rite }}{{ " · Parish" if t.parish }}</option>{% endfor %}</select></label>
 </div>
 <fieldset class="copy-fields"><legend>Use these settings</legend>
 {% for key in reusable_fields %}<label class="auth-toggle"><input type="checkbox" name="fields" value="{{ key }}">{{ copy_fields[key] }}</label>{% endfor %}
 </fieldset>
-<p>Selected settings are saved as a personal copy. It stays available if the template is removed or you leave a parish. Liturgical options replace only the options set in this snapshot. Custom elements replace the base template’s custom elements, including positions. Readings and propers follow the date.</p>
+<p>Selected settings are saved as a personal copy. Presets made from parish templates require active membership in that parish. Liturgical options replace only the options set in this snapshot. Custom elements replace the base template’s custom elements, including positions. Readings and propers follow the date.</p>
 <button class="plan-submit">Save preset</button>
 </form>
 {% else %}<a href="{{ url_for('main.services',_anchor='templates') }}">Save a template first</a>{% endif %}

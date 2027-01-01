@@ -108,8 +108,25 @@ def test_publish_with_membership_and_private_snapshot(
             },
         )
         assert response.status_code == 302
+    sign_in(client, member)
+    assert (
+        client.post(
+            "/services/presets",
+            data=dict(
+                template_id=shared["id"],
+                name="Shared season",
+                season="Advent",
+                fields="custom",
+            ),
+        ).status_code
+        == 302
+    )
+    assert "Shared season" in client.get("/services/presets").text
     sign_in(client, owner)
     assert parish("remove", parish_id=pid, member_id=member).status_code == 302
+    sign_in(client, member)
+    assert "Shared season" not in client.get("/services/presets").text
+    sign_in(client, owner)
     with app.app_context():
         db = get_database_gateway()
         assert not template_choices(db, member)
