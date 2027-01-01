@@ -111,12 +111,11 @@ jobs:
 
       - name: Deploy application with exact container digests
         run: >-
-          npx wrangler deploy
+          python ../scripts/cloudflare/deploy_staging.py
           --config wrangler.staging.release.generated.json
           --containers-rollout=immediate
           --tag "$GITHUB_SHA"
           --message "GitHub staging deployment $GITHUB_SHA"
-          --strict
 
       - name: Verify staging readiness
         run: >-
