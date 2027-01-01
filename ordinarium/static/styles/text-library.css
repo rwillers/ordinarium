@@ -119,3 +119,10 @@ div#page #services-past-table td:nth-child(2) {
 	}
 	div#page #services-past-table thead tr { gap: 8px; }
 }
+#page .prayer-picker [data-results] .prayer-access { color: var(--wine); }
+.prayer-picker [data-results] .library-tools { margin-block: 10px 14px; }
+.prayer-picker [data-results] label { flex: 1 1 140px; }
+.prayer-picker [data-results] a { padding-block: 10px; }
+.prayer-picker [data-results] :focus-visible { outline-offset: -2px; }
+/* Let the dialog scroll as one surface while reading a full prayer. */
+.share-modal .text-library.prayer-picker [data-results] { max-height: none; overflow: visible; }
