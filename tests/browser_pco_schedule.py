@@ -132,7 +132,9 @@ def test_planning_calendar_in_browser(app, auth_client, user_factory, service_fa
         expect(slot).to_contain_text("Planned · 08:00")
         expect(slot).to_contain_text("Missing · 10:00")
         expect(page.locator(".month-grid .weekday").first).to_be_visible()
-        expect(page.locator(".propers-search-summary .season-icon").first).to_be_visible()
+        expect(
+            page.locator(".propers-search-summary .season-icon").first
+        ).to_be_visible()
         for width in [1280, 768, 390]:
             page.set_viewport_size({"width": width, "height": 830})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
