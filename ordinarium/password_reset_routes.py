@@ -7,6 +7,7 @@ from flask import (
     request,
     url_for,
 )
+from .account_throttle import clear_login_attempts, reserve_attempt
 from .auth_rate_limit import limiter
 from .mail_delivery import send_email
 from .password_reset_store import (
@@ -54,7 +55,7 @@ def register_password_reset_routes(bp):
                     error = "Please verify you're human."
             if not error:
                 user = get_user_by_email(email)
-                if user:
+                if user and reserve_attempt(user["id"], "reset"):
                     if queue_publishing_is_configured():
                         try:
                             queued_reset = create_queued_password_reset(user["id"])
@@ -147,6 +148,7 @@ def register_password_reset_routes(bp):
                         flash("This reset link is invalid or expired.", "error")
                         return redirect(url_for("main.request_password_reset"))
                     update_user_password(user["id"], password_hash)
+                clear_login_attempts(record["user_id"])
                 flash("Password updated. Please log in.", "info")
                 return redirect(url_for("main.login"))
         if error:

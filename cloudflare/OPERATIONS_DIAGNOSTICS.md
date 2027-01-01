@@ -43,6 +43,28 @@ A lone recovered transient, a known Container lifecycle alarm, an obvious
 automated exploit probe, or an exception without evidence of impact is retained
 in observability but does not page.
 
+## Authentication throttling
+
+The Worker uses Cloudflare's connecting IP for POST counters. Login and signup
+each allow 10 per minute. Reset requests and reset completions each allow 5
+per minute independently. An Access email header alone proves no identity.
+The Worker returns 429 with Retry-After on exhaustion and 503 on limiter failure.
+
+Apply D1 migration 0010 (SQLite 047) before serving the updated application.
+After Turnstile, reserve an attempt atomically for the resolved account before
+password verification or reset delivery. A successful login or reset clears the
+five-attempt, 60-second login window. Three reset requests are allowed per
+15 minutes across networks. Rejections never extend a window. Delivery failures
+consume a slot. Unknown addresses create no rows. The reset response stays
+generic. At most two rows per account are retained and reused after expiry.
+
+In Workers Observability, group `auth_repeated_limit` by route. It fires on the
+first rejection of a new window if the same IP and route were limited within
+five minutes. Compare with `edge_rate_limited` totals and application log
+warnings `auth_account_limited action=login` or `action=reset`. These are
+diagnostics only. Check limiter availability separately from abuse volume.
+No new WAF rate limits or email notifications are required.
+
 ## Required access
 
 Historical Worker diagnosis requires one of these authenticated paths:

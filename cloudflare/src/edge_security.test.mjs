@@ -43,8 +43,11 @@ test("auth rate limits are applied only to state-changing auth routes", async ()
   assert.deepEqual(rateLimitedRoute("POST", "/login"), {
     limiterPath: "/login",
   });
-  assert.deepEqual(rateLimitedRoute("POST", "/reset-password/opaque-token"), {
+  assert.deepEqual(rateLimitedRoute("POST", "/reset-password"), {
     limiterPath: "/password-reset",
+  });
+  assert.deepEqual(rateLimitedRoute("POST", "/reset-password/opaque-token"), {
+    limiterPath: "/password-reset-complete",
   });
 });
 
@@ -66,7 +69,7 @@ test("auth limiter keys isolate route families and client addresses", async () =
 });
 
 
-test("auth limiter prefers a stable Access identity without logging it", async () => {
+test("auth limiter ignores unverified Access headers", async () => {
   const env = environment();
   await handleEdgeRateLimit(
     new Request("https://ordinarium.example/login", {
@@ -80,7 +83,7 @@ test("auth limiter prefers a stable Access identity without logging it", async (
     "request-id",
   );
 
-  assert.deepEqual(env.AUTH_RATE_LIMITER.names, ["person@example.com"]);
+  assert.deepEqual(env.AUTH_RATE_LIMITER.names, ["203.0.113.8"]);
   assert.deepEqual(env.AUTH_RATE_LIMITER.paths, ["/login"]);
 });
 
@@ -110,4 +113,16 @@ test("auth rate limits fail closed without forwarding to the container", async (
   assert.equal(limited.headers.get("Retry-After"), "37");
   assert.equal(limited.headers.get("X-Ordinarium-Request-Id"), "limited-request");
   assert.equal(unavailable.status, 503);
+});
+
+test("encoded auth submissions use the same limits and reset tokens stay private", async () => {
+  const env = environment();
+  for (const path of ["/%6cogin", "/reset-password", "/reset%2Dpassword/token"]) {
+    await handleEdgeRateLimit(new Request("https://example.org" + path, {
+      method: "POST",
+      headers: { "CF-Access-Authenticated-User-Email": "ignored@example.org" },
+    }), env);
+  }
+  assert.deepEqual(env.AUTH_RATE_LIMITER.names, ["unknown", "unknown", "unknown"]);
+  assert.deepEqual(env.AUTH_RATE_LIMITER.paths, ["/login", "/password-reset", "/password-reset-complete"]);
 });

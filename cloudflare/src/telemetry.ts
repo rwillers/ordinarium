@@ -31,11 +31,13 @@ export const sanitizeIdentifier = (
     : fallback;
 
 export const sanitizeRoute = (pathname: string): string => {
-  if (/^\/reset-password\/[^/]+\/?$/.test(pathname)) {
-    return "/reset-password/:token";
-  }
-  if (/^\/share\/[^/]+\/?$/.test(pathname)) {
-    return "/share/:token";
+  // Check decoded prefixes for sensitive routes, but never log decoded input.
+  try {
+    const decoded = decodeURIComponent(pathname).replace(/\/{2,}/g, "/");
+    if (decoded.startsWith("/reset-password/")) return "/reset-password/:token";
+    if (decoded.startsWith("/share/")) return "/share/:token";
+  } catch {
+    return "/:malformed";
   }
   const segments = pathname.split("/").map((segment) => {
     if (!segment) {

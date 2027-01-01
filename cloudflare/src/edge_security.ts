@@ -18,7 +18,7 @@ export interface EdgeSecurityEnvironment {
 }
 
 type RateLimitedRoute = {
-  limiterPath: "/login" | "/signup" | "/password-reset";
+  limiterPath: "/login" | "/signup" | "/password-reset" | "/password-reset-complete";
 };
 
 export const handleEdgeRateLimit = async (
@@ -32,10 +32,9 @@ export const handleEdgeRateLimit = async (
     return null;
   }
 
-  const actor =
-    request.headers.get("CF-Access-Authenticated-User-Email")?.toLowerCase() ||
-    request.headers.get("CF-Connecting-IP") ||
-    "unknown";
+  // Cloudflare supplies the connecting IP. An Access email header alone
+  // is not a verified identity on public routes.
+  const actor = request.headers.get("CF-Connecting-IP") || "unknown";
   try {
     const limiter = environment.AUTH_RATE_LIMITER.getByName(actor);
     const limiterResponse = await limiter.fetch(
@@ -86,19 +85,23 @@ export const rateLimitedRoute = (
   if (method !== "POST") {
     return null;
   }
+  // Match Flask's decoded paths before selecting a counter.
+  try {
+    pathname = decodeURIComponent(pathname);
+  } catch {
+    return null; // The preceding probe filter rejects malformed escapes.
+  }
   if (pathname === "/login") {
     return { limiterPath: "/login" };
   }
   if (pathname === "/signup") {
     return { limiterPath: "/signup" };
   }
-  if (
-    pathname === "/reset-password" ||
-    /^\/reset-password\/[^/]+\/?$/.test(pathname)
-  ) {
-    return {
-      limiterPath: "/password-reset",
-    };
+  if (pathname === "/reset-password") {
+    return { limiterPath: "/password-reset" };
+  }
+  if (/^\/reset-password\/[^/]+\/?$/.test(pathname)) {
+    return { limiterPath: "/password-reset-complete" };
   }
   return null;
 };

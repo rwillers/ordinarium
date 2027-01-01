@@ -16,6 +16,7 @@ from ordinarium.db import init_db
 
 REFERENCE_TABLES = ("holidays", "fragments", "subcycles", "pages", "texts")
 EXCLUDED_TABLES = {
+    "auth_rate_windows",
     "id_sequences",
     "password_reset_requests",
     "pco_batch_sync_rows",
