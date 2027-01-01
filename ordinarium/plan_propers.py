@@ -184,12 +184,12 @@ def _resolve_seasonal_text(db, text_type, season):
     row = None
     if season:
         row = db.fetch_one(
-            "select text from texts where type=? and filter_type=? and filter_content=? order by random() limit 1",
+            "select text from texts where type=? and filter_type=? and filter_content=? order by id limit 1",
             (text_type, "season", season),
         )
     if not row:
         row = db.fetch_one(
-            "select text from texts where type=? and ((filter_type=? and filter_content=?) or (filter_type=? and filter_content=?)) order by random() limit 1",
+            "select text from texts where type=? and ((filter_type=? and filter_content=?) or (filter_type=? and filter_content=?)) order by id limit 1",
             (text_type, "other", "At Any Time", "day", "The Lord’s Day"),
         )
     return row["text"] if row else None

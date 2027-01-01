@@ -21,3 +21,17 @@ def test_edit_liturgy_owner_only(app, auth_client, user_factory, service_factory
         assert page.status_code == 200
         assert "Edit liturgy" not in page.text
         assert "data-edit-token" not in page.text
+
+
+def test_owner_refresh_keeps_the_same_preface(auth_client, service_factory):
+    client, owner = auth_client
+    service_factory(owner, 951, service_date="2027-06-27")
+
+    def fragment():
+        response = client.get(
+            "/service/951/edit-liturgy", headers={"X-Liturgy-Revision": "0"}
+        )
+        assert response.status_code == 200
+        return response.text.split('class="text-footer"')[0]
+
+    assert fragment() == fragment()

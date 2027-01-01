@@ -311,7 +311,7 @@ def build_rendered_ordinaries(
     # A reviewed sync must render the same defaults when the worker runs.
     choice_order = (
         "order by id"
-        if stable_choices or saved_service.get("reviewed")
+        if service_id or stable_choices or saved_service.get("reviewed")
         else "order by random()"
     )
 
