@@ -61,6 +61,7 @@ function createServiceSaver({ revision, savePlan, saveCustom, status, error, app
 				undo.disabled = false
 				redo.disabled = true
 			}
+			document.dispatchEvent(new CustomEvent('service-saved', { detail: revision }))
 			status('Saved', 'saved')
 			showError('')
 			return response
@@ -128,7 +129,7 @@ function createServiceSaver({ revision, savePlan, saveCustom, status, error, app
 		restoring = true
 		// Keep the live status and history controls accessible while edits are locked.
 		const locked = document.querySelectorAll(
-			'#page :is(.plan-header, .plan-list-wrapper, .plan-meta, #plan-observance-row, #show-versions):not([inert])'
+			'#editable-liturgy, #page :is(.plan-header, .plan-list-wrapper, .plan-meta, #plan-observance-row, #show-versions):not([inert])'
 		)
 		const action = button.value
 		locked.forEach(node => node.inert = true)

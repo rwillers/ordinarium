@@ -1,0 +1,30 @@
+	<h1>
+		{{ title }}<br>
+		<small><em>{{ rite }}</em></small>
+	</h1>
+	{% if service_title %}
+		<h2>{{ service_title }}</h2>
+	{% endif %}
+
+		{% for ordinary in ordinaries %}
+			<div {% if editing %}data-edit-token="{{ ordinary.token }}" {% endif %}class="text-element{% if ordinary.type == 'custom' %} text-element-custom{% endif %}">
+				{% if editing or not loop.previtem or ordinary.title != loop.previtem.title %}
+					{% if ordinary.type == 'custom' or ordinary.house_use_applied %}
+						<h3>{{ ordinary.title | markdown_user }}</h3>
+					{% else %}
+						<h3>{{ ordinary.title | markdown }}</h3>
+					{% endif %}
+				{% endif %}
+				{% if ordinary.type == 'custom' or ordinary.house_use_applied %}
+					{{ ordinary.text | markdown_user | trailing_indent }}
+				{% else %}
+					{{ ordinary.text | markdown | trailing_indent }}
+				{% endif %}
+			</div>
+		{% endfor %}
+		<p class="text-footer">
+			{{ title }} &mdash; {{ rite }}
+			{% if service_title %}<br>{{ service_title }}{% endif %}
+			{% if service_date_display %}({{ service_date_display }}){% endif %}
+			<br>Generated as of {{ generated_at_display }}
+		</p>

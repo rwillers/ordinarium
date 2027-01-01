@@ -38,7 +38,13 @@ from .service_copy import (
     REUSABLE,
     service_copy_rite,
 )
-from .service_store import blank_service_payload, create_service, load_service_payload
+from .service_store import (
+    blank_service_payload,
+    create_service,
+    load_service_payload,
+    load_service_for_text,
+)
+from .text_rendering import build_rendered_ordinaries
 from .pco_auth import get_valid_pco_connection
 from .pco_sync_status import resolve_pco_sync_state
 from .pco_store import get_service_pco_link
@@ -505,6 +511,56 @@ def register_service_overview_routes(bp):
             }
         )
         return render_template("service.html", **context)
+
+    @bp.get("/service/<int:service_id>/edit-liturgy")
+    @login_required
+    def edit_liturgy(service_id):
+        db = get_database_gateway()
+        owner = g.user["id"]
+        current = db.fetch_one(
+            "select revision from services where id=? and user_id=?",
+            (service_id, owner),
+        )
+        if not current:
+            return render_error("Service not found.", 404)
+        revision = current["revision"]
+        expected = request.headers.get("X-Liturgy-Revision")
+        if expected is not None and expected != str(revision):
+            return render_error("Reload this service before editing.", 409)
+        saved, data = load_service_for_text(service_id, owner)
+        liturgy = build_rendered_ordinaries(
+            service_id,
+            saved,
+            data,
+            user_id=owner,
+            include_metadata=True,
+            reading_destination="owner",
+        )
+        if not liturgy:
+            return render_error("Service not found.", 404)
+        if expected is not None:
+            return (
+                render_template("_liturgy.html", editing=True, **liturgy),
+                200,
+                {
+                    "X-Liturgy-Revision": str(revision),
+                    "Cache-Control": "private, no-store",
+                },
+            )
+        context = build_plan_context(
+            service_id, DEFAULT_RITE, owner, OFFERTORY_DEFAULT_PREFIX
+        )
+        return (
+            render_template(
+                "service.html",
+                liturgy=liturgy,
+                revision=revision,
+                **history_context(db, owner, service_id),
+                **context,
+            ),
+            200,
+            {"Cache-Control": "private, no-store"},
+        )
 
     @bp.route("/service/<int:service_id>/copy-elements", methods=["POST"])
     @login_required
