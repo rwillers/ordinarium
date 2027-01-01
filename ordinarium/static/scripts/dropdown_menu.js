@@ -33,7 +33,10 @@
 		if (!panel) {
 			return []
 		}
-		return Array.from(panel.querySelectorAll(itemSelector))
+		return Array.from(panel.querySelectorAll(itemSelector)).filter(item =>
+			!item.matches(':disabled, [aria-disabled="true"]') &&
+			item.getClientRects().length && getComputedStyle(item).visibility === 'visible'
+		)
 	}
 
 	const getPanel = (menu) => {
@@ -154,9 +157,8 @@
 		const viewportPadding = 8
 		const openOffset = 4
 		let top = toggleRect.bottom + openOffset
-		const canOpenUp = toggleRect.top - panelHeight - openOffset >= viewportPadding
-		if (top + panelHeight + viewportPadding > window.innerHeight && canOpenUp) {
-			top = toggleRect.top - panelHeight - openOffset
+		if (top + panelHeight + viewportPadding > window.innerHeight) {
+			top = Math.max(viewportPadding, toggleRect.top - panelHeight - openOffset)
 		}
 		let left = toggleRect.right - panelWidth
 		left = Math.max(viewportPadding, Math.min(left, window.innerWidth - panelWidth - viewportPadding))
@@ -201,24 +203,25 @@
 		}
 	}
 
-	const toggleMenu = (menu, toggle) => {
+	const toggleMenu = (menu, toggle, fromEnd = false) => {
 		if (!menu || !toggle) {
 			return
 		}
-		const group = menu.dataset.dropdownGroup || null
 		const isOpen = !menu.classList.contains('is-open')
-		closeMenus({ exceptMenu: menu, group })
+		closeMenus({ exceptMenu: menu })
 		menu.classList.toggle('is-open', isOpen)
 		toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false')
 		setRowMenuState(menu, isOpen)
 		if (isOpen) {
 			positionLayeredMenu(menu, toggle)
+			const panel = getPanel(menu)
+			if (panel && !panel.hasAttribute('aria-label')) {
+				panel.setAttribute('aria-label', toggle.getAttribute('aria-label') || toggle.textContent.trim())
+			}
 			activeMenu = menu
 			activeToggle = toggle
 			const items = getMenuItems(menu)
-			if (items[0]) {
-				items[0].focus()
-			}
+			items.at(fromEnd ? -1 : 0)?.focus()
 			return
 		}
 		clearLayeredPosition(menu)
@@ -258,43 +261,46 @@
 		}
 	})
 
-	window.addEventListener('resize', () => {
-		closeMenus()
-	})
+	// Layered table menus travel with their trigger. Scrolling a long menu
+	// or scrolling to a focused command must not dismiss it.
+	const reposition = () => {
+		if (activeMenu?.dataset.dropdownLayered === 'true') {
+			positionLayeredMenu(activeMenu, activeToggle)
+		}
+	}
+	window.addEventListener('resize', reposition)
+	window.addEventListener('scroll', reposition, true)
 
-	window.addEventListener('scroll', () => {
-		closeMenus()
-	}, true)
-
-	document.addEventListener('keydown', (event) => {
-		if (event.key === 'Escape') {
-			const hasOpenMenu = Boolean(activeMenu || document.querySelector(`${menuSelector}.is-open`))
-			if (!hasOpenMenu) {
-				return
-			}
+	document.addEventListener('keydown', event => {
+		const toggle = event.target.closest(toggleSelector)
+		const { key } = event
+		if (toggle && (key === 'ArrowDown' || key === 'ArrowUp') && toggle !== activeToggle) {
 			event.preventDefault()
+			toggleMenu(toggle.closest(menuSelector), toggle, key === 'ArrowUp')
+			return
+		}
+		if (!activeMenu) return
+		if (key === 'Escape' || key === 'Tab') {
+			// Let native Tab navigation continue from the trigger, even when
+			// the open panel was moved to the end of the document.
+			if (key === 'Escape') event.preventDefault()
 			closeMenus({ restoreFocus: true })
 			return
 		}
-		if (event.key !== 'Tab' || !activeMenu) {
+		if (key === ' ' && event.target.matches('a[role="menuitem"]')) {
+			event.preventDefault()
+			event.target.click()
 			return
 		}
+		if (!['Home', 'End', 'ArrowUp', 'ArrowDown'].includes(key)) return
+		event.preventDefault()
 		const items = getMenuItems(activeMenu)
-		if (!items.length) {
-			event.preventDefault()
-			return
-		}
-		const firstItem = items[0]
-		const lastItem = items[items.length - 1]
-		if (event.shiftKey && document.activeElement === firstItem) {
-			event.preventDefault()
-			lastItem.focus()
-			return
-		}
-		if (!event.shiftKey && document.activeElement === lastItem) {
-			event.preventDefault()
-			firstItem.focus()
-		}
+		if (!items.length) return
+		const index = items.indexOf(document.activeElement)
+		let next = key === 'End' ? items.length - 1 : 0
+		if (key === 'ArrowDown') next = (index + 1) % items.length
+		if (key === 'ArrowUp') next = index <= 0 ? items.length - 1 : index - 1
+		items[next].focus()
 	})
 
 	window.dropdownMenus = {

@@ -80,10 +80,10 @@ def test_service_page_renders_order_preset_controls_for_dated_service(
     assert response.status_code == 200
     body = response.data.decode("utf-8")
     assert "Reorder:" in body
-    assert 'data-plan-preset-select' in body
+    assert "data-plan-preset-select" in body
     assert '<option value="default">Default order</option>' in body
     assert '<option value="penitential">Penitential Order</option>' in body
-    assert 'data-plan-preset-select disabled' not in body
+    assert "data-plan-preset-select disabled" not in body
 
 
 def test_service_page_disables_order_preset_controls_without_date(
@@ -103,7 +103,7 @@ def test_service_page_disables_order_preset_controls_without_date(
 
     assert response.status_code == 200
     body = response.data.decode("utf-8")
-    assert 'data-plan-preset-select disabled' in body
+    assert "data-plan-preset-select disabled" in body
 
 
 def test_service_page_uses_svg_row_controls_for_mobile_safe_icons(
@@ -123,9 +123,56 @@ def test_service_page_uses_svg_row_controls_for_mobile_safe_icons(
 
     assert response.status_code == 200
     body = response.data.decode("utf-8")
-    assert 'data-service-option-edit' in body
+    assert "data-service-option-edit" in body
     assert 'class="plan-control-icon"' in body
     assert 'class="plan-control-icon plan-control-icon-handle"' in body
     assert 'class="plan-control-icon plan-control-icon-add"' in body
     assert ">⚙<" not in body
     assert ">↕<" not in body
+
+
+def test_accessible_service_controls(auth_client, service_factory, monkeypatch):
+    from ordinarium import service_overview_routes as overview
+    from ordinarium.db import get_db
+
+    client, owner = auth_client
+    service_factory(owner, 82, service_date="2099-01-04")
+    with client.application.app_context():
+        db = get_db()
+        db.execute(
+            "update users set feature_flags=? where id=?",
+            ('{"pco_sync":true}', owner),
+        )
+        db.commit()
+    monkeypatch.setattr(
+        overview, "get_valid_pco_connection", lambda *_: {"access_token": "stub"}
+    )
+    monkeypatch.setattr(overview, "list_service_types", lambda *_: [])
+
+    editor = client.get("/service/82").text
+    services = client.get("/services").text
+    for field in (
+        "service-date-input",
+        "service-multi-count",
+        "service-multi-start-date",
+        "service-rite-select",
+    ):
+        assert f'<label for="{field}">' in services
+    for label in (
+        "Service type",
+        "Plan",
+        "Plan template",
+        "Plan title",
+        "Plan date",
+        "Plan time",
+        "Service sharing link",
+    ):
+        assert f'aria-label="{label}"' in editor
+    for label in ("Mode", "Service type", "Plan", "Template"):
+        assert f'aria-label="{label}"' in services
+    for detail in ("1", "2", "Gospel", "Psalter"):
+        assert f'aria-label="Set options for The Lessons ({detail})"' in editor
+    assert 'id="custom-save-feedback" role="status"' in editor
+    assert 'id="service-pco-batch-error" role="alert"' in services
+    assert 'aria-pressed="true" data-service-add-mode="single"' in services
+    assert 'aria-pressed="true" data-pco-link-mode="existing"' in editor

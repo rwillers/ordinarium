@@ -39,7 +39,7 @@
 			<h3 id="share-modal-title">Share link</h3>
 			<p>Anyone with this link can view the service text, and changes you make will appear automatically.</p>
 			<div class="share-modal-link">
-				<input type="text" id="share-modal-url" readonly>
+				<input type="text" id="share-modal-url" aria-label="Service sharing link" readonly>
 				<button type="button" class="plan-submit" id="share-copy-button">Copy</button>
 			</div>
 			<p class="share-modal-feedback" id="share-copy-feedback" aria-live="polite"></p>
@@ -140,9 +140,9 @@
 				</details>
 			{% else %}
 				<p>Link this service to a Planning Center plan to publish its liturgy.</p>
-				<div class="pco-link-toggle" role="tablist" aria-label="Link mode">
-					<button class="pco-link-option is-active" type="button" data-pco-link-mode="existing">Link existing plan</button>
-					<button class="pco-link-option" type="button" data-pco-link-mode="create">Create plan</button>
+				<div class="pco-link-toggle" role="group" aria-label="Link mode">
+					<button class="pco-link-option is-active" type="button" aria-pressed="true" data-pco-link-mode="existing">Link existing plan</button>
+					<button class="pco-link-option" type="button" aria-pressed="false" data-pco-link-mode="create">Create plan</button>
 				</div>
 				<div class="plan-inline-fields" data-pco-link-forms>
 					<form class="plan-field" action="{{ url_for('main.service_pco_link', service_id=service_id) }}" method="post" data-pco-link-form="existing" onsubmit="return confirm('Link ' + this.elements.pco_plan_id.selectedOptions[0].textContent + '? You can review the items before publishing.')">
@@ -150,19 +150,19 @@
 						<input type="hidden" name="mode" value="existing">
 						<input type="hidden" name="pco_service_type_name" data-pco-service-type-name>
 						<span>Link existing plan</span>
-						<select name="pco_service_type_id" data-pco-service-type required>
+						<select name="pco_service_type_id" aria-label="Service type" data-pco-service-type required>
 							<option value="">Select a service type</option>
 							{% for service_type in pco_service_types %}
 								<option value="{{ service_type.id }}">{{ service_type.attributes.name }}</option>
 							{% endfor %}
 						</select>
 						<div class="pco-plan-row">
-							<select name="pco_plan_id" data-pco-plan-select required>
+							<select name="pco_plan_id" aria-label="Plan" data-pco-plan-select required>
 								<option value="">Select a plan</option>
 							</select>
 							<button class="plan-icon-button" type="button" data-pco-plan-refresh aria-label="Refresh plans">↻</button>
 						</div>
-						<small class="plan-field-value" data-pco-plan-status>Choose a service type to load plans for this service date.</small>
+						<small class="plan-field-value" data-pco-plan-status role="status">Choose a service type to load plans for this service date.</small>
 						<button class="plan-submit" type="submit">Link existing plan</button>
 					</form>
 					<form class="plan-field" action="{{ url_for('main.service_pco_link', service_id=service_id) }}" method="post" data-pco-link-form="create" onsubmit="return confirm('Create and link ' + this.elements.pco_plan_title.value + ' on ' + this.elements.pco_plan_date.value + ' at ' + this.elements.pco_plan_time.value + '? You can review item changes separately after linking.')" style="display: none;">
@@ -170,19 +170,19 @@
 						<input type="hidden" name="mode" value="create">
 						<input type="hidden" name="pco_service_type_name" data-pco-service-type-name>
 						<span>Create new plan</span>
-						<select name="pco_service_type_id" data-pco-service-type required>
+						<select name="pco_service_type_id" aria-label="Service type" data-pco-service-type required>
 							<option value="">Select a service type</option>
 							{% for service_type in pco_service_types %}
 								<option value="{{ service_type.id }}">{{ service_type.attributes.name }}</option>
 							{% endfor %}
 						</select>
-						<select name="pco_plan_template_id" data-pco-template-select>
+						<select name="pco_plan_template_id" aria-label="Plan template" data-pco-template-select>
 							<option value="">No template</option>
 						</select>
-						<small class="plan-field-value" data-pco-template-status>Choose a service type to load templates.</small>
-					<input type="text" name="pco_plan_title" placeholder="Plan title" value="{{ service.title or '' }}" required>
-					<input type="date" name="pco_plan_date" value="{{ service.service_date or '' }}" required>
-					<input type="time" name="pco_plan_time" value="{{ default_service_time }}" required>
+						<small class="plan-field-value" data-pco-template-status role="status">Choose a service type to load templates.</small>
+					<input type="text" name="pco_plan_title" aria-label="Plan title" placeholder="Plan title" value="{{ service.title or '' }}" required>
+					<input type="date" name="pco_plan_date" aria-label="Plan date" value="{{ service.service_date or '' }}" required>
+					<input type="time" aria-label="Plan time" name="pco_plan_time" value="{{ default_service_time }}" required>
 					<input type="hidden" name="pco_series_title" value="{{ service.season or '' }}">
 					<input type="hidden" name="pco_plan_tz_offset" value="">
 					<button class="plan-submit" type="submit">Create plan</button>
@@ -301,7 +301,7 @@
 						<textarea name="text" rows="6"></textarea>
 					</label>
 				</p>
-				<div role="alert" id="custom-save-error" hidden></div>
+				<p class="template-hint" id="custom-save-feedback" role="status" hidden></p>
 				<div class="plan-custom-actions">
 					<button class="plan-submit" type="button" data-custom-element-close>Cancel</button>
 					<button class="plan-submit" type="submit">Save</button>
@@ -771,6 +771,8 @@
 		}
 
 		const setSaveStatus = (message, variant = '') => {
+			const feedback = document.querySelector('#custom-save-feedback')
+			if (!feedback.hidden) feedback.textContent = message
 			planSaveStatus.dataset.state = variant
 			if (planSaveStatus.textContent !== message) planSaveStatus.textContent = message
 		}
@@ -814,9 +816,6 @@
 			},
 			error: message => {
 				planSaveError.textContent = message
-				const modalError = document.querySelector('#custom-save-error')
-				modalError.textContent = message
-				modalError.hidden = !message
 			}
 		})
 
@@ -1188,6 +1187,7 @@
 	const setPcoLinkMode = (mode) => {
 		pcoLinkButtons.forEach((button) => {
 			button.classList.toggle('is-active', button.getAttribute('data-pco-link-mode') === mode)
+			button.setAttribute('aria-pressed', String(button.classList.contains('is-active')))
 		})
 		pcoLinkForms.forEach((form) => {
 			form.style.display = form.getAttribute('data-pco-link-form') === mode ? '' : 'none'
@@ -1459,6 +1459,12 @@
 				}
 				customModal.dataset.mode = 'add'
 			}
+			const editing = customModal.dataset.mode === 'edit'
+			const feedback = form.querySelector('#custom-save-feedback')
+			feedback.hidden = !editing
+			feedback.textContent = editing ? 'Changes save automatically.' : ''
+			form.querySelector('button[data-custom-element-close]').hidden = editing
+			form.querySelector('button[type="submit"]').textContent = editing ? 'Close' : 'Save'
 			customModal.setAttribute('aria-hidden', 'false')
 			document.body.classList.add('is-modal-open')
 			if (titleInput) {
@@ -2806,6 +2812,12 @@
 		if (customModal) {
 			customModal.addEventListener('click', (event) => {
 				if (event.target && event.target.matches('[data-custom-element-close]')) {
+					if (customForm.hasAttribute('aria-busy')) return
+					// Escape and the backdrop follow the same flush path as Close.
+					if (customModal.dataset.mode === 'edit') {
+						customForm.requestSubmit()
+						return
+					}
 					const form = customModal.querySelector('form')
 					const titleInput = form?.querySelector('input[name="title"]')
 					const textInput = form?.querySelector('textarea[name="text"]')
@@ -2898,6 +2910,7 @@
 				if (textInput && templateText !== null) {
 					textInput.value = templateText
 				}
+				scheduleCustomAutosave()
 			})
 		}
 
@@ -2963,7 +2976,7 @@
 			editButton.className = 'plan-icon-button plan-row-action-icon'
 			editButton.type = 'button'
 			editButton.setAttribute('data-custom-edit', '')
-			editButton.setAttribute('aria-label', 'Edit custom element')
+			editButton.setAttribute('aria-label', `Edit ${title}`)
 			editButton.innerHTML = {{ dropdown_item_icon('edit') | tojson }}
 
 				const deleteForm = document.createElement('form')
@@ -2991,7 +3004,7 @@
 			const deleteButton = document.createElement('button')
 			deleteButton.className = 'plan-icon-button plan-row-action-icon plan-row-action-delete'
 			deleteButton.type = 'submit'
-			deleteButton.setAttribute('aria-label', 'Delete custom element')
+			deleteButton.setAttribute('aria-label', `Delete ${title}`)
 			deleteButton.innerHTML = {{ dropdown_item_icon('delete') | tojson }}
 			deleteForm.appendChild(deleteButton)
 
@@ -3005,7 +3018,7 @@
 			addButton.className = 'plan-row-add-button'
 			addButton.type = 'button'
 			addButton.setAttribute('data-custom-add', '')
-			addButton.setAttribute('aria-label', 'Add custom element after this row')
+			addButton.setAttribute('aria-label', `Add custom element after ${title}`)
 			addButton.appendChild(createPlanControlIcon('add'))
 			const handle = document.createElement('span')
 			handle.className = 'plan-handle shared-table-handle'
@@ -3052,6 +3065,9 @@
 			}
 			if (title !== undefined) {
 				row.setAttribute('data-custom-title', title)
+				row.querySelector('[data-custom-edit]')?.setAttribute('aria-label', `Edit ${title}`)
+				row.querySelector('[data-custom-delete] button')?.setAttribute('aria-label', `Delete ${title}`)
+				row.querySelector('[data-custom-add]')?.setAttribute('aria-label', `Add custom element after ${title}`)
 				const titleEl = row.querySelector('.plan-title')
 				if (titleEl) {
 					titleEl.textContent = title
@@ -3130,9 +3146,9 @@
 		}
 
 		if (customForm) {
-			customForm.addEventListener('submit', async (event) => {
-				event.preventDefault()
-				if (!customForm.action) {
+			const saveCustomElement = async () => {
+				if (saver.conflict) {
+					document.querySelector('#reload-service').focus()
 					return
 				}
 				setSaveError('')
@@ -3181,6 +3197,25 @@
 				} catch (error) {
 					setSaveError('Unable to save custom element.')
 					setSaveStatus('Not saved', 'error')
+				}
+			}
+
+			customForm.addEventListener('submit', async event => {
+				event.preventDefault()
+				if (!customForm.action || customForm.hasAttribute('aria-busy')) return
+				// Leave fields in FormData and keep focus in the dialog while a
+				// slow Save or Close completes. Block repeat clicks and Enter.
+				customForm.setAttribute('aria-busy', 'true')
+				const fields = customForm.elements
+				fields.title.readOnly = fields.text.readOnly = true
+				templateSelect.disabled = true
+				try {
+					await saveCustomElement()
+				} finally {
+					customForm.removeAttribute('aria-busy')
+					fields.title.readOnly = fields.text.readOnly = false
+					templateSelect.disabled = false
+					if (saver.conflict) document.querySelector('#reload-service').focus()
 				}
 			})
 		}

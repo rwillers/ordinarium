@@ -177,7 +177,7 @@
 				</form>
 				{% endif %}
 				{% if lesson_kind or proper_key or is_offertory or service_option_key %}
-				<button class="plan-icon-button plan-row-action-icon plan-row-action-options" type="button" data-service-option-edit aria-label="Set options for {{ ordinary.title }}">
+				<button class="plan-icon-button plan-row-action-icon plan-row-action-options" type="button" data-service-option-edit aria-label="Set options for {{ ordinary.detailed_title or ordinary.title }}">
 					<span class="plan-control-icon" aria-hidden="true">
 						<svg viewBox="0 0 24 24" focusable="false">
 							<circle cx="12" cy="12" r="3.1"></circle>
@@ -189,7 +189,7 @@
 			</div>
 		</td>
 			<td class="shared-table-actions plan-row-handle-cell">
-				<button class="plan-row-add-button" type="button" data-custom-add aria-label="Add custom element after {{ ordinary.title }}">
+				<button class="plan-row-add-button" type="button" data-custom-add aria-label="Add custom element after {{ ordinary.detailed_title or ordinary.title }}">
 					<span class="plan-control-icon plan-control-icon-add" aria-hidden="true">
 						<svg viewBox="0 0 24 24" focusable="false">
 							<path d="M12 5v14"></path>

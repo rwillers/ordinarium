@@ -5,6 +5,11 @@
 	const controls = modal => [...modal.querySelectorAll(
 		'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex="0"]'
 	)].filter(el => el.tabIndex >= 0 && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')
+	// Keep the actual error, retry and conflict controls reachable while
+	// the rest of the editor is inert. Preserve their existing listeners.
+	const problem = document.querySelector('#save-problem')
+	const home = document.createComment('Editor save feedback')
+	problem?.before(home)
 	let opener
 	let active
 	let inactive = []
@@ -21,6 +26,10 @@
 		inactive.forEach(el => el.inert = false)
 		inactive = []
 		active = modal
+		if (problem) {
+			if (modal) modal.querySelector('[role="dialog"] h3').after(problem)
+			else home.after(problem)
+		}
 		if (!modal) {
 			if (opener?.isConnected) opener.focus({ preventScroll: true })
 			return
