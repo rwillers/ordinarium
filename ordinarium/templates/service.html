@@ -169,7 +169,7 @@
 						<small class="plan-field-value" data-pco-plan-status role="status">Choose a service type to load plans for this service date.</small>
 						<button class="plan-submit" type="submit">Link existing plan</button>
 					</form>
-					<form class="plan-field" action="{{ url_for('main.service_pco_link', service_id=service_id) }}" method="post" data-pco-link-form="create" onsubmit="return confirm('Create and link ' + this.elements.pco_plan_title.value + ' on ' + this.elements.pco_plan_date.value + ' at ' + this.elements.pco_plan_time.value + '? You can review item changes separately after linking.')" style="display: none;">
+					<form class="plan-field" action="{{ url_for('main.service_pco_link', service_id=service_id) }}" method="post" data-pco-link-form="create" style="display: none;">
 						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 						<input type="hidden" name="mode" value="create">
 						<input type="hidden" name="pco_service_type_name" data-pco-service-type-name>
@@ -186,9 +186,14 @@
 						<small class="plan-field-value" data-pco-template-status role="status">Choose a service type to load templates.</small>
 					<input type="text" name="pco_plan_title" aria-label="Plan title" placeholder="Plan title" value="{{ service.title or '' }}" required>
 					<input type="date" name="pco_plan_date" aria-label="Plan date" value="{{ service.service_date or '' }}" required>
-					<input type="time" aria-label="Plan time" name="pco_plan_time" value="{{ default_service_time }}" required>
+					<input type="time" aria-label="Plan time" name="pco_plan_time" value="{{ (planning_metadata or {}).get('time') or default_service_time }}" required>
 					<input type="hidden" name="pco_series_title" value="{{ service.season or '' }}">
-					<input type="hidden" name="pco_plan_tz_offset" value="">
+					<input type="hidden" name="pco_plan_zone" value="{{ (planning_metadata or {}).get('zone') or '' }}">
+					<small data-time-zone></small>
+					{% set fold = (planning_metadata or {}).get('fold') %}
+					{% include '_pco_fold.html' %}
+					<input type="hidden" name="schedule_stamp" value="">
+					<small data-schedule-error role="alert" tabindex="-1"></small>
 					<button class="plan-submit" type="submit">Create plan</button>
 				</form>
 			</div>
@@ -1238,18 +1243,51 @@
 			setPcoLinkMode('existing')
 		}
 
-		const updatePcoTimezoneOffset = () => {
-			const offsetInput = document.querySelector('input[name="pco_plan_tz_offset"]')
-			if (!offsetInput) {
-				return
+		const createPlanForm = document.querySelector('[data-pco-link-form="create"]')
+		if (createPlanForm) {
+			const fields = createPlanForm.elements
+			fields.pco_plan_zone.value ||= Intl.DateTimeFormat().resolvedOptions().timeZone
+			createPlanForm.querySelector('[data-time-zone]').textContent = fields.pco_plan_zone.value
+			const error = createPlanForm.querySelector('[data-schedule-error]')
+			for (const input of [fields.pco_plan_time, fields.pco_plan_date]) {
+				input.addEventListener('change', () => { fields.pco_plan_fold.value = '' })
 			}
-			offsetInput.value = String(new Date().getTimezoneOffset())
+			let approved = false
+			createPlanForm.addEventListener('submit', async event => {
+				if (approved) return
+				event.preventDefault()
+				if (createPlanForm.hasAttribute('aria-busy')) return
+				createPlanForm.setAttribute('aria-busy', 'true')
+				error.textContent = ''
+				const body = new FormData(createPlanForm)
+				const original = JSON.stringify([...body])
+				body.set('review_schedule', '1')
+				try {
+					const response = await fetch(createPlanForm.action, { method: 'POST', body, headers: csrfHeaders })
+					const review = await response.json()
+					if (pcoModal.getAttribute('aria-hidden') !== 'false' || createPlanForm.style.display === 'none') return
+					if (original !== JSON.stringify([...new FormData(createPlanForm)])) return
+					if (!review.ok) {
+						error.textContent = review.error
+						error.focus()
+						return
+					}
+					const {date, label} = review.schedule
+					if (!confirm(`Create and link ${fields.pco_plan_title.value} on ${date} at ${label}? You can review item changes separately after linking.`)) return
+					fields.schedule_stamp.value = review.stamp
+					approved = true
+					createPlanForm.requestSubmit()
+				} catch {
+					error.textContent = 'Could not check this plan time. Try again.'
+					error.focus()
+				} finally {
+					approved = false
+					createPlanForm.removeAttribute('aria-busy')
+				}
+			})
 		}
 
-		updatePcoTimezoneOffset()
-
-
-			const formatSyncDate = (value) => {
+		const formatSyncDate = (value) => {
 			if (!value) {
 				return ''
 			}

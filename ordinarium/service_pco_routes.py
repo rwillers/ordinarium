@@ -49,7 +49,8 @@ from .queue_publisher import (
     publish_pco_row,
     queue_publishing_is_configured,
 )
-from .pco_preview import preview_row, receipt, read_receipt
+from .pco_preview import digest, preview_row, receipt, read_receipt
+from .pco_schedule import creation_schedule
 from .pco_sync import (
     PcoSyncError,
     fetch_plan,
@@ -93,7 +94,7 @@ def _load_batch_services(db, user_id, service_ids):
     today = date.today().isoformat()
     rows = db.execute(
         f"""
-        select id, title, season, service_date
+        select id, title, season, service_date, planning_metadata, revision
         from services
         where user_id=?
           and id in ({placeholders})
@@ -193,13 +194,6 @@ def _validate_batch_sync_payload(payload):
         return "Select at least one upcoming service to publish."
     if len(raw_rows) > BATCH_SYNC_LIMIT:
         return f"Select up to {BATCH_SYNC_LIMIT} services at a time."
-    tz_offset = _to_text(payload.get("pco_plan_tz_offset"))
-    if not tz_offset:
-        return "Timezone offset is required."
-    try:
-        int(tz_offset)
-    except ValueError:
-        return "Timezone offset must be an integer."
     return None
 
 
@@ -250,6 +244,7 @@ def _execute_pco_batch_sync(
         prepared_row = {
             "index": index,
             "review_revision": raw.get("review_revision"),
+            "pco_schedule": raw.get("pco_schedule"),
             "service_id": service_id,
             "mode": mode,
             "pco_service_type_id": _to_text(raw.get("pco_service_type_id")),
@@ -485,6 +480,7 @@ def _execute_pco_batch_row(
             result["error"] = error
             return result
     if mode == "create_new":
+        schedule = row.get("pco_schedule") or {}
         try:
             plan_id, plan_title, operation_id = complete_pco_plan_operation(
                 db=db,
@@ -497,8 +493,8 @@ def _execute_pco_batch_row(
                     "service_type_name": service_type_name,
                     "plan_title": service_title or f"Service {service['service_date']}",
                     "plan_date": service["service_date"],
-                    "plan_time": default_plan_time,
-                    "timezone_offset": tz_offset,
+                    "plan_time": schedule.get("time", default_plan_time),
+                    "timezone_offset": str(schedule.get("offset", tz_offset)),
                     "template_id": row["pco_plan_template_id"] or None,
                     "series_title": _to_text(service.get("season")) or None,
                 },
@@ -747,7 +743,6 @@ def register_service_pco_routes(bp):
             plan_title = request.form.get("pco_plan_title")
             plan_date = request.form.get("pco_plan_date")
             plan_time = request.form.get("pco_plan_time")
-            tz_offset = request.form.get("pco_plan_tz_offset")
             series_title = request.form.get("pco_series_title")
             plan_template_id = _to_text(request.form.get("pco_plan_template_id"))
             if not plan_title:
@@ -756,6 +751,31 @@ def register_service_pco_routes(bp):
                 return render_error("Plan date is required.", 400)
             if not plan_time:
                 return render_error("Plan time is required.", 400)
+            saved = db.execute(
+                "select planning_metadata, revision from services where id=? and user_id=?",
+                (service_id, g.user["id"]),
+            ).fetchone()
+            try:
+                schedule = creation_schedule(
+                    dict(saved, service_date=plan_date), request.form
+                )
+            except ValueError as error:
+                if request.form.get("review_schedule"):
+                    return jsonify(ok=False, error=str(error)), 400
+                return render_error(str(error), 400)
+            stamp = digest(
+                [service_id, schedule, plan_title, service_type_id, plan_template_id]
+            )
+            if request.form.get("review_schedule"):
+                return jsonify(ok=True, schedule=schedule, stamp=stamp)
+            if (
+                "schedule_stamp" in request.form
+                and request.form["schedule_stamp"] != stamp
+            ):
+                return render_error(
+                    "The service changed. Review the plan time again.", 409
+                )
+            tz_offset = str(schedule["offset"])
             if _load_batch_links(db, [service_id]):
                 return render_error(
                     "This service is already linked. Reload the service to review the plan.",
@@ -1105,7 +1125,7 @@ def register_service_pco_routes(bp):
         ):
             return jsonify(ok=False, error="Invalid batch action."), 400
         active = [row for row in rows if row["mode"] != "skip"]
-        if active and not token:
+        if active:
             ids = [_parse_service_id(row.get("service_id")) for row in active]
             if not all(ids) or len(set(ids)) != len(ids):
                 return jsonify(ok=False, error="Select each service only once."), 400
@@ -1115,6 +1135,18 @@ def register_service_pco_routes(bp):
                     jsonify(ok=False, error="Service not found or is not upcoming."),
                     400,
                 )
+            for row, service_id in zip(active, ids):
+                if row["mode"] != "create_new":
+                    continue
+                service = services[service_id]
+                try:
+                    row["pco_schedule"] = creation_schedule(service, row, payload)
+                except ValueError as exc:
+                    return (
+                        jsonify(ok=False, error=f"{service['service_date']}: {exc}"),
+                        400,
+                    )
+        if active and not token:
             prepared = [
                 dict(
                     row,

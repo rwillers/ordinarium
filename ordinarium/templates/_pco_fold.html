@@ -1,0 +1,8 @@
+<details{% if fold in (0,1) %} open{% endif %}>
+	<summary>Repeated clock time</summary>
+	<select name="pco_plan_fold" aria-label="If the clock goes back">
+		<option value="">Choose if time repeats</option>
+		<option value="0"{% if fold == 0 %} selected{% endif %}>First occurrence</option>
+		<option value="1"{% if fold == 1 %} selected{% endif %}>Second occurrence</option>
+	</select>
+</details>
