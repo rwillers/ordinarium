@@ -1046,6 +1046,7 @@
 				let activeProperRow = null
 				let activeServiceOptionRow = null
 				let activeServiceOptionKeys = []
+				let initialOptionPatch = ''
 				let activeLegacyOptionTypes = []
 				let serviceOptionPreviewTimer = null
 				let serviceOptionPreviewRequestId = 0
@@ -2530,6 +2531,7 @@
 					serviceOptionRowTokenInput.value = row.getAttribute('data-plan-token') || ''
 				}
 				renderServiceOptionSections(row)
+				initialOptionPatch = JSON.stringify(buildServiceOptionPatchValues())
 				if (serviceOptionError) {
 					serviceOptionError.textContent = ''
 					serviceOptionError.style.display = 'none'
@@ -2838,6 +2840,9 @@
 						return
 					}
 					const payload = { option_values: buildServiceOptionPatchValues() }
+					// A second write for unchanged options (e.g. Gloria Patri)
+					// would require two Undo actions to restore a single passage.
+					if (activeLegacyOptionTypes.length && JSON.stringify(payload.option_values) === initialOptionPatch) return
 					const response = await saver.write(serviceOptionForm.action, {
 						method: 'POST',
 						headers: {
