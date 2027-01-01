@@ -22,6 +22,8 @@ def build_plan_items(
     disabled_tokens,
     user_id=None,
     overrides_by_text_id=None,
+    *,
+    custom_rows=None,
 ):
     db = get_database_gateway()
     text_rows = db.fetch_all(
@@ -69,7 +71,9 @@ def build_plan_items(
         items_by_token[token] = item
 
     custom_items = []
-    for row in load_custom_elements(service_id, user_id=user_id):
+    if custom_rows is None:
+        custom_rows = load_custom_elements(service_id, user_id=user_id)
+    for row in custom_rows:
         token = f"custom:{row['id']}"
         item = {
             "id": row["id"],
@@ -79,7 +83,7 @@ def build_plan_items(
             "detailed_title": None,
             "text": row["text"],
             "default_order": None,
-            "created_at": row["created_at"],
+            "created_at": row.get("created_at"),
         }
         custom_items.append(item)
         items_by_token[token] = item

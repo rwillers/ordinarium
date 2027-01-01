@@ -11,6 +11,7 @@
 	<div class="plan-header plan-header-inline">
 		<h2>Services</h2>
         <nav class="home-links" aria-label="My services"><strong aria-current="page">List</strong> <a href="{{ url_for('main.planning_calendar') }}">Calendar</a> <a href="{{ url_for('main.schedule') }}">Plan a schedule</a></nav>
+		{% if current_services or past_services %}<a class="button" href="{{ url_for('main.compare_services') }}">Compare services</a>{% endif %}
 	</div>
 
 	<div class="table-toolbar">

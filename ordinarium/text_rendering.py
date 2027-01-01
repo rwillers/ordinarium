@@ -290,6 +290,7 @@ def build_rendered_ordinaries(
     stable_choices=False,
     *,
     selected_fragments=None,
+    prepared_items=None,
 ):
     if not saved_service:
         return None
@@ -346,14 +347,16 @@ def build_rendered_ordinaries(
 
     order_tokens = parse_plan_tokens(saved_service.get("text_order"))
     disabled_tokens = parse_plan_tokens(saved_service.get("text_disabled"))
-    plan_items = build_plan_items(
-        service_id,
-        rite_name,
-        order_tokens,
-        disabled_tokens,
-        user_id=owner_user_id,
-        overrides_by_text_id=overrides_by_text_id,
-    )
+    plan_items = prepared_items
+    if plan_items is None:
+        plan_items = build_plan_items(
+            service_id,
+            rite_name,
+            order_tokens,
+            disabled_tokens,
+            user_id=owner_user_id,
+            overrides_by_text_id=overrides_by_text_id,
+        )
     plan_items = _align_penitential_plan_items(plan_items)
     ordinaries = [
         {

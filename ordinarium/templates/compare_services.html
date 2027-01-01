@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% set page_layout = 'workspace' %}
+{% block title %}Compare services · Ordinarium{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/comparison.css') }}">
+<div id="page">
+	<div class="plan-header plan-header-inline">
+		<h2>Compare services</h2>
+		<a class="button" href="{{ url_for('main.services') }}">Back to services</a>
+	</div>
+	<form class="comparison-form" method="get">
+		<label class="plan-field">
+			<span>Service</span>
+			<select name="service_id" required>
+				<option value="">Choose a service</option>
+				{% for id,label in choices.items() %}<option value="{{ id }}"{% if selected == id %} selected{% endif %}>{{ label }}</option>{% endfor %}
+			</select>
+		</label>
+		<label class="plan-field">
+			<span>Compare with</span>
+			<select name="against" required>
+				<option value="original"{% if against == 'original' %} selected{% endif %}>Original template at creation</option>
+				<optgroup label="Current templates">
+					{% for item in templates %}<option value="template:{{ item.id }}"{% if against == 'template:' ~ item.id %} selected{% endif %}>{{ item.name }} · {{ item.rite }}{% if item.parish %} · Parish{% endif %}</option>{% endfor %}
+				</optgroup>
+				<optgroup label="Services">
+					{% for id,label in choices.items() %}<option value="service:{{ id }}"{% if against == 'service:' ~ id %} selected{% endif %}>{{ label }}</option>{% endfor %}
+				</optgroup>
+			</select>
+		</label>
+		<button class="plan-submit primary-action">Compare</button>
+	</form>
+	{% if selected and groups is none %}
+	<p role="status">This service has no original template on file. Choose another service or a current template.</p>
+	{% elif groups is not none %}
+	<p class="template-hint">Read-only comparison using current house uses. Templates use the selected service’s date and observance. Unmatched elements are shown separately.</p>
+	<div class="comparison-pair comparison-head">
+		<strong>Service · {{ choices[selected] }}</strong>
+		<strong>Comparison · {{ target }}</strong>
+	</div>
+	{% for name,rows in groups.items() %}
+	<section>
+		<h3>{{ name }} ({{ rows|length }})</h3>
+		{% for row in rows %}
+		<details class="comparison-row"{% if loop.first or name == 'Order and visibility' %} open{% endif %}>
+			<summary>{{ row.title }}</summary>
+			<div class="comparison-pair">
+				{% for blocks in row.columns %}
+				<div>
+					<small>{{ 'Service' if loop.first else 'Comparison' }}</small>
+					<p>{% for changed,fragment in blocks %}{% if changed %}<mark>{{ fragment }}</mark>{% else %}{{ fragment }}{% endif %}{% endfor %}</p>
+				</div>
+				{% endfor %}
+			</div>
+		</details>
+		{% endfor %}
+	</section>
+	{% else %}
+	<p role="status">No differences in order, visibility, options or wording.</p>
+	{% endfor %}
+	<a class="button" href="{{ url_for('main.service',service_id=selected) }}">Return to service</a>
+	{% else %}
+	<p>Choose two services or compare a service with a saved template. You can compare different dates and rites.</p>
+	{% endif %}
+</div>
+{% endblock %}

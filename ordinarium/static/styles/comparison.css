@@ -1,0 +1,26 @@
+.comparison-form, .comparison-pair {
+	display: grid;
+	gap: 1rem;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	overflow-wrap: anywhere;
+}
+.comparison-form {
+	align-items: end;
+	grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+	margin: 1.25rem 0;
+}
+.comparison-form :is(label,select) { min-width: 0; width: 100%; box-sizing: border-box; }
+.comparison-head {
+	padding: .75rem;
+	font: 15px/1.5 var(--header-font-family);
+	background: var(--band);
+}
+.comparison-row { border-top: 1px solid var(--rule); padding-block: .6rem; }
+.comparison-row summary { color: var(--wine); cursor: pointer; }
+.comparison-row small { color: var(--muted); font: 14px/1.5 var(--header-font-family); }
+.comparison-row .comparison-pair { margin-top: .6rem; }
+.comparison-row .comparison-pair p { white-space: pre-wrap; margin-block: .25rem; }
+.comparison-row mark { background: #f7e5bc; color: #342204; }
+@media (max-width: 700px) {
+	.comparison-form, .comparison-pair { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+}
