@@ -128,6 +128,75 @@ def create_app():
 
     os.makedirs(app.instance_path, exist_ok=True)
 
+    configure_markdown_filters(app)
+
+    def wrap_trailing_indent(value):
+        if not value:
+            return Markup("")
+
+        trailing_span_re = re.compile(
+            r'class=["\'][^"\']*\btrailing-indent\b[^"\']*["\']',
+            re.IGNORECASE,
+        )
+        br_split_re = re.compile(r"(<br\s*/?>)", re.IGNORECASE)
+        paragraph_re = re.compile(r"(<p\b[^>]*>)(.*?)(</p>)", re.DOTALL)
+
+        def wrap_segment(segment):
+            match = re.match(r"(\s*)(<em>.*?</em>)(.*)", segment, re.DOTALL)
+            if not match:
+                return segment
+            leading, em_html, remainder = match.groups()
+            if not remainder.strip():
+                return segment
+            if trailing_span_re.search(remainder):
+                return segment
+            return f'{leading}{em_html}<span class="trailing-indent">{remainder}</span>'
+
+        def wrap_paragraph(match):
+            open_tag, inner, close_tag = match.groups()
+            parts = br_split_re.split(inner)
+            for index in range(0, len(parts), 2):
+                parts[index] = wrap_segment(parts[index])
+            return f"{open_tag}{''.join(parts)}{close_tag}"
+
+        return Markup(paragraph_re.sub(wrap_paragraph, str(value)))
+
+    app.jinja_env.filters["trailing_indent"] = wrap_trailing_indent
+    app.jinja_env.filters["clean"] = lambda value: re.sub(
+        r"\s+", " ", value or ""
+    ).strip()
+    CSRFProtect(app)
+    init_login(app)
+    init_mail(app)
+    init_rate_limiter(app)
+
+    app.register_blueprint(main_bp)
+    app.teardown_appcontext(close_db)
+    app.cli.add_command(init_db_command)
+
+    @app.before_request
+    def _require_secret_key():
+        if app.testing or app.debug or _is_dev_env():
+            return None
+        secret = app.config.get("SECRET_KEY")
+        if not secret or secret == "dev":
+            raise RuntimeError("SECRET_KEY must be set in production.")
+        return None
+
+    @app.errorhandler(D1GatewayError)
+    def _handle_d1_gateway_error(_error):
+        return Response(
+            "The database is temporarily unavailable. Please refresh and try again.",
+            status=503,
+            content_type="text/plain; charset=utf-8",
+            headers={"Retry-After": "1"},
+        )
+
+    return app
+
+
+def configure_markdown_filters(app):
+    """Keep reviewed and queued PCO item HTML identical across app roles."""
     app.jinja_env.add_extension("jinja_markdown2.MarkdownExtension")
     extras = [
         "fenced-code-blocks",
@@ -175,37 +244,6 @@ def create_app():
     def markdown_user(value):
         return Markup(render_markdown(value, safe_mode="escape"))
 
-    def wrap_trailing_indent(value):
-        if not value:
-            return Markup("")
-
-        trailing_span_re = re.compile(
-            r'class=["\'][^"\']*\btrailing-indent\b[^"\']*["\']',
-            re.IGNORECASE,
-        )
-        br_split_re = re.compile(r"(<br\s*/?>)", re.IGNORECASE)
-        paragraph_re = re.compile(r"(<p\b[^>]*>)(.*?)(</p>)", re.DOTALL)
-
-        def wrap_segment(segment):
-            match = re.match(r"(\s*)(<em>.*?</em>)(.*)", segment, re.DOTALL)
-            if not match:
-                return segment
-            leading, em_html, remainder = match.groups()
-            if not remainder.strip():
-                return segment
-            if trailing_span_re.search(remainder):
-                return segment
-            return f'{leading}{em_html}<span class="trailing-indent">{remainder}</span>'
-
-        def wrap_paragraph(match):
-            open_tag, inner, close_tag = match.groups()
-            parts = br_split_re.split(inner)
-            for index in range(0, len(parts), 2):
-                parts[index] = wrap_segment(parts[index])
-            return f"{open_tag}{''.join(parts)}{close_tag}"
-
-        return Markup(paragraph_re.sub(wrap_paragraph, str(value)))
-
     def markdown_filter(value):
         from .text_overrides import is_house_use_text
 
@@ -215,35 +253,3 @@ def create_app():
     app.jinja_env.filters["markdown"] = markdown_filter
     app.jinja_env.filters["markdown_template"] = markdown_template
     app.jinja_env.filters["markdown_user"] = markdown_user
-    app.jinja_env.filters["trailing_indent"] = wrap_trailing_indent
-    app.jinja_env.filters["clean"] = lambda value: re.sub(
-        r"\s+", " ", value or ""
-    ).strip()
-    CSRFProtect(app)
-    init_login(app)
-    init_mail(app)
-    init_rate_limiter(app)
-
-    app.register_blueprint(main_bp)
-    app.teardown_appcontext(close_db)
-    app.cli.add_command(init_db_command)
-
-    @app.before_request
-    def _require_secret_key():
-        if app.testing or app.debug or _is_dev_env():
-            return None
-        secret = app.config.get("SECRET_KEY")
-        if not secret or secret == "dev":
-            raise RuntimeError("SECRET_KEY must be set in production.")
-        return None
-
-    @app.errorhandler(D1GatewayError)
-    def _handle_d1_gateway_error(_error):
-        return Response(
-            "The database is temporarily unavailable. Please refresh and try again.",
-            status=503,
-            content_type="text/plain; charset=utf-8",
-            headers={"Retry-After": "1"},
-        )
-
-    return app
