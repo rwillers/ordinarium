@@ -122,8 +122,8 @@ function createESVPreview(field, policy, retireWeb) {
 		<small role="status"></small>
 		<div hidden>
 			<p class="esv-text"></p>
-			<a target="_blank" rel="noopener noreferrer">Read in context at ESV.org</a>
-			<a href="/copyright" target="_blank" rel="noopener noreferrer">Copyright</a>
+			<div class="esv-links"><a target="_blank" rel="noopener noreferrer">Read at ESV.org</a>
+			<a href="/copyright" target="_blank" rel="noopener noreferrer">Copyright</a></div>
 		</div>`
 	field.append(panel)
 	const button = panel.querySelector('button')
