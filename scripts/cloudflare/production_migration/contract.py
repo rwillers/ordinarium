@@ -17,6 +17,10 @@ MIGRATED_TABLES = (
     "user_text_overrides",
     "service_templates",
     "service_history",
+    "planning_library",
+    "parishes",
+    "parish_memberships",
+    "parish_templates",
 )
 
 REFERENCE_TABLES = {

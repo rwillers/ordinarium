@@ -27,6 +27,10 @@ EXCLUDED_TABLES = {
     "user_text_overrides",
     "service_templates",
     "service_history",
+    "planning_library",
+    "parishes",
+    "parish_memberships",
+    "parish_templates",
 }
 EXCLUDED_OBJECT_PREFIXES = ("sync_id_sequence_", "service_history_limit")
 EXCLUDED_INDEXES = {
@@ -45,7 +49,7 @@ POST_BASELINE_COLUMNS = {
         "  refresh_claim_expires_at INTEGER,\n",
     ),
     "service_custom_elements": ("  stable_token TEXT,\n",),
-    "services": ("  creation_token TEXT,\n", "  revision INTEGER NOT NULL DEFAULT 0,\n"),
+    "services": ("  planning_metadata TEXT CHECK (planning_metadata IS NULL OR json_valid(planning_metadata)),\n","  creation_token TEXT,\n", "  revision INTEGER NOT NULL DEFAULT 0,\n"),
 }
 
 
