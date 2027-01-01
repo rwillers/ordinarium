@@ -561,3 +561,69 @@ def test_services_page_places_pco_batch_action_in_upcoming_section(
     assert "Optional template scaffolding." not in body
     assert 'id="service-pco-batch-service-type"' not in body
     assert 'id="service-pco-batch-apply-type"' not in body
+
+
+def test_queued_worker_matches_web_review_for_multiple_services(
+    app, auth_client, service_factory, monkeypatch
+):
+    from container_role_apps import create_jobs_app
+    from ordinarium.pco_job_processor import process_pco_row_message
+
+    client, owner = auth_client
+    _enable_pco_feature(app, owner)
+    app.config["QUEUE_SERVICE_URL"] = "http://queue.internal"
+    messages = []
+    monkeypatch.setattr(
+        "ordinarium.service_pco_routes.publish_pco_row",
+        lambda **message: messages.append(message),
+    )
+    items = {
+        501: {"type": "custom", "text": "**Welcome** <b>today</b>"},
+        502: {"house_use_applied": True, "text": "Prayer[^1]\n\n[^1]: Note"},
+    }
+    for service_id in items:
+        service_factory(owner, service_id, service_date="2099-01-04")
+    with app.app_context():
+        db = get_db()
+        db.executemany(
+            "insert into service_pco_links(service_id,pco_service_type_id,pco_plan_id) values (?, 'type', ?)",
+            [(key, str(key)) for key in items],
+        )
+        db.commit()
+    monkeypatch.setattr(
+        "ordinarium.pco_sync._load_service_plan",
+        lambda service_id, owner: (
+            {"service_date": "2099-01-04", "revision": 0},
+            [dict(items[service_id], token="text:1", title="Opening")],
+        ),
+    )
+    published = {}
+
+    def publish(service_id, *args, reviewed, **kwargs):
+        published[service_id] = reviewed["payloads"][0]["payload"]["data"][
+            "attributes"
+        ]["html_details"]
+        return {}
+
+    monkeypatch.setattr("ordinarium.service_pco_routes.sync_service_plan", publish)
+    path = "/services/pco/batch-sync"
+    payload = {
+        "pco_plan_time": "10:00",
+        "pco_plan_tz_offset": "0",
+        "rows": [{"service_id": key, "mode": "sync_linked"} for key in items],
+    }
+    review = client.post(path, json=payload)
+    assert review.status_code == 200, review.text
+    payload["review_token"] = review.json["review_token"]
+    queued = client.post(path, json=payload).json
+    assert len(messages) == 2
+    monkeypatch.setenv("ORDINARIUM_CONTAINER_ROLE", "pco-jobs")
+    worker = create_jobs_app()
+    worker.config.update(TESTING=True, DATABASE=app.config["DATABASE"])
+    for message in messages:
+        with worker.test_request_context("/jobs/pco/rows/process"):
+            process_pco_row_message(message)
+    status = client.get(queued["status_url"]).json
+    assert status["summary"]["success"] == 2, status["results"]
+    assert "<strong>Welcome</strong> &lt;b&gt;" in published[501]
+    assert 'class="footnotes"' in published[502]

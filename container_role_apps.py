@@ -247,17 +247,10 @@ def _validate_job_request(app, expected_role, payload_validator):
 
 
 def _configure_pco_jobs_app(app):
-    import markdown2
-    from markupsafe import Markup
-
+    from ordinarium import configure_markdown_filters
     from ordinarium.db import close_db
 
-    app.jinja_env.filters["markdown"] = lambda value: Markup(
-        markdown2.markdown(
-            value or "",
-            extras=["fenced-code-blocks", "code-friendly", "markdown-in-html"],
-        )
-    )
+    configure_markdown_filters(app)
     app.teardown_appcontext(close_db)
 
 
