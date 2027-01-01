@@ -186,3 +186,50 @@ def test_only_unfinished_legacy_setups_resume(
             values=values,
         )
         assert plan_id == expected
+
+
+def test_uncertain_creation_waits_for_visibility(
+    app, user_factory, service_factory, monkeypatch
+):
+    owner = user_factory()
+    service_id = service_factory(user_id=owner, service_id=914)
+    creates = []
+    visible = []
+
+    def timeout(*args):
+        creates.append("create")
+        raise pco_plan_operations.PcoApiError(
+            "temporarily unavailable", status_code=503
+        )
+
+    monkeypatch.setattr(
+        pco_plan_operations, "list_plans_by_title", lambda *_: list(visible)
+    )
+    monkeypatch.setattr(pco_plan_operations, "create_plan", timeout)
+    monkeypatch.setattr(pco_plan_operations, "list_plan_times", lambda *_: [])
+    monkeypatch.setattr(pco_plan_operations, "create_plan_time", lambda *_: {})
+    with app.app_context():
+
+        def submit():
+            return pco_plan_operations.complete_pco_plan_operation(
+                db=get_gateway_connection(),
+                user_id=owner,
+                service_id=service_id,
+                access_token="token",
+                base_url="base",
+                values=dict(
+                    service_type_id="type",
+                    plan_title="Sunday",
+                    plan_date="2099-01-04",
+                    plan_time="10:00",
+                    timezone_offset="0",
+                ),
+            )
+
+        with pytest.raises(pco_sync.PcoSyncError, match="Check Planning Center"):
+            submit()
+        with pytest.raises(pco_sync.PcoSyncError, match="uncertain result"):
+            submit()
+        visible.append({"id": "first"})
+        assert submit()[0] == "first"
+    assert len(creates) == 1

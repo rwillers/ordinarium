@@ -90,6 +90,16 @@ def _complete_claimed_operation(db, operation, claim, token, base_url, values):
             reconciled = None
         else:
             reconciled = _reconcile_created_plan(operation, token, base_url, values)
+            # A timeout can precede visibility in the provider's plan list.
+            # Only a definite rejection makes it safe to repeat the POST.
+            if not reconciled and operation.get("error_category") not in (
+                "auth",
+                "rate_limit",
+                "validation",
+            ):
+                raise PcoSyncError(
+                    "Plan creation has an uncertain result. No matching plan is visible yet."
+                )
         if reconciled:
             plan_id = str(reconciled["id"])
             plan_title = (reconciled.get("attributes") or {}).get("title") or plan_title
@@ -107,7 +117,9 @@ def _complete_claimed_operation(db, operation, claim, token, base_url, values):
             plan_id = str(data.get("id") or "")
             plan_title = (data.get("attributes") or {}).get("title") or plan_title
             if not plan_id:
-                raise PcoSyncError("PCO plan creation failed.")
+                raise PcoSyncError(
+                    "Plan creation has an uncertain result. No plan ID was returned."
+                )
         _advance_operation(
             db,
             operation["id"],
