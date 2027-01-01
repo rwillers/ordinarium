@@ -57,7 +57,9 @@
 		row.append(summary)
 		const actions = element('div', '', 'library-tools')
 		const choices = element('div', '', 'library-tools')
-		const slots = item.text.match(/\*N\.\*/g) || []
+		// Alternate singular and plural forms belong together in the editable copy.
+		const alternatives = item.text.includes('or *N.*, or *N.* and *N.*')
+		const slots = alternatives ? [] : item.text.match(/\*N\.\*/g) || []
 		// The Vigil's repeated responses all refer to the same person.
 		const repeatedName = item.url.endsWith('/tec1979/105.html')
 		const names = slots.slice(0, repeatedName ? 1 : slots.length).map((_, index) => {
@@ -86,6 +88,7 @@
 			let index = 0
 			body = item.text.replace(/\*(he|him|his|himself|brother|son)\*/g, (_, word) => pronouns.value === 'she' ? forms[word] : word)
 				.replace(/ \\\[(and )?\*N\.\*\\\]|\*N\.\*/g, (marker, prefix) => {
+					if (alternatives) return marker
 					const person = names[repeatedName ? 0 : index++].value.trim()
 					if (marker === '*N.*') return person || marker
 					return person ? ' ' + (prefix || '') + person : ''
@@ -144,6 +147,8 @@
 			if (!root.open || loading) return
 			if (catalog) return search()
 			loading = true
+			const retrying = document.activeElement === retry
+			if (retrying) query.focus()
 			retry.hidden = true
 			status.textContent = 'Loading prayers…'
 			try {
@@ -163,6 +168,7 @@
 				catalog = undefined
 				status.textContent = 'Could not load Occasional Prayers. Your own text is still here.'
 				retry.hidden = false
+				if (retrying && document.activeElement === query && root.open) retry.focus()
 			} finally {
 				loading = false
 			}

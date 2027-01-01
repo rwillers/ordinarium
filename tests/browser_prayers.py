@@ -20,6 +20,7 @@ def test_prayer_picker(planner):
     expect(root.get_by_role("status")).to_contain_text("Could not load")
     root.get_by_role("button", name="Try again").click()
     query = root.get_by_role("searchbox")
+    expect(query).to_be_focused()
     query.fill("xwz123")
     expect(root.get_by_role("status")).to_contain_text("No matching")
     scope = root.locator("[data-scope]")
