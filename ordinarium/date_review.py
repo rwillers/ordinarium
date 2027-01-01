@@ -205,7 +205,7 @@ def resolve_rows(db, owner, specs):
             errors
             or len(options) != 1
             or day.weekday() != 6
-            or any(t[2] for t in row["texts"])
+            or any(not t[1] or t[2] for t in row["texts"])
         )
         rows.append(row)
     return rows
@@ -230,6 +230,8 @@ def review(specs=None):
                     name = f"{key}_{i}"
                     if name in form:
                         spec[key] = form[name]
+                if form.get(f"accept_{i}") == "1":
+                    spec["handle"] = ""
                 if form.get(f"omit_{i}"):
                     spec["fields"] = [
                         k for k in spec["fields"] if k != "proper_overrides"
@@ -246,6 +248,22 @@ def review(specs=None):
         )
     for row in rows:
         row["skip"] = form.get(f"action_{row['index']}") == "skip"
+        if not row["options"]:
+            row["accepted"] = form.get(f"accept_{row['index']}") == "1"
+            if not row["accepted"]:
+                row["errors"].append(
+                    "Confirm this date without an appointed observance or skip it."
+                )
+        if "occurs twice" in " ".join(row["errors"]) or "fold" in row["meta"]:
+            from .planning_time import offset_for
+
+            try:
+                row["offsets"] = [
+                    f"UTC{-offset_for(row['day'],dict(row['meta'],fold=n))/60:+g}"
+                    for n in (0, 1)
+                ]
+            except (ValueError, TypeError):
+                row["offsets"] = ["", ""]
         row["payload"]["creation_token"] = f"{owner}:{batch}:{row['index']}"
     if previous:
         for done in db.fetch_all(

@@ -28,7 +28,7 @@
 {% if not row.payload.observance_handle %}<option value="invalid">Choose an observance</option>{% endif %}
 {% for opt in row.options %}<option value="{{ opt.handle }}" {% if opt.handle==row.payload.observance_handle %}selected{% endif %}>{{ opt.name or opt.alternative_name }}</option>{% endfor %}
 </select></label>
-{% elif not row.options %}<label><input type="checkbox" name="handle_{{ i }}" value=""> Continue without an appointed observance</label>{% endif %}
+{% elif not row.options %}<label><input type="checkbox" name="accept_{{ i }}" value="1" {% if row.accepted %}checked{% endif %}> Continue without an appointed observance</label>{% endif %}
 {% if 'proper_overrides' in row.fields %}<label><input type="checkbox" name="omit_{{ i }}"> Use the appointed propers instead of copied replacements</label>{% endif %}
 {% with ticket=None %}{% include '_date_summary.html' %}{% endwith %}
 <details {% if row.errors %}open{% endif %}><summary>Edit this service</summary>
@@ -37,7 +37,7 @@
 <label>Time zone <input name="zone_{{ i }}" value="{{ row.meta.zone }}" placeholder="America/New_York"></label>
 <label>Location or label <input name="location_{{ i }}" maxlength="100" value="{{ row.meta.location }}"></label>
 {% if 'fold' in row.meta or 'occurs twice' in row.errors|join %}
-<label>Repeated time <select name="fold_{{ i }}"><option value="">Select occurrence</option>{% for n in [0,1] %}<option value="{{ n }}" {% if row.meta.fold==n %}selected{% endif %}>{{ ['First','Second'][n] }} {{ row.meta.time }}</option>{% endfor %}</select></label>
+<label>Repeated time <select name="fold_{{ i }}"><option value="">Select occurrence</option>{% for n in [0,1] %}<option value="{{ n }}" {% if row.meta.fold==n %}selected{% endif %}>{{ ['First','Second'][n] }} {{ row.meta.time }} {{ row.offsets[n] }}</option>{% endfor %}</select></label>
 {% endif %}
 </div>
 <button class="plan-submit" name="refresh" value="{{ i }}" formaction="{{ url_for('main.review_dates') }}#date-{{ i }}">Review changes</button>

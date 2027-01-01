@@ -1,3 +1,4 @@
+from .planning_time import read_metadata
 from flask import flash, g, jsonify, redirect, render_template_string, request, url_for
 
 from .auth_session import login_required
@@ -13,7 +14,6 @@ from .service_store import load_service_payload, update_service_columns
 from .service_share_store import get_or_create_service_share
 from .text_overrides import load_user_text_overrides
 from .text_rendering import build_rendered_ordinaries
-
 
 PROPER_OVERRIDE_TYPES = {
     "collect_of_the_day": "collect",
@@ -526,6 +526,9 @@ def register_service_share_routes(bp):
             return jsonify({"ok": False, "error": "Plan row not found."}), 404
 
         preview_service = {
+            "reviewed": read_metadata(service_data.get("planning_metadata")).get(
+                "reviewed"
+            ),
             "text_order": service_data.get("text_order"),
             "text_disabled": service_data.get("text_disabled"),
             "season": service_data.get("season"),

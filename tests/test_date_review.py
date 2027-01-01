@@ -69,3 +69,12 @@ def test_copied_readings_are_explicit_and_private(
     saved = client.post(PATH, data=dict(ticket=ticket(first), confirm="1"))
     assert saved.status_code == 302
     assert "John 1:1" in client.get(saved.location + "/view").text
+
+
+def test_no_appointment_needs_explicit_consent(auth_client):
+    client, _ = auth_client
+    first = client.post(PATH, data=dict(service_date="2027-03-09"))
+    assert 'name="accept_0"' in first.text
+    data = dict(ticket=ticket(first), confirm="1")
+    assert client.post(PATH, data=data).status_code == 200
+    assert client.post(PATH, data=dict(data, accept_0="1")).status_code == 302
