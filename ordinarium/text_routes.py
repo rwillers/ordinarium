@@ -60,7 +60,7 @@ def register_text_routes(bp):
             "pdf", service_id, saved_service, saved_data, g.user["id"]
         )
 
-    @bp.route("/share/<share_uuid>")
+    @bp.route("/share/<share_uuid>", methods=["GET", "POST"])
     def shared_text(share_uuid):
         return display_share(share_uuid)
 

@@ -2,10 +2,11 @@
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static',filename='styles/publication.css') }}">
 <script defer src="{{ url_for('static',filename='scripts/publication.js') }}"></script>
-<div class="publication">
+<div class="publication" id="page">
 <nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → <a href="{{ url_for('main.service',service_id=service_id) }}">Plan</a> → Share and publish</nav>
 <h1>Share and publish</h1>
-<p>{{ edition.context.service_title }} · {{ edition.context.service_date_display or 'Undated service' }}</p>
+<p>{{ edition.context.service_title }}<br>{{ edition.context.service_date_display or 'Undated service' }}</p>
+{% if links %}<p><a href="{{ url_for('main.manage_links',service_id=service_id) }}">Manage links and QR codes</a></p>{% endif %}
 {% if message %}<p role="alert">{{ message }}</p>{% endif %}
 <section>
 <h2>Publish a fixed version</h2>
@@ -57,13 +58,15 @@
 <section id="links"><h2>Shared links</h2>
 {% for link in links %}
 <article id="link-{{ link.id }}" tabindex="-1">
-<h3>{{ 'Fixed version · ' ~ link.label if link.edition_id else 'Live · follows edits' }}</h3>
-<p>{{ publication_time(link.created_at,edition.zone) }}</p>
+<h3>{{ 'Fixed version' if link.edition_id else 'Live · follows edits' }}{% if link.label %} · {{ link.label }}{% endif %}</h3>
+<p>{{ publication_time(link.created_at,edition.zone) }}{% if link.protected %} · Password required{% endif %}{% if link.expired %} · Expired{% endif %}</p>
+<a href="{{ url_for('main.manage_links',service_id=service_id,_anchor='link-'~link.id) }}">Manage this link</a>
+{% if not link.expired %}
 {% set url=url_for('main.shared_text',share_uuid=link.share_uuid,_external=True) %}
 <div class="pub-tools"><input readonly aria-label="Service sharing link" value="{{ url }}">
 <button type="button" class="plan-submit" data-copy-link>Copy link</button>
 <a href="{{ url }}">Open link</a></div>
-<small role="status"></small>
+<small role="status"></small>{% endif %}
 </article>
 {% endfor %}
 </section>

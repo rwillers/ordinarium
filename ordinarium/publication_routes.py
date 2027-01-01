@@ -14,6 +14,7 @@ from .infrastructure import DatabaseStatement as SQL
 from .service_formatting import full_date
 from .service_review import digest, review_url
 from .service_share_store import get_or_create_service_share
+from .share_access import active_share, challenge
 
 
 def timestamp(value, zone=None):
@@ -29,11 +30,13 @@ def timestamp(value, zone=None):
 def links_for(service_id, owner):
     return get_database_gateway().fetch_all(
         """
-        select l.id,l.share_uuid,l.created_at,l.edition_id,l.label from service_links l
+        select l.id,l.share_uuid,l.created_at,l.edition_id,l.label,l.expires_at,
+        l.generation,l.password_hash is not null as protected,
+        coalesce(l.expires_at<=CURRENT_TIMESTAMP,0) as expired from service_links l
         join services s on l.service_id=s.id
         where s.id=? and s.user_id=? and l.revoked_at is null
         union all
-        select 'legacy',l.share_uuid,l.created_at,null,'' from service_shares l
+        select 'legacy',l.share_uuid,l.created_at,null,'',null,0,0,0 from service_shares l
         join services s on l.service_id=s.id
         where s.id=? and s.user_id=?
         order by created_at desc""",
@@ -99,6 +102,8 @@ def register_publication(bp):
                 link = get_or_create_service_share(service_id, owner)
                 if not link:
                     abort(404)
+                if link.get("expired"):
+                    return redirect(url_for("main.manage_links", service_id=service_id))
                 return redirect(
                     url_for(
                         "main.publish_service", service_id=service_id, _anchor="links"
@@ -175,11 +180,7 @@ def live_update(db, row, edition):
     )
     if previous and previous["digest"] == fingerprint:
         return previous["updated_at"]
-    updated = (
-        datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-        if previous
-        else row["updated_at"]
-    )
+    updated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     db.execute(
         """insert into service_live_updates(service_id,digest,updated_at)
         select id,?,? from services where id=? and revision=?
@@ -192,15 +193,12 @@ def live_update(db, row, edition):
 
 def display_share(share_uuid):
     db = get_database_gateway()
-    row = db.fetch_one(
-        """select l.service_id,l.edition_id,s.user_id,s.updated_at from
-        (select service_id,edition_id from service_links where share_uuid=? and revoked_at is null
-         union all select service_id,null from service_shares where share_uuid=?) l
-         join services s on s.id=l.service_id""",
-        (share_uuid, share_uuid),
-    )
+    row = active_share(share_uuid)
     if not row:
         return render_error("Share link not found.", 404)
+    denied = challenge(row, share_uuid)
+    if denied is not None:
+        return denied
     sid = row["service_id"]
     if row["edition_id"]:
         edition = owner_fixed_edition(sid, row["user_id"], row["edition_id"], "share")
@@ -225,6 +223,7 @@ def display_share(share_uuid):
         service_id=sid,
         allow_export=False,
         publication=label,
+        live_change=not row["edition_id"],
         generated_at_display=timestamp(updated, edition.get("zone")),
         **edition["context"],
     )

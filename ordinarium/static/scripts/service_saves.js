@@ -180,7 +180,7 @@ function createServiceSaver({ revision, savePlan, saveCustom, status, error, app
 	})
 	document.addEventListener('click', async event => {
 		const link = event.target.closest('a[href]')
-		if (!link || link.getAttribute('href').startsWith('#') || event.defaultPrevented) return
+		if (!link || link.hasAttribute('data-manage-links') || link.getAttribute('href').startsWith('#') || event.defaultPrevented) return
 		if (link === reload) {
 			if (!confirm('Discard unsaved changes and reload the latest service?')) event.preventDefault()
 			else leaving = true
