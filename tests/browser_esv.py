@@ -17,9 +17,13 @@ def test_esv_preview(planner, app, monkeypatch):
     page.locator('[data-lesson-kind="lesson_1"] [data-service-option-edit]').click()
     panel = page.locator(".esv-preview")
     button = panel.locator("button")
+    expect(page.locator(".reading-picker")).not_to_contain_text("AI tools")
     button.click()
     expect(panel.locator(".esv-text")).to_contain_text(
         "Sample <em>plain text</em>. (ESV)"
+    )
+    expect(panel.get_by_role("link", name="Copyright")).to_have_attribute(
+        "href", "/copyright"
     )
     expect(panel.locator("em")).to_have_count(0)
     expect(page.locator("[data-reading-source] option[value=WEB]")).to_have_count(0)
