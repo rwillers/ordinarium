@@ -1,0 +1,10 @@
+{% if ticket %}<input type="hidden" name="ticket" value="{{ ticket }}"><input type="hidden" name="quick" value="1">{% endif %}
+<details class="date-summary" {% if row.exception and not request.form.get('inline') %}open{% endif %}>
+  <summary>{{ row.payload.title or 'No appointed observance' }} · {{ row.payload.season }} · Readings and propers</summary>
+  <dl>
+    {% for label,value,explicit in row.texts %}
+    <dt>{{ label }}{% if explicit %} · Explicit override{% endif %}</dt>
+    <dd>{{ value or 'No appointment found' }}</dd>
+    {% endfor %}
+  </dl>
+</details>

@@ -1,0 +1,303 @@
+"""Resolve the same inputs on review and confirmation. Never trust a posted preview."""
+
+from datetime import date
+from hashlib import sha256
+import json
+import uuid
+
+from flask import current_app, flash, g, redirect, render_template, request, url_for
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+
+from .auth_session import login_required
+from .db import get_database_gateway
+from .error_pages import render_error
+from .liturgical_calendar import resolve_observance_options, resolve_season
+from .plan_lessons import _resolve_lesson_references
+from .planning_defaults import resolve_request_defaults
+from .planning_time import validate_schedule
+from .service_copy import (
+    COPY_FIELDS,
+    REUSABLE,
+    create_service_from_copy,
+    load_service_copy_source,
+    service_copy_rite,
+)
+from .service_defaults import DEFAULT_RITE
+from .service_options import load_rite_options
+from .service_store import blank_service_payload, create_service
+from .text_overrides import load_user_text_overrides, resolve_text_override
+
+
+def fingerprint(data):
+    return sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def appointments(db, owner):
+    # One catalogue per request, even for a season's worth of dates.
+    overrides = load_user_text_overrides(owner)
+    catalogue = {}
+    for row in db.fetch_all(
+        """select id,type,filter_type,filter_content,text,title,detailed_title,default_order
+        from texts where type in ('proper_preface','acclamation','collect')
+        order by id"""
+    ):
+        key = row["type"]
+        value = resolve_text_override(row, overrides)["text"]
+        catalogue[key, str(row["id"])] = value
+        if row["filter_type"] == "proper":
+            k = (key, "proper", row["filter_content"])
+            catalogue.setdefault(k, []).append((row["default_order"] or 0, value))
+        elif row["filter_type"] == "season":
+            catalogue.setdefault((key, row["filter_content"]), value)
+        elif (row["filter_type"], row["filter_content"]) in (
+            ("other", "At Any Time"),
+            ("day", "The Lord’s Day"),
+        ):
+            catalogue.setdefault((key, None), value)
+    return catalogue
+
+
+def liturgy(row, catalogue, observance):
+    payload = row["payload"]
+    source = row["source"] or {}
+    fields = row["fields"]
+    lessons = source.get("lesson_overrides", {}) if "lesson_overrides" in fields else {}
+    propers = source.get("proper_overrides", {}) if "proper_overrides" in fields else {}
+    refs = _resolve_lesson_references(
+        payload["service_date"], payload["observance_handle"]
+    )
+    result = [
+        (key.replace("_", " ").title(), lessons.get(key) or ref, bool(lessons.get(key)))
+        for key, ref in refs.items()
+    ]
+    for key, label, kind in (
+        ("collect_of_the_day", "Collect", "collect"),
+        ("proper_preface", "Preface", "proper_preface"),
+        ("acclamation", "Acclamation", "acclamation"),
+    ):
+        replacement = propers.get(key)
+        if replacement:
+            value = catalogue.get((kind, str(replacement)))
+            if not value:
+                row["errors"].append(
+                    f"The copied {label.lower()} is unavailable. Remove proper overrides to continue."
+                )
+        elif kind == "collect":
+            value = None
+            for proper in observance.propers if observance else ():
+                matches = catalogue.get((kind, "proper", proper))
+                if matches:
+                    value = min(matches, key=lambda item: item[0])[1]
+                    break
+        else:
+            value = catalogue.get((kind, payload["season"])) or catalogue.get(
+                (kind, None)
+            )
+        result.append((label, value, bool(replacement)))
+    return result
+
+
+def initial_specs(form):
+    multiple = form.get("add_mode") == "multiple"
+    dates = form.getlist("service_dates" if multiple else "service_date")
+    handles = form.getlist("observance_handles" if multiple else "observance_handle")
+    if multiple and (
+        len(dates) != form.get("multi_count", type=int)
+        or not 2 <= len(dates) <= 10
+        or (handles and len(handles) != len(dates))
+    ):
+        raise ValueError("Check the number of dates and observances.")
+    if not multiple and len(dates) != 1:
+        raise ValueError("Choose a service date.")
+    values = {
+        k: form[k]
+        for k in (
+            "rite",
+            "mode",
+            "template_id",
+            "template_suggested",
+            "from_service_id",
+            "time",
+            "zone",
+            "location",
+            "fold",
+            "export_format",
+        )
+        if k in form
+    }
+    values["fields"] = form.getlist("fields") or (
+        [] if form.get("selective") else list(REUSABLE)
+    )
+    return [
+        dict(values, day=day, handle=handles[i] if handles else "")
+        for i, day in enumerate(dates)
+    ]
+
+
+def resolve_rows(db, owner, specs):
+    catalogue = appointments(db, owner)
+    rites = load_rite_options()
+    sources = {}
+    rows = []
+    for index, spec in enumerate(specs):
+        day = date.fromisoformat(spec["day"])
+        if not 2 <= day.year <= 9998:
+            raise ValueError("Choose a valid year.")
+        rite = spec.get("rite") or DEFAULT_RITE
+        if rite not in rites:
+            raise ValueError("Choose a supported rite.")
+        mode = spec.get("mode", "defaults")
+        if mode not in ("defaults", "copy", "template"):
+            raise ValueError("Choose a service source.")
+        cache_key = fingerprint(
+            {k: v for k, v in spec.items() if k not in ("day", "handle")}
+        )
+        if cache_key not in sources:
+            source, meta = resolve_request_defaults(db, owner, rite, spec)
+            if mode == "copy":
+                source = load_service_copy_source(
+                    db, spec.get("from_service_id"), owner
+                )
+                if not source or service_copy_rite(source) != rite:
+                    raise ValueError("Choose a service from this rite.")
+                if not spec["fields"] or not set(spec["fields"]).issubset(COPY_FIELDS):
+                    raise ValueError("Select what to copy.")
+            sources[cache_key] = source, meta
+        source, metadata = sources[cache_key]
+        metadata = dict(metadata, reviewed=True)
+        errors = []
+        try:
+            validate_schedule(day, metadata)
+        except ValueError as error:
+            errors.append(str(error))
+        options = resolve_observance_options(day)
+        handle = spec.get("handle")
+        chosen = (
+            next((o for o in options if o.handle == handle), None)
+            if handle
+            else next(iter(options), None)
+        )
+        if handle and not chosen:
+            errors.append(
+                "That observance is unavailable. Choose an observance for this date."
+            )
+        title = (chosen.name or chosen.alternative_name) if chosen else None
+        payload = blank_service_payload(owner, rite)
+        payload.update(
+            service_date=day.isoformat(),
+            season=resolve_season(day),
+            title=title,
+            observance_handle=chosen.handle if chosen else None,
+            planning_metadata=metadata,
+        )
+        row = dict(
+            index=index,
+            day=day,
+            options=options,
+            errors=errors,
+            source=source,
+            meta=metadata,
+            payload=payload,
+            fields=spec["fields"] if mode == "copy" else list(REUSABLE),
+        )
+        row["texts"] = liturgy(row, catalogue, chosen)
+        row["exception"] = bool(
+            errors
+            or len(options) != 1
+            or day.weekday() != 6
+            or any(t[2] for t in row["texts"])
+        )
+        rows.append(row)
+    return rows
+
+
+def review(specs=None):
+    db = get_database_gateway()
+    owner = g.user["id"]
+    form = request.form
+    signer = URLSafeTimedSerializer(current_app.secret_key, salt="service-date-review")
+    ticket = form.get("ticket")
+    previous = None
+    batch = uuid.uuid4().hex
+    if ticket:
+        account, batch, previous, original = signer.loads(ticket, max_age=7200)
+        if owner != account:
+            raise BadSignature("Wrong planner")
+        if not form.get("quick"):
+            specs = original
+            for i, spec in enumerate(specs):
+                for key in ("handle", "time", "zone", "location", "fold"):
+                    name = f"{key}_{i}"
+                    if name in form:
+                        spec[key] = form[name]
+                if form.get(f"omit_{i}"):
+                    spec["fields"] = [
+                        k for k in spec["fields"] if k != "proper_overrides"
+                    ]
+    if specs is None:
+        specs = initial_specs(form)
+    rows = resolve_rows(db, owner, specs)
+    revision = fingerprint(rows)
+    token = signer.dumps([owner, batch, revision, specs])
+    quick = len(rows) == 1 and not rows[0]["exception"]
+    if form.get("inline"):
+        return render_template(
+            "_date_summary.html", row=rows[0], ticket=token if quick else None
+        )
+    for row in rows:
+        row["skip"] = form.get(f"action_{row['index']}") == "skip"
+        row["payload"]["creation_token"] = f"{owner}:{batch}:{row['index']}"
+    if previous:
+        for done in db.fetch_all(
+            "select id,creation_token from services where user_id=? and creation_token like ?",
+            (owner, f"{owner}:{batch}:%"),
+        ):
+            for row in rows:
+                if done["creation_token"] == row["payload"]["creation_token"]:
+                    row["done"] = done["id"]
+    pending = [r for r in rows if not r.get("done") and not r["skip"]]
+    message = None
+    if previous and previous != revision:
+        message = (
+            "The choices changed. Check the refreshed dates before creating services."
+        )
+    elif (
+        previous
+        and (form.get("confirm") or (quick and form.get("quick")))
+        and not any(r["errors"] for r in pending)
+    ):
+        for row in pending:
+            try:
+                if row["source"]:
+                    row["done"] = create_service_from_copy(
+                        db, owner, row["source"], row["payload"], row["fields"]
+                    )
+                else:
+                    row["done"] = create_service(db, row["payload"])
+            except Exception:
+                current_app.logger.exception("Interrupted service creation")
+                row["errors"].append(
+                    "Creation unconfirmed. Refresh to check what was saved before retrying."
+                )
+                message = "Creation interrupted. Later dates have not been attempted."
+                break
+        else:
+            if len(rows) == 1 and rows[0].get("done"):
+                return redirect(url_for("main.service", service_id=rows[0]["done"]))
+            flash(f"{sum(bool(r.get('done')) for r in rows)} services created.")
+            return redirect(url_for("main.services"))
+    return render_template(
+        "date_review.html", rows=rows, ticket=token, message=message, count=len(pending)
+    )
+
+
+def register_date_review(bp):
+    @bp.post("/services/review-dates")
+    @login_required
+    def review_dates():
+        try:
+            return review()
+        except BadSignature:
+            return render_error("This review expired. Start again from Services.", 400)
+        except ValueError as error:
+            return render_error(str(error), 400)

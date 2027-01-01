@@ -303,7 +303,11 @@ def build_rendered_ordinaries(
         )
     text_cache = {}
     # A reviewed sync must render the same defaults when the worker runs.
-    choice_order = "order by id" if stable_choices else "order by random()"
+    choice_order = (
+        "order by id"
+        if stable_choices or saved_service.get("reviewed")
+        else "order by random()"
+    )
 
     def resolve_canonical_row(row):
         if not row:

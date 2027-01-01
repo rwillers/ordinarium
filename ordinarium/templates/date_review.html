@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% set page_layout = 'workspace' %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/date_review.css') }}">
+<div id="page" class="date-planning">
+<a href="{{ url_for('main.services') }}">Services</a> / Add service
+<h2>Review dates</h2>
+{% if message %}<p role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+<p>{{ rows|length }} proposed · <strong aria-live="polite" id="total">{{ count }} to create</strong> · Private until you share or publish</p>
+<form method="post" action="{{ url_for('main.review_dates') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="ticket" value="{{ ticket }}">
+{% for row in rows %}
+{% set i=row.index %}
+<section id="date-{{ i }}" class="review-row">
+<div class="review-heading">
+<h3>{{ row.day.strftime('%a, %b %d, %Y') }}{% if row.meta.time %} · {{ row.meta.time }} {{ row.meta.zone }}{% endif %} {{ row.meta.location }}</h3>
+{% if row.done %}<a href="{{ url_for('main.service',service_id=row.done) }}">Created · View service</a>
+{% else %}
+<label>Action <select name="action_{{ i }}" data-action><option value="create">Create</option><option value="skip" {% if row.skip %}selected{% endif %}>Skip</option></select></label>
+{% endif %}
+</div>
+{% if not row.done %}
+<p>{{ row.payload.rite }} · {{ row.meta.template_name or (row.source.service.title if row.source else 'Rite defaults') }}</p>
+{% for problem in row.errors %}<p role="alert">{{ problem }}</p>{% endfor %}
+{% if row.options|length > 1 or (not row.payload.observance_handle and row.options) %}
+<label>Observance <select name="handle_{{ i }}">
+{% if not row.payload.observance_handle %}<option value="invalid">Choose an observance</option>{% endif %}
+{% for opt in row.options %}<option value="{{ opt.handle }}" {% if opt.handle==row.payload.observance_handle %}selected{% endif %}>{{ opt.name or opt.alternative_name }}</option>{% endfor %}
+</select></label>
+{% elif not row.options %}<label><input type="checkbox" name="handle_{{ i }}" value=""> Continue without an appointed observance</label>{% endif %}
+{% if 'proper_overrides' in row.fields %}<label><input type="checkbox" name="omit_{{ i }}"> Use the appointed propers instead of copied replacements</label>{% endif %}
+{% with ticket=None %}{% include '_date_summary.html' %}{% endwith %}
+<details {% if row.errors %}open{% endif %}><summary>Edit this service</summary>
+<div class="review-fields">
+<label>Local time <input type="time" name="time_{{ i }}" value="{{ row.meta.time }}"></label>
+<label>Time zone <input name="zone_{{ i }}" value="{{ row.meta.zone }}" placeholder="America/New_York"></label>
+<label>Location or label <input name="location_{{ i }}" maxlength="100" value="{{ row.meta.location }}"></label>
+{% if 'fold' in row.meta or 'occurs twice' in row.errors|join %}
+<label>Repeated time <select name="fold_{{ i }}"><option value="">Select occurrence</option>{% for n in [0,1] %}<option value="{{ n }}" {% if row.meta.fold==n %}selected{% endif %}>{{ ['First','Second'][n] }} {{ row.meta.time }}</option>{% endfor %}</select></label>
+{% endif %}
+</div>
+<button class="plan-submit" name="refresh" value="{{ i }}" formaction="{{ url_for('main.review_dates') }}#date-{{ i }}">Review changes</button>
+</details>
+{% endif %}
+</section>
+{% endfor %}
+<div class="review-heading">
+<a href="{{ url_for('main.services') }}">Cancel</a>
+<button class="plan-submit" name="refresh" value="all">Refresh review</button>
+<button class="plan-submit primary-action" name="confirm" value="1">Create {{ count }} {{ 'service' if count==1 else 'services' }}</button>
+</div>
+</form>
+</div>
+<script>
+const actions = [...document.querySelectorAll('[data-action]')]
+document.querySelector('.date-planning form').addEventListener('change', event => {
+ const count = actions.filter(item => item.value !== 'skip').length
+ document.querySelector('#total').textContent = count + ' to create'
+ const btn = document.querySelector('[name=confirm]')
+ if (!event.target.matches('[data-action]')) btn.dataset.dirty = '1'
+ btn.textContent = btn.dataset.dirty ? 'Review changes' : 'Create ' + count + (count === 1 ? ' service' : ' services')
+})
+</script>
+{% endblock %}
