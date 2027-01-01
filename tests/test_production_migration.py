@@ -44,6 +44,7 @@ def test_prepare_builds_private_reconciled_bundle(tmp_path):
     assert manifest["migrated_tables"]["service_custom_templates"]["rows"] == 1
     assert manifest["migrated_tables"]["user_text_overrides"]["rows"] == 1
     assert manifest["migrated_tables"]["service_templates"]["rows"] == 1
+    assert manifest["migrated_tables"]["workspace_members"]["rows"] == 1
     for table in ("service_links", "service_editions", "service_live_updates"):
         assert manifest["migrated_tables"][table]["rows"] == 1
     assert manifest["excluded_tables"]["password_reset_requests"]["rows"] == 1
@@ -177,6 +178,9 @@ def _add_representative_data(path: Path) -> None:
               'row-1', 'job-1', 0, 1, 'create_new', '{}',
               'success', 'operation-1'
             );
+            INSERT INTO users(id,email) VALUES(89,'planner@example.org');
+            INSERT INTO parishes VALUES('team',1,'Parish','UTC');
+            INSERT INTO workspace_members(parish_id,user_id,role,status,can_publish) VALUES('team',89,'editor','accepted',1);
             INSERT INTO service_shares (
               id, service_id, share_uuid
             ) VALUES (7, 1, 'share-1');
@@ -303,7 +307,7 @@ def test_remote_d1_export_reconciles_without_retaining_row_evidence(tmp_path):
     evidence = reconcile_export(output / "manifest.json", export_path)
 
     assert evidence["status"] == "passed"
-    assert evidence["migrated_table_count"] == 21
+    assert evidence["migrated_table_count"] == 22
     assert "tables" not in evidence
 
 

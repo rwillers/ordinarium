@@ -33,6 +33,7 @@ EXCLUDED_TABLES = {
     "parishes",
     "parish_memberships",
     "parish_templates",
+    "workspace_members",
 }
 EXCLUDED_OBJECT_PREFIXES = ("sync_id_sequence_", "service_history_limit")
 EXCLUDED_INDEXES = {

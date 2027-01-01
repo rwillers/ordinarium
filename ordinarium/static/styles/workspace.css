@@ -1,0 +1,20 @@
+.workspace-switch,.workspace-team {font:1rem/1.5 var(--header-font-family);overflow-wrap:anywhere}
+.workspace-switch,.team-actions {display:flex;align-items:baseline;gap:8px 18px;flex-wrap:wrap}
+.workspace-switch {margin-block:12px}
+.workspace-switch summary,.workspace-team summary {color:var(--wine);cursor:pointer;min-height:44px;box-sizing:border-box;padding-block:10px}
+.workspace-switch details a {display:block;padding-block:10px}
+.workspace-switch [aria-current] {font-weight:600}
+#page.workspace-team {max-width:700px;margin:20px auto 60px}
+#page.workspace-team h1 {font:600 clamp(1.8rem,4vw,2.4rem)/1.2 var(--book);margin:24px 0 12px}
+#page .workspace-team article, #page.workspace-team article, .workspace-team>details {border-top:1px solid var(--rule);padding-block:16px}
+#page.workspace-team h2 {font-size:1.4rem;margin-block:1.5rem .7rem}
+#page.workspace-team article h3 {font:600 1rem/1.5 var(--header-font-family);margin:0}
+.workspace-team p {margin:.4rem 0 .8rem}
+.workspace-team form {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.workspace-team :is(fieldset,select,input) {box-sizing:border-box;max-width:100%;min-width:0}
+.workspace-team fieldset {border:none;padding:0;margin:12px 0}
+.workspace-team legend {font-weight:600}
+#page.workspace-team label.auth-toggle {display:flex;align-items:center;min-height:44px}
+.workspace-team form:not(:has(select option[value=editor]:checked)) fieldset {display:none}
+.workspace-team button {justify-self:start;min-height:44px}
+#workspaces {scroll-margin-top:6rem}

@@ -1,0 +1,48 @@
+{% set teams=workspace_choices() %}
+{% if teams %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/workspace.css') }}">
+<section class="integration-card planning-form workspace-team" id="workspaces">
+<h3>Parish workspaces</h3>
+<p>Team access is separate from service defaults. Joining a workspace keeps your personal services private.</p>
+{% for item in teams %}
+<article>
+<h4>{{ item.name }}</h4>
+{% if item.owner_id==g.user.id %}
+<p>Owner</p>
+<div class="team-actions">
+<a href="{{ url_for('main.workspace',parish_id=item.id) }}">Open workspace</a>
+<a href="{{ url_for('main.workspace_team',parish_id=item.id) }}">Manage team</a>
+</div>
+{% else %}
+<p>{{ item.role|capitalize }} · {{ 'Invited by' if item.status=='invited' else 'Owner' }} {{ item.email }}</p>
+{% if item.can_approve or item.can_publish or item.can_coordinate %}
+<p>Additional permissions{% if item.can_approve %} · Approve{% endif %}{% if item.can_publish %} · Publish{% endif %}{% if item.can_coordinate %} · Coordinate{% endif %}</p>
+{% endif %}
+<form method="post" action="{{ url_for('main.workspace_membership',parish_id=item.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="revision" value="{{ item.revision }}">
+{% if item.status=='invited' %}
+<div class="team-actions">
+<button class="plan-submit" name="action" value="accept">Accept workspace invitation</button>
+<button class="plan-submit" name="action" value="decline">Decline</button>
+</div>
+{% else %}
+{% if item.transfer_pending %}
+<p>{{ item.email }} has offered you ownership. You’ll manage the team and parish defaults, including approvals and publishing. They will lose workspace access when you accept.</p>
+<div class="team-actions">
+<button class="plan-submit" name="action" value="accept_transfer">Accept ownership</button>
+<button class="plan-submit" name="action" value="decline_transfer">Decline ownership</button>
+</div>
+{% endif %}
+<a href="{{ url_for('main.workspace',parish_id=item.id) }}">Open workspace</a>
+<details><summary>Leave workspace</summary>
+<p>You’ll need a new invitation to return. Your parish defaults will stay the same.</p>
+<button class="plan-submit" name="action" value="leave">Leave workspace</button>
+</details>
+{% endif %}
+</form>
+{% endif %}
+</article>
+{% endfor %}
+</section>
+{% endif %}

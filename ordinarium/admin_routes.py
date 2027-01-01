@@ -95,8 +95,14 @@ def register_admin_routes(bp):
         if user_id == g.user["id"]:
             flash("You cannot delete your own account.", "error")
             return redirect(url_for("main.admin_index"))
-        soft_delete_user(user_id, datetime.utcnow().isoformat())
-        flash("User deleted.", "success")
+        count = soft_delete_user(user_id, datetime.utcnow().isoformat())
+        if count == 1:
+            flash("User deleted.", "success")
+        else:
+            flash(
+                f"{count} deleted. Check the remaining accounts. Parish owners must transfer ownership before deletion.",
+                "error",
+            )
         return redirect(url_for("main.admin_index"))
 
     @bp.route("/admin/users/bulk-delete", methods=["POST"])
@@ -117,6 +123,12 @@ def register_admin_routes(bp):
             flash("No users selected.", "error")
             return redirect(url_for("main.admin_index"))
 
-        soft_delete_users(user_ids, datetime.utcnow().isoformat())
-        flash("Users deleted.", "success")
+        count = soft_delete_users(user_ids, datetime.utcnow().isoformat())
+        if count == len(set(user_ids)):
+            flash("Users deleted.", "success")
+        else:
+            flash(
+                f"{count} deleted. Check the remaining accounts. Parish owners must transfer ownership before deletion.",
+                "error",
+            )
         return redirect(url_for("main.admin_index"))

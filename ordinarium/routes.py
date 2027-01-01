@@ -1,6 +1,7 @@
 from flask import Blueprint
 
 from .service_review import register_review
+from .workspace import register_workspace
 from .publication_routes import register_publication
 from .link_management import register_links
 from .esv_preview import register_esv
@@ -24,6 +25,7 @@ from .user_store import create_password_reset_token
 bp = Blueprint("main", __name__)
 
 register_user_context(bp)
+register_workspace(bp)
 register_esv(bp)
 register_offline(bp)
 register_review(bp)
