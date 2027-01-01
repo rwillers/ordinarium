@@ -5,7 +5,7 @@ import io
 import json
 from datetime import date
 
-from flask import abort, flash, g, redirect, render_template, request
+from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .auth_session import login_required
 from .db import get_database_gateway
@@ -153,7 +153,12 @@ def register_documents(bp):
                     (owner, key, json.dumps(values)),
                 )
                 flash("Document defaults saved.", "success")
-                return redirect(request.full_path.rstrip("?"))
+                return redirect(
+                    url_for(
+                        "main.document_defaults",
+                        scope=None if key == "personal" else key,
+                    )
+                )
         return render_template(
             "documents.html",
             label=label,
