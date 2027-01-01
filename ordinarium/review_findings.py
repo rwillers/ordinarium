@@ -14,7 +14,7 @@ from .service_option_registry import (
     is_valid_service_option_value,
 )
 
-_UNRESOLVED = re.compile(r"{{[^{}]*}}|{%[^{}]*%}|\[\[[^\[\]]+\]\]")
+_UNRESOLVED = re.compile(r"{{\s*[A-Za-z_][^{}]*}}|{%[^{}]*%}|\[\[[^\[\]]+\]\]")
 _MISSING = re.compile(r"\*Error: No ([^*]+?) found(?: for this date)?\.\*")
 _LESSONS = {
     "The Lessons (1)": "lesson_1",

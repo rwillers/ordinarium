@@ -11,7 +11,7 @@ window.addEventListener('load', () => {
         [node.dataset.planToken,node.dataset.lessonKind,node.dataset.properKey].includes(key)
         || (key === 'offertory_sentence' && node.hasAttribute('data-offertory-row')))
     if (!row) {
-        document.querySelector(key === 'pco' ? '#pco-action' : '.service-header-actions-toggle')?.focus()
+        document.querySelector('.service-header-actions-toggle')?.focus()
         return
     }
     const details = row.closest('details')

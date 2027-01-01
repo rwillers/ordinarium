@@ -71,7 +71,7 @@ def register_text_routes(bp):
         check = check_service(
             service_id, saved_service["user_id"], "share", (saved_service, saved_data)
         )
-        if check["blocked"]:
+        if check["blocked"] or any(issue.get("fallback") for issue in check["pending"]):
             return render_error(
                 "This service is being updated. Please try again later.", 409
             )

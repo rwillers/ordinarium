@@ -44,6 +44,9 @@ def test_check_before_output(app, auth_client, service_factory, user_factory):
     page = client.post(review, data=approval(client.get(review)), follow_redirects=True)
     assert "Ready to continue" in page.text
     assert client.post(path + "/share").status_code == 200
+    word = path + "/review?destination=word"
+    assert client.post(word, data=approval(client.get(word))).data.startswith(b"PK")
+    assert client.post(path + "/share").status_code == 200
     service_factory(
         user_factory(email="other@example.org"), 882, service_date="2027-03-07"
     )

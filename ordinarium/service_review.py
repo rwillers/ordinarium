@@ -63,11 +63,33 @@ def check_service(service_id, owner, destination, saved=None):
             )
         item["accepted"] = item["kind"] == "warning" and item["fingerprint"] in accepted
     pending = [i for i in issues if i["kind"] != "info" and not i["accepted"]]
+    # A reference decision is specific to its destination. Keep confirmations
+    # for other destinations only while the corresponding choice still exists.
+    other_fallbacks = set()
+    for issue in issues:
+        if not issue.get("fallback"):
+            continue
+        key = issue["key"]
+        for other in {"owner", "share"} - {destination}:
+            other_fallbacks.add(
+                digest(
+                    [
+                        service_id,
+                        service["service_date"],
+                        issue["message"],
+                        other,
+                        key,
+                        data["lesson_overrides"].get("_readings", {}).get(key),
+                        [],
+                    ]
+                )
+            )
     stamp = digest(
         [service_id, owner, destination, service["revision"], data, rows, issues]
     )
     return dict(
         issues=issues,
+        preserved=other_fallbacks.intersection(accepted),
         pending=pending,
         blocked=any(i["kind"] == "block" for i in pending),
         stamp=stamp,
@@ -130,7 +152,9 @@ def register_review(bp):
                 """update services set planning_metadata=json_set(coalesce(planning_metadata,'{}'),'$.accepted_findings',json(?))
                 where id=? and user_id=? and revision=? and planning_metadata is ?""",
                 (
-                    json.dumps(sorted(set(selected) - one_time)),
+                    json.dumps(
+                        sorted((set(selected) - one_time) | review["preserved"])
+                    ),
                     service_id,
                     g.user["id"],
                     review["revision"],

@@ -5,7 +5,9 @@ def test_pdf_export_dispatches_to_document_service(
     app, auth_client, service_factory, monkeypatch
 ):
     client, user_id = auth_client
-    service_id = service_factory(user_id=user_id, service_id=301)
+    service_id = service_factory(
+        user_id=user_id, service_date="2027-03-07", service_id=301
+    )
     captured = {}
 
     def fake_render(export_format, payload):
@@ -27,7 +29,9 @@ def test_docx_export_dispatches_context_to_document_service(
     app, auth_client, service_factory, monkeypatch
 ):
     client, user_id = auth_client
-    service_id = service_factory(user_id=user_id, service_id=302)
+    service_id = service_factory(
+        user_id=user_id, service_date="2027-03-07", service_id=302
+    )
     captured = {}
 
     def fake_render(export_format, payload):
