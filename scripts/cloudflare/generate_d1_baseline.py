@@ -5,14 +5,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from ordinarium import create_app
 from ordinarium.db import init_db
-
 
 REFERENCE_TABLES = ("holidays", "fragments", "subcycles", "pages", "texts")
 EXCLUDED_TABLES = {
@@ -49,7 +47,11 @@ POST_BASELINE_COLUMNS = {
         "  refresh_claim_expires_at INTEGER,\n",
     ),
     "service_custom_elements": ("  stable_token TEXT,\n",),
-    "services": ("  planning_metadata TEXT CHECK (planning_metadata IS NULL OR json_valid(planning_metadata)),\n","  creation_token TEXT,\n", "  revision INTEGER NOT NULL DEFAULT 0,\n"),
+    "services": (
+        "  planning_metadata TEXT CHECK (planning_metadata IS NULL OR json_valid(planning_metadata)),\n",
+        "  creation_token TEXT,\n",
+        "  revision INTEGER NOT NULL DEFAULT 0,\n",
+    ),
 }
 
 
@@ -61,15 +63,13 @@ def build_fresh_database(path):
 
 
 def schema_sql(connection):
-    rows = connection.execute(
-        """
+    rows = connection.execute("""
         select type, name, sql
         from sqlite_master
         where sql is not null
           and name not like 'sqlite_%'
         order by case type when 'table' then 0 else 1 end, name
-        """
-    ).fetchall()
+        """).fetchall()
     statements = []
     for object_type, name, sql in rows:
         if name.startswith(EXCLUDED_OBJECT_PREFIXES):
