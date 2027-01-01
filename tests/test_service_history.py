@@ -222,3 +222,74 @@ def test_inline_history_returns_rendered_rows_and_revision(
     assert redo.json["has_undo"] and not redo.json["has_redo"]
     assert "Notice &lt;test&gt;" in redo.json["rows"]
     assert "Change redone" not in client.get(path).text
+
+
+def test_concurrent_recovery_preserves_elements(
+    app, auth_client, service_factory, monkeypatch
+):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from ordinarium.infrastructure import SQLiteGateway
+
+    client, owner = auth_client
+    service_factory(owner, 101, service_date="2099-01-04", text_order="[68]")
+    response = client.post(
+        "/service/101/custom-element",
+        data={"title": "Notices", "text": "Keep", "autosave": "1"},
+    )
+    custom = response.json["custom_id"]
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "insert into service_shares(service_id,share_uuid) values(101,'old')"
+        )
+        db.execute(
+            "insert into service_pco_links(service_id,pco_service_type_id,pco_plan_id) values(101,'type','old')"
+        )
+        db.commit()
+        order, revision = db.execute(
+            "select text_order,revision from services where id=101"
+        ).fetchone()
+    assert client.post("/service/101/delete").status_code == 302
+    with app.app_context():
+        entry = (
+            get_db()
+            .execute("select id from service_history where kind='deleted'")
+            .fetchone()[0]
+        )
+
+    original = SQLiteGateway.batch
+    ready = Barrier(2, timeout=10)
+
+    def synchronize(self, statements):
+        ready.wait()
+        return original(self, statements)
+
+    monkeypatch.setattr(SQLiteGateway, "batch", synchronize)
+
+    def restore(_):
+        editor = app.test_client()
+        with editor.session_transaction() as session:
+            session["_user_id"] = str(owner)
+            session["_fresh"] = True
+        return editor.post(f"/services/deleted/{entry}/restore").status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(restore, range(2))) == [302, 404]
+    with app.app_context():
+        db = get_db()
+        assert tuple(
+            db.execute(
+                "select text_order,revision from services where id=101"
+            ).fetchone()
+        ) == (order, revision + 1)
+        assert [
+            tuple(row)
+            for row in db.execute(
+                "select id,title,text from service_custom_elements where service_id=101"
+            )
+        ] == [(custom, "Notices", "Keep")]
+        for table in ("service_shares", "service_pco_links"):
+            assert not db.execute(
+                f"select 1 from {table} where service_id=101"
+            ).fetchone()
