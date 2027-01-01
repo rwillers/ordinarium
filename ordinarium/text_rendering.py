@@ -288,6 +288,8 @@ def build_rendered_ordinaries(
     link_lesson_references=True,
     overrides_by_text_id=None,
     stable_choices=False,
+    *,
+    selected_fragments=None,
 ):
     if not saved_service:
         return None
@@ -548,6 +550,15 @@ def build_rendered_ordinaries(
                 bible_translation,
                 link_lesson_references=link_lesson_references,
             )
+    # Return the same resolved IDs and citations used by this rendering.
+    # Preserve plain citations even when the page shows a linked reference.
+    if selected_fragments is not None:
+        selected_fragments.update(plain_lesson_defaults)
+        selected_fragments.update(
+            collect_of_the_day=collect_text,
+            proper_preface=proper_preface,
+            offertory_sentence=offertory_sentence,
+        )
     service_title = (
         (observance.name or observance.alternative_name) if observance else ""
     )

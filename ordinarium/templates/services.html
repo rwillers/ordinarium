@@ -3,6 +3,8 @@
 {% from '_dropdown_menu.html' import dropdown_menu, dropdown_item_icon %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/text-library.css') }}">
+<script defer src="{{ url_for('static', filename='scripts/text-library.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/planning_defaults.css') }}">
 
 <div id="page">
@@ -148,6 +150,7 @@
 		{% endif %}
 	</div>
 	{% if past_services %}
+	{% with library_kind='all' %}{% include '_text_library.html' %}{% endwith %}
 	<div class="shared-table-wrap">
 	<table class="shared-table" id="services-past-table" data-pagination="true" data-page-size="25" data-page-size-options="10,25,50,100">
 		<thead>

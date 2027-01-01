@@ -11,6 +11,7 @@ from .password_reset_routes import register_password_reset_routes
 from .service_pco_routes import register_service_pco_routes
 from .service_routes import register_service_routes
 from .settings_routes import register_settings_routes
+from .text_library import register_text_library
 from .text_routes import register_text_routes
 from .user_store import create_password_reset_token
 
@@ -28,5 +29,6 @@ register_service_pco_routes(bp)
 register_integration_routes(bp)
 register_text_routes(bp)
 register_page_routes(bp)
+register_text_library(bp)
 
 __all__ = ["bp", "create_password_reset_token"]
