@@ -1,0 +1,21 @@
+<div class="save-offline" data-download="{{ url_for('main.offline_copy', service_id=service_id) }}">
+    <span role="status" data-offline-status></span>
+    <button type="button" data-save-copy>Save offline</button>
+    <a href="/saved" data-saved-link hidden>Saved services</a>
+    <dialog aria-labelledby="download-title">
+        <h2 id="download-title">Save for offline use</h2>
+        <p data-summary role="status"></p>
+        <ul data-issues hidden></ul>
+        <div data-retention hidden>
+            <p>Anyone using this device can open the copy offline. Log out to remove it.</p>
+            <details><summary>How offline copies work</summary>
+                <p>The copy stays available if your session expires. Sign in to update it. Changes online cannot remove a disconnected copy.</p>
+            </details>
+            <p data-expiry></p>
+        </div>
+        <div class="offline-actions">
+            <button type="button" data-cancel>Cancel</button>
+            <button type="button" class="primary-action" data-download-now hidden>Save on this device</button>
+        </div>
+    </dialog>
+</div>
