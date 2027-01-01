@@ -7,6 +7,7 @@ import { handleD1Request } from "./d1_bridge";
 import { handleDocumentRequest } from "./document_orchestrator";
 import { handleEdgeRateLimit } from "./edge_security";
 import { handleObviousProbe } from "./edge_probe_filter";
+import { esvContainerSettings, handleEsvRequest } from "./esv_gateway";
 import { handleEdgeRoute } from "./edge_routes";
 import { handleQueueBatch } from "./queue_consumer";
 import { emitQueueMetrics } from "./queue_observability";
@@ -69,6 +70,9 @@ declare global {
       APP_ORIGIN?: string;
       SIDE_EFFECTS_HOSTNAME?: string;
       EXTERNAL_SIDE_EFFECTS_ENABLED?: string;
+      ESV_API_TOKEN?: string;
+      ESV_PREVIEWS_ENABLED?: string;
+      WEB_DISABLED?: string;
       TURNSTILE_SITE_KEY?: string;
       TURNSTILE_SECRET_KEY?: string;
       TURNSTILE_EXPECTED_HOSTNAME?: string;
@@ -88,11 +92,13 @@ export class WebContainer extends Container {
     "d1.internal",
     "documents.internal",
     "queue.internal",
+    "api.esv.org",
     "challenges.cloudflare.com",
     "api.planningcenteronline.com",
   ];
   envVars = {
     ORDINARIUM_CONTAINER_ROLE: "web",
+    ...esvContainerSettings(env),
     SECRET_KEY: env.SECRET_KEY,
     TURNSTILE_ENABLED: turnstileEnabledForDeployment(env.DEPLOYMENT_ENV)
       ? "true"
@@ -166,6 +172,8 @@ export class WebContainer extends Container {
 }
 
 WebContainer.outboundByHost = {
+  "api.esv.org": (request, environment: Cloudflare.Env) =>
+    handleEsvRequest(request, environment),
   "documents.internal": (request, environment: Cloudflare.Env) =>
     handleDocumentRequest(request, environment),
   "d1.internal": (request, environment: Cloudflare.Env) =>

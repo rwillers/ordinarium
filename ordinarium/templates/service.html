@@ -2141,7 +2141,11 @@
 
 			const renderLegacyLessonField = row => {
 				const key = row.dataset.lessonKind
-				return createReadingPicker(row, readingChoices[key] || [], readingSelections[key], preferredBible)
+				return createReadingPicker(row, readingChoices[key] || [], readingSelections[key], preferredBible, {
+                    esv: {{ url_for("main.esv_preview",service_id=service_id)|tojson if config.ESV_PREVIEWS_ENABLED and service_id else 'null' }},
+                    webDisabled: {{ web_retired()|tojson }},
+                    headers: csrfHeaders
+                })
 			}
 
 			const renderLegacyProperField = (row) => {
@@ -2455,6 +2459,7 @@
 					return
 				}
 				activeServiceOptionRow = row
+				serviceOptionModal.querySelector('.service-option-preview h4').textContent = row.dataset.lessonKind ? 'In the service' : 'Live preview'
 				const rowTitle = row.getAttribute('data-ordinary-title') || 'row'
 				const modalTitle = rowTitle === 'The Kyrie'
 					? 'Penitential Acclamation (Kyrie / Trisagion)'
@@ -2490,7 +2495,8 @@
 				if (serviceOptionPreviewTimer) {
 					window.clearTimeout(serviceOptionPreviewTimer)
 				}
-				serviceOptionModal.setAttribute('aria-hidden', 'true')
+				serviceOptionModal.querySelector('.reading-picker')?.clearPreview?.()
+                serviceOptionModal.setAttribute('aria-hidden', 'true')
 				document.body.classList.remove('is-modal-open')
 				activeServiceOptionRow = null
 				activeServiceOptionKeys = []

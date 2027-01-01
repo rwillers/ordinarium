@@ -32,6 +32,7 @@ REFERENCE_TABLES = {
 }
 
 TRANSIENT_TABLES = {
+    "scripture_activation",
     "auth_rate_windows",
     "password_reset_requests",
     "pco_rate_limit_windows",
@@ -78,6 +79,7 @@ CLAIM_COLUMNS = {
 }
 
 EXCLUSION_REASONS = {
+    "scripture_activation": "Each environment must validate its own Crossway credential.",
     "auth_rate_windows": "Short-lived authentication counters restart empty.",
     "password_reset_requests": (
         "In-flight reset links are invalidated at cutover; users can request new links."

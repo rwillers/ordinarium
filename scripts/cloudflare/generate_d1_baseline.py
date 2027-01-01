@@ -26,6 +26,7 @@ EXCLUDED_TABLES = {
     "service_templates",
     "service_history",
     "planning_library",
+    "scripture_activation",
     "parishes",
     "parish_memberships",
     "parish_templates",

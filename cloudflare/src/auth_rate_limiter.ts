@@ -4,6 +4,7 @@ import {
   repeatedLimit,
   type RateLimitCounter,
 } from "./auth_rate_limit_policy";
+import { grantEsvPreview } from "./esv_quota";
 import { emitTelemetry } from "./telemetry";
 const ROUTE_LIMITS = {
   login: 10,
@@ -17,6 +18,12 @@ type LimitedRoute = keyof typeof ROUTE_LIMITS;
 export class AuthRateLimiter extends DurableObject<Cloudflare.Env> {
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname === "/esv-preview") {
+      const granted = await this.ctx.storage.transaction((transaction) =>
+        grantEsvPreview(transaction, Date.now()),
+      );
+      return new Response(null, { status: granted ? 204 : 429 });
+    }
     const route = url.pathname.slice(1) as LimitedRoute;
     if (request.method !== "POST" || !(route in ROUTE_LIMITS)) {
       return Response.json({ error: "not_found" }, { status: 404 });

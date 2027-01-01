@@ -44,6 +44,8 @@
   ],
   "vars": {
     "DEPLOYMENT_ENV": "staging",
+    "ESV_PREVIEWS_ENABLED": "true",
+    "WEB_DISABLED": "true",
     "SCHEDULED_RECONCILIATION_ENABLED": "false",
     "APP_ORIGIN": "https://staging.ordinarium.com",
     "SIDE_EFFECTS_HOSTNAME": "staging.ordinarium.com",

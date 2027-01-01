@@ -1,6 +1,7 @@
 from flask import Blueprint
 
 from .service_review import register_review
+from .esv_preview import register_esv
 from .account_routes import register_account_routes
 from .admin_routes import register_admin_routes
 from .auth_session import register_user_context
@@ -20,6 +21,7 @@ from .user_store import create_password_reset_token
 bp = Blueprint("main", __name__)
 
 register_user_context(bp)
+register_esv(bp)
 register_review(bp)
 register_login_routes(bp)
 register_password_reset_routes(bp)

@@ -1941,3 +1941,8 @@ CREATE TABLE parish_templates (
   configuration TEXT NOT NULL CHECK (json_valid(configuration)),
   UNIQUE (parish_id, rite)
 );
+-- No passage, user data or credential is persisted.
+CREATE TABLE IF NOT EXISTS scripture_activation (
+  source TEXT PRIMARY KEY NOT NULL CHECK (source = 'ESV'),
+  verified_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -58,6 +58,8 @@ def render_configs(
     app["vars"].update(
         {
             "DEPLOYMENT_ENV": "production",
+            "ESV_PREVIEWS_ENABLED": "false",
+            "WEB_DISABLED": "false",
             "SCHEDULED_RECONCILIATION_ENABLED": "true",
             "APP_ORIGIN": f"https://{domain}",
             "SIDE_EFFECTS_HOSTNAME": domain,
