@@ -44,21 +44,64 @@ interface WebContainerStub {
 
 export type WebContainerResult = {
   response: Response;
-  retryOutcome: "none" | "succeeded" | "exhausted";
+  retryOutcome: "none" | "succeeded" | "exhausted" | "rejected";
   attempts: number;
 };
 
 type WebContainerFetchOptions = {
+  headers?: Headers;
   retryDelaysMs?: readonly number[];
   sleep?: (delayMs: number) => Promise<void>;
   random?: () => number;
 };
 
+const invalidBodyResult = (attempts: number): WebContainerResult => ({
+  response: Response.json(
+    { error: "invalid_request_body" },
+    { status: 400, headers: { "Cache-Control": "no-store" } },
+  ),
+  retryOutcome: "rejected",
+  attempts,
+});
+
+const prepareWebRequest = (request: Request, headers?: Headers): Request | null => {
+  if (request.method === "GET" || request.method === "HEAD") {
+    const length = request.headers.get("content-length");
+    if (request.headers.has("transfer-encoding")) {
+      return null;
+    }
+    if (length !== null) {
+      if (!/^0+$/.test(length)) {
+        return null;
+      }
+      // workerd retains an empty stream when cloning a zero-length GET/HEAD.
+      // RPC rejects that stream even if we only remove the length header.
+      const bodylessHeaders = new Headers(headers ?? request.headers);
+      bodylessHeaders.delete("content-length");
+      return new Request(request.url, {
+        method: request.method,
+        headers: bodylessHeaders,
+        redirect: request.redirect,
+        signal: request.signal,
+        cf: request.cf,
+      });
+    }
+    if (request.body !== null) {
+      return null;
+    }
+  }
+  return headers ? new Request(request, { headers, signal: request.signal }) : request;
+};
+
 export const fetchWebContainer = async (
   container: WebContainerStub,
-  request: Request,
+  incoming: Request,
   options: WebContainerFetchOptions = {},
 ): Promise<WebContainerResult> => {
+  const request = prepareWebRequest(incoming, options.headers);
+  if (!request) {
+    return invalidBodyResult(0);
+  }
   const retryDelaysMs = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
   const sleep = options.sleep ?? wait;
   const random = options.random ?? randomFraction;
@@ -85,6 +128,13 @@ export const fetchWebContainer = async (
       );
     } catch (error: unknown) {
       if (disconnected()) return canceled(attempt);
+      if (
+        (request.method === "GET" || request.method === "HEAD") &&
+        error instanceof TypeError &&
+        error.message === "Request with a GET or HEAD method cannot have a body."
+      ) {
+        return invalidBodyResult(attempt);
+      }
       if (!canRetry) {
         throw error;
       }
