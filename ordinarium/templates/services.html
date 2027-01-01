@@ -8,6 +8,7 @@
 
 	<div class="plan-header plan-header-inline">
 		<h2>Services</h2>
+        <nav class="home-links" aria-label="My services"><strong aria-current="page">List</strong> <a href="{{ url_for('main.planning_calendar') }}">Calendar</a> <a href="{{ url_for('main.schedule') }}">Plan a schedule</a></nav>
 	</div>
 
 	<div class="table-toolbar">
@@ -240,6 +241,7 @@
 					</div>
 				</div>
 				<div id="service-add-multiple" style="display: none;">
+                    <p><a href="{{ url_for('main.schedule') }}">Plan a month, season or recurring schedule</a> or enter dates below.</p>
 					<div class="plan-inline-fields">
 						<p class="plan-field">
 							<label for="service-multi-count">Number of services</label>

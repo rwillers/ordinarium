@@ -6,7 +6,7 @@
 <a href="{{ url_for('main.services') }}">Services</a> / Add service
 <h2>Review dates</h2>
 {% if message %}<p role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
-<p>{{ rows|length }} proposed · <strong aria-live="polite" id="total">{{ count }} to create</strong> · Private until you share or publish</p>
+<p>{{ rows|length }} proposed · <strong aria-live="polite" id="total">{{ count }} to create</strong> · {{ rows|selectattr("existing")|list|length }} possible duplicates · Private until you share or publish</p>
 <form method="post" action="{{ url_for('main.review_dates') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="ticket" value="{{ ticket }}">
@@ -17,11 +17,15 @@
 <h3>{{ row.day.strftime('%a, %b %d, %Y') }}{% if row.meta.time %} · {{ row.meta.time }} {{ row.meta.zone }}{% endif %} {{ row.meta.location }}</h3>
 {% if row.done %}<a href="{{ url_for('main.service',service_id=row.done) }}">Created · View service</a>
 {% else %}
-<label>Action <select name="action_{{ i }}" data-action><option value="create">Create</option><option value="skip" {% if row.skip %}selected{% endif %}>Skip</option></select></label>
+<label>Action <select name="action_{{ i }}" data-action>{% if row.existing %}<option value="another">Add another</option>{% else %}<option value="create">Create</option>{% endif %}<option value="skip" {% if row.skip %}selected{% endif %}>Skip</option></select></label>
 {% endif %}
 </div>
 {% if not row.done %}
 <p>{{ row.payload.rite }} · {{ row.meta.template_name or (row.source.service.title if row.source else 'Rite defaults') }}</p>
+{% for match in row.existing %}
+<p>Already planned · {{ match.clock or 'Date only' }} {{ match.location or '' }}
+{% if match.id %}<a href="{{ url_for('main.service',service_id=match.id) }}">View existing</a>{% else %}Earlier in this review{% endif %}</p>
+{% endfor %}
 {% for problem in row.errors %}<p role="alert">{{ problem }}</p>{% endfor %}
 {% if row.rules or row.errors and row.meta.template_id %}
 <label>Seasonal preset <select name="preset_{{ i }}">

@@ -225,6 +225,32 @@ def resolve_rows(db, owner, specs):
     return rows
 
 
+def check_existing(db, owner, batch, rows):
+    start, end = min(r["day"] for r in rows), max(r["day"] for r in rows)
+    by_day = {}
+    for saved in db.fetch_all(
+        """select id,service_date,creation_token,
+        json_extract(planning_metadata,'$.time') as clock,
+        json_extract(planning_metadata,'$.location') as location
+        from services where user_id=? and service_date between ? and ? order by id""",
+        (owner, start.isoformat(), end.isoformat()),
+    ):
+        if (saved["creation_token"] or "").startswith(f"{owner}:{batch}:"):
+            continue
+        by_day.setdefault(saved["service_date"], []).append(dict(saved))
+    for row in rows:
+        clock = row["meta"]["time"]
+        entries = by_day.setdefault(row["day"].isoformat(), [])
+        row["existing"] = [
+            item
+            for item in entries
+            if not clock or not item["clock"] or item["clock"] == clock
+        ]
+        if row["existing"]:
+            row["exception"] = True
+        entries.append(dict(clock=clock, location=row["meta"]["location"], id=None))
+
+
 def review(specs=None):
     db = get_database_gateway()
     owner = g.user["id"]
@@ -253,6 +279,7 @@ def review(specs=None):
     if specs is None:
         specs = initial_specs(form)
     rows = resolve_rows(db, owner, specs)
+    check_existing(db, owner, batch, rows)
     revision = fingerprint(rows)
     token = signer.dumps([owner, batch, revision, specs])
     quick = len(rows) == 1 and not rows[0]["exception"]
@@ -261,7 +288,10 @@ def review(specs=None):
             "_date_summary.html", row=rows[0], ticket=token if quick else None
         )
     for row in rows:
-        row["skip"] = form.get(f"action_{row['index']}") == "skip"
+        action = form.get(f"action_{row['index']}")
+        row["skip"] = action == "skip" or (
+            bool(row["existing"]) and action != "another"
+        )
         if not row["options"]:
             row["accepted"] = form.get(f"accept_{row['index']}") == "1"
             if not row["accepted"]:

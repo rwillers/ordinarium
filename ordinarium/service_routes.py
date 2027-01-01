@@ -1,3 +1,5 @@
+from .recurrence import register_recurrence
+from .planning_calendar import register_planning_calendar
 from .seasonal import register_seasonal
 from .planning_routes import register_planning_routes
 from .date_review import register_date_review
@@ -11,6 +13,8 @@ from .service_template_routes import register_service_template_routes
 
 
 def register_service_routes(bp):
+    register_recurrence(bp)
+    register_planning_calendar(bp)
     register_seasonal(bp)
     register_date_review(bp)
     register_schedule_context(bp)
