@@ -123,4 +123,3 @@ def test_reuse_and_undo_in_existing_pickers(planner, kind, heading):
     expect(row).to_have_attribute(attr, selected)
     page.get_by_role("button", name="Undo", exact=True).click()
     expect(row).to_have_attribute(attr, "")
-
