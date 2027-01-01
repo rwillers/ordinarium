@@ -1,0 +1,21 @@
+<div class="worship-bar" hidden>
+	<button type="button" data-sections aria-haspopup="dialog">Sections <span aria-hidden="true">▾</span></button>
+	<span data-now></span>
+	<button type="button" data-exit>Exit</button>
+</div>
+<div class="worship-resume" hidden>
+	<span role="status"></span>
+	<button type="button" data-continue></button>
+	<button type="button" data-begin>Start at the beginning</button>
+</div>
+<dialog class="worship-panel" data-section-panel aria-labelledby="reader-sections">
+	<div class="worship-panel-title">
+		<h2 id="reader-sections">Sections</h2>
+		<button type="button" data-close autofocus>Close</button>
+	</div>
+	<div data-reader-info>{{ service_title }}{% if service_title and service_date_display %} · {% endif %}{{ service_date_display }}</div>
+	<label class="worship-wake"><input type="checkbox" data-wake> Keep screen awake</label>
+	<div role="status" data-wake-status></div>
+	<div role="status" data-position-status></div>
+	<nav data-section-list aria-label="Jump to a section"></nav>
+</dialog>

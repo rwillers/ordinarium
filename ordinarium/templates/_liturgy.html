@@ -7,7 +7,7 @@
 	{% endif %}
 
 		{% for ordinary in ordinaries %}
-			<div {% if editing %}data-edit-token="{{ ordinary.token }}" {% endif %}class="text-element{% if ordinary.type == 'custom' %} text-element-custom{% endif %}">
+			<div {% if ordinary.reader_token %}data-reader-token="{{ ordinary.reader_token }}"{% if ordinary.reader_title != ordinary.title or (loop.previtem and ordinary.title == loop.previtem.title) %} data-reader-title="{{ ordinary.reader_title }}"{% endif %} {% endif %}{% if editing %}data-edit-token="{{ ordinary.token }}" {% endif %}class="text-element{% if ordinary.type == 'custom' %} text-element-custom{% endif %}">
 				{% if editing or not loop.previtem or ordinary.title != loop.previtem.title %}
 					{% if ordinary.type == 'custom' or ordinary.house_use_applied %}
 						<h3>{{ ordinary.title | markdown_user }}</h3>

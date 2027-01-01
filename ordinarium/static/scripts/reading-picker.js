@@ -65,10 +65,9 @@ function createReadingPicker(row, options, saved, preferred, policy) {
 		if (policy.webDisabled && !web) display.closest('label').hidden = true
 		else display.closest('label').hidden = false
 		hint.textContent = choice.value === 'omit' ? 'This reading will be omitted.' :
-			esv ? 'For personal reading only. Keep ESV text out of AI tools. The service and downloads show the reference.' :
-			web ? 'If text is unavailable, the reference is kept for review.' :
-			policy.webDisabled ? 'Only the reference will appear.' :
-			'This edition provides references. Choose World English Bible to request full text.'
+			web && display.value === 'full' ? 'Unavailable readings will be flagged for review.' :
+			''
+		hint.hidden = !hint.textContent
 	}
 	function updateChoice(initial = false) {
 		custom.closest('label').hidden = choice.value !== 'custom'
@@ -124,12 +123,8 @@ function createESVPreview(field, policy, retireWeb) {
 		<small role="status"></small>
 		<div hidden>
 			<p class="esv-text"></p>
-			<a target="_blank" rel="noopener noreferrer">Read in context at ESV.org</a>
-			<details>
-				<summary>Copyright and use</summary>
-				<p>For noncommercial reading only. Do not use ESV text with AI tools.</p>
-				<a href="/copyright" target="_blank" rel="noopener noreferrer">ESV copyright and copying limits</a>
-			</details>
+			<div class="esv-links"><a target="_blank" rel="noopener noreferrer">Read at ESV.org</a>
+			<a href="/copyright" target="_blank" rel="noopener noreferrer">Copyright</a></div>
 		</div>`
 	field.append(panel)
 	const button = panel.querySelector('button')
@@ -144,7 +139,6 @@ function createESVPreview(field, policy, retireWeb) {
 		button.setAttribute('aria-expanded', 'false')
 		button.textContent = 'Preview ESV'
 		content.hidden = true
-		panel.querySelector('details').open = false
 		link.removeAttribute('href')
 		status.textContent = ''
 		passage.replaceChildren()

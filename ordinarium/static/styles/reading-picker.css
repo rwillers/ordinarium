@@ -59,6 +59,11 @@
 	margin: .65rem 0;
 }
 #page .esv-preview sup { color: var(--wine); line-height: 0; }
-#page .esv-preview details { margin-top: .75rem; font: .925rem/1.5 var(--header-font-family); }
-#page .esv-preview summary { color: var(--wine); cursor: pointer; }
+#page .esv-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+    font: .925rem/1.5 var(--header-font-family);
+}
+#page .esv-links a { display: inline-flex; align-items: center; min-height: 44px; }
 @media print { .esv-preview { display: none !important; } }

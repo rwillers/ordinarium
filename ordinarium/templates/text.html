@@ -21,12 +21,15 @@
 {% if service_id and allow_export %}
 {% include '_liturgy_nav.html' %}
 {% endif %}
-<div id="text">
+{% if reader_key %}<link rel="stylesheet" href="{{ url_for('static', filename='styles/worship.css') }}">{% endif %}
+<div id="text"{% if reader_key %} data-reader-key="{{ reader_key }}" data-reader-version="{{ reader_version }}"{% endif %}>
+	{% if reader_key %}{% include '_worship.html' %}{% endif %}
 
 	<div class="reading-tools" role="group" aria-label="Text size" hidden>
 		<button type="button" aria-label="Decrease text size">A−</button>
 		<button type="button" aria-label="Reset text size">Reset</button>
 		<button type="button" aria-label="Increase text size">A+</button>
+		{% if reader_key %}<button type="button" class="primary-action" data-celebrate hidden>Celebrate</button>{% endif %}
 	</div>
 	{% include '_liturgy.html' %}
 </div>
@@ -34,4 +37,5 @@
 <script src="{{ url_for('static', filename='scripts/reading-size.js') }}"></script>
 <script src="{{ url_for('static', filename='scripts/text-carousel.js') }}"></script>
 
+{% if reader_key %}<script src="{{ url_for('static', filename='scripts/worship.js') }}"></script>{% endif %}
 {% endblock %}
