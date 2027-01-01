@@ -4,6 +4,7 @@ from datetime import date, datetime
 
 from flask import current_app, render_template, request
 
+from .worship import prepare_reader
 from .reading_rendering import resolve_readings, with_reading_text, add_extra_readings
 from .db import get_database_gateway
 from .error_pages import render_error
@@ -273,6 +274,9 @@ def render_text_page(service_id, saved_service, saved_data, user_id=None):
     )
     if not context:
         return render_error("Content not found.", 404)
+    if service_id and user_id:
+        context["reader_key"] = f"{user_id}:{service_id}"
+        context["reader_version"] = prepare_reader(context)
     return render_template(
         "text.html",
         service_id=service_id,

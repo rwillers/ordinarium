@@ -1,6 +1,7 @@
 (() => {
 	const reader = document.querySelector('#text')
-	const tools = reader.querySelector('.reading-tools')
+	const tools = reader?.querySelector('.reading-tools')
+	if (!tools) return
 	const [smaller, reset, larger] = tools.querySelectorAll('button')
 	const key = 'ordinarium.readingStep'
 	let step = 0
