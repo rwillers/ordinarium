@@ -15,6 +15,7 @@ from .plan_items import build_plan_items
 from .plan_tokens import parse_plan_tokens
 from .planning_defaults import resolve_defaults, template_choices
 from .planning_time import read_metadata
+from .service_copy import custom_origins
 from .service_formatting import full_date
 from .service_option_registry import SERVICE_OPTION_DEFINITIONS
 from .service_store import load_service_for_text
@@ -58,12 +59,12 @@ def _template(service, source):
             "offertory_sentence_id": None,
             "service_option_values": source["service_option_values"],
         },
-        metadata={},
+        metadata={"origins": custom_origins(source)},
         custom=source["custom_rows"],
     )
 
 
-def _render(side, overrides, context=None):
+def _render(side, overrides, other, context=None):
     saved = side["saved"]
     data = side["data"]
     if context:
@@ -96,12 +97,16 @@ def _render(side, overrides, context=None):
     )
     by_token = {r["token"]: r for r in rendered or []}
     origins = side["metadata"].get("origins", {})
+    other_origins = other["metadata"].get("origins", {})
     output = {}
     for item in rows:
         token = item["token"]
         title = item["detailed_title"] or item["title"]
         if item["type"] == "custom":
-            key = ("custom", origins.get(token, token))
+            # A legacy template (or a service made from it) may only
+            # remember the copied row ID. Its source knows the earlier ID.
+            origin = origins.get(token, token)
+            key = ("custom", other_origins.get(origin, origin))
             text = item["text"]
         else:
             # Names survive differences in canonical IDs between rites.
@@ -214,10 +219,10 @@ def _compare(left, right, owner):
                 x, y = full_date(x), full_date(y)
             add("Date and seasonal changes", label, x, y)
     overrides = load_user_text_overrides(owner)
-    one, two = _render(left, overrides), _render(right, overrides)
+    one, two = _render(left, overrides, right), _render(right, overrides, left)
     # Hold every other choice fixed to distinguish calendar-driven wording
     # from a planner's edits, including when both have changed.
-    adjusted = _render(left, overrides, right) if changed_date else one
+    adjusted = _render(left, overrides, right, context=right) if changed_date else one
     common = one.keys() & two.keys()
     ranks = [
         {k: i for i, k in enumerate(k for k in rows if k in common)}

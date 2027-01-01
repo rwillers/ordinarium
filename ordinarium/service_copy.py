@@ -72,16 +72,30 @@ COPY_FIELDS = {
 REUSABLE = ("order", "enabled", "service_option_values", "custom")
 
 
+def custom_origins(source):
+    """Personal template rows carry their lineage through seasonal overlays."""
+    origins = read_metadata(source["service"].get("custom_origins"))
+    for row in source["custom_rows"]:
+        if row.get("origin"):
+            origins[f"custom:{row['id']}"] = row["origin"]
+    return origins
+
+
 def template_configuration(source):
+    origins = custom_origins(source)
+    rows = []
+    for row in source["custom_rows"]:
+        saved = {key: row[key] for key in ("id", "title", "text")}
+        token = f"custom:{row['id']}"
+        if token in origins:
+            saved["origin"] = origins[token]
+        rows.append(saved)
     return {
         "service": {"rite": service_copy_rite(source)},
         "order_tokens": source["order_tokens"],
         "disabled_tokens": source["disabled_tokens"],
         "service_option_values": source["service_option_values"],
-        "custom_rows": [
-            {key: row[key] for key in ("id", "title", "text")}
-            for row in source["custom_rows"]
-        ],
+        "custom_rows": rows,
     }
 
 
@@ -175,18 +189,21 @@ def configuration_statements(
     ):
         if key in fields:
             payload[key] = source[key]
+    origins = custom_origins(source)
+    remapped = {
+        new_token: origins.get(old_token, old_token)
+        for old_token, new_token in id_map.items()
+    }
     if new:
         metadata = read_metadata(payload.get("planning_metadata"))
         if metadata or id_map:
-            # Preserve lineage through repeated service copies while leaving the
-            # source schedule and template snapshot on the source service.
-            origins = read_metadata(source["service"].get("custom_origins"))
-            metadata["origins"] = {
-                new_token: origins.get(old_token, old_token)
-                for old_token, new_token in id_map.items()
-            }
+            metadata["origins"] = remapped
             payload["planning_metadata"] = metadata
         statements.insert(0, service_insert_statement(target_id, payload))
     else:
-        statements.append(service_update_statement(target_id, payload))
+        statements.append(
+            service_update_statement(
+                target_id, payload, origins=remapped if "custom" in fields else None
+            )
+        )
     return statements

@@ -217,6 +217,7 @@ def parish_snapshot(configuration, template_id):
         ).hex
         ids[f"custom:{row['id']}"] = f"custom:{opaque}"
         row["id"] = opaque
+        row.pop("origin", None)
     for key in ("order_tokens", "disabled_tokens"):
         snapshot[key] = [
             ids.get(t, t)

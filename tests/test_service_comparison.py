@@ -195,3 +195,131 @@ def test_compare_after_reviewing_a_schedule_and_reusing_a_prayer(
     ).json["ok"]
     comparison = client.get(path)
     assert "Almighty God" in comparison.text and "No differences" not in comparison.text
+
+
+def test_copied_custom_rows_keep_lineage_across_templates(
+    app, auth_client, service_factory
+):
+    from ordinarium.planning_defaults import parish_snapshot, resolve_defaults
+    from ordinarium.service_copy import REUSABLE, create_service_from_copy
+
+    client, owner = auth_client
+    day = "2099-01-04"
+    service_factory(owner, 901, service_date=day)
+    for text in ("First notice", "Second notice"):
+        assert client.post(
+            "/service/901/custom-element",
+            data=dict(title="Notice", text=text, autosave=1),
+        ).json["ok"]
+
+    def copy(source, metadata=None):
+        db = get_database_gateway()
+        return create_service_from_copy(
+            db,
+            owner,
+            source,
+            dict(service_date=day, planning_metadata=metadata),
+            REUSABLE,
+        )
+
+    def compare(service, against):
+        response = client.get(
+            URL, query_string=dict(service_id=service, against=against)
+        )
+        assert response.status_code == 200
+        return response.text
+
+    with app.app_context():
+        db = get_database_gateway()
+        child = copy(load_service_copy_source(db, 901, owner))
+        grandchild = copy(load_service_copy_source(db, child, owner))
+    assert (
+        client.post(
+            "/services/templates", data=dict(name="Notices", source_id=grandchild)
+        ).status_code
+        == 302
+    )
+    with app.app_context():
+        db = get_database_gateway()
+        template = db.fetch_one(
+            "select id,rite from service_templates where user_id=?", (owner,)
+        )
+        key = template["id"]
+        source, metadata = resolve_defaults(db, owner, template["rite"], key)
+        reused = copy(source, metadata)
+        published = parish_snapshot(source, key)
+        assert all(
+            set(row) == {"id", "title", "text"} for row in published["custom_rows"]
+        )
+        assert "custom_origins" not in json.dumps(published)
+        for row in source["custom_rows"]:
+            assert json.dumps(row["origin"]) not in json.dumps(published)
+            assert json.dumps(f"custom:{row['id']}") not in json.dumps(published)
+    for service in (901, child, grandchild, reused):
+        assert "No differences" in compare(service, f"template:{key}")
+    assert "No differences" in compare(reused, "original")
+    assert "No differences" in compare(reused, "service:901")
+
+    row = source["custom_rows"][1]
+    assert client.post(
+        f"/service/{grandchild}/custom-element",
+        data=dict(
+            custom_id=row["id"], title="Announcements", text="New wording", autosave=1
+        ),
+    ).json["ok"]
+    for against in (f"template:{key}", f"service:{reused}"):
+        result = compare(grandchild, against)
+        assert "Announcements · Title" in result and "Wording" in result
+        assert "Uncertain match" not in result and " · Unmatched" not in result
+
+    # Legacy templates kept the exact copied IDs without their ancestry.
+    with app.app_context():
+        for row in source["custom_rows"]:
+            row.pop("origin")
+        db = get_db()
+        db.execute(
+            "update service_templates set configuration=? where id=?",
+            (json.dumps(source), key),
+        )
+        db.commit()
+        legacy = copy(source)
+    for against in (f"template:{key}", f"service:{legacy}"):
+        result = compare(grandchild, against)
+        assert "Announcements · Title" in result
+        assert "Uncertain match" not in result and " · Unmatched" not in result
+
+
+def test_apply_custom_preserves_concurrent_review(app, auth_client, service_factory):
+    from ordinarium.service_copy import configuration_statements
+    from ordinarium.service_store import load_service_payload
+
+    client, owner = auth_client
+    for sid in (911, 912):
+        service_factory(owner, sid, service_date="2099-01-04")
+    custom = client.post(
+        "/service/911/custom-element",
+        data=dict(title="Notice", text="Gather", autosave=1),
+    ).json["custom_id"]
+    with app.app_context():
+        db = get_database_gateway()
+        source = load_service_copy_source(db, 911, owner)
+        payload = load_service_payload(db, 912, owner)
+        changes = configuration_statements(db, owner, source, 912, payload, ["custom"])
+        # Acknowledgements can change without advancing the service revision.
+        db.execute(
+            "update services set planning_metadata=? where id=912",
+            (
+                json.dumps(
+                    dict(
+                        accepted_findings=["reviewed"],
+                        location="Nave",
+                        origins={"custom:old": "custom:stale"},
+                    )
+                ),
+            ),
+        )
+        db.batch(changes)
+        metadata = json.loads(load_service_payload(db, 912, owner)["planning_metadata"])
+        assert metadata["location"] == "Nave"
+        assert metadata["accepted_findings"] == ["reviewed"]
+        assert list(metadata["origins"].values()) == [f"custom:{custom}"]

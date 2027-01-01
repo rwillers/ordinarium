@@ -160,3 +160,53 @@ def test_compare_mobile_and_desktop(planner):
     expect(
         page.get_by_text("This service has no original template", exact=False)
     ).to_be_visible()
+
+
+def test_compare_copied_custom_element_with_its_template(
+    planner, app, auth_client, tmp_path
+):
+    import re
+    from ordinarium.db import get_db
+
+    client, owner = auth_client
+    path = "/service/101/copy-elements"
+    data = dict(service_ids="102")
+    preview = client.post(path, data=data)
+    data["revision"] = re.search('name="revision" value="([^"]+)"', preview.text)[1]
+    assert client.post(path, data=data).status_code == 302
+    assert (
+        client.post(
+            "/services/templates", data=dict(name="Sunday dinner", source_id=102)
+        ).status_code
+        == 302
+    )
+    with app.app_context():
+        key = (
+            get_db()
+            .execute("select id from service_templates where user_id=?", (owner,))
+            .fetchone()[0]
+        )
+        custom = (
+            get_db()
+            .execute("select id from service_custom_elements where service_id=102")
+            .fetchone()[0]
+        )
+    page = planner
+    page.goto("/services/compare?service_id=102&against=service:101")
+    expect(page.get_by_text("Gospel override", exact=True)).to_be_visible()
+    expect(page.get_by_text("Uncertain match", exact=False)).to_have_count(0)
+    page.goto(f"/services/compare?service_id=102&against=template:{key}")
+    expect(page.get_by_text("No differences", exact=False)).to_be_visible()
+    assert client.post(
+        "/service/102/custom-element",
+        data=dict(custom_id=custom, title="Dinner", text="Potluck", autosave=1),
+    ).json["ok"]
+    page.reload()
+    expect(page.get_by_text("Dinner", exact=True).first).to_be_visible()
+    expect(page.get_by_text("Uncertain match", exact=False)).to_have_count(0)
+    for width in [320, 390, 768, 1280]:
+        page.set_viewport_size({"width": width, "height": 820})
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= window.innerWidth"
+        )
+        page.screenshot(path=tmp_path / f"lineage-{width}.png", full_page=True)

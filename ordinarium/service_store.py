@@ -161,7 +161,7 @@ def update_service_columns(db, service_id, payload, extra=()):
     )
 
 
-def service_update_statement(service_id, payload):
+def service_update_statement(service_id, payload, *, origins=None):
     serialized = serialize_service_payload(payload)
     return DatabaseStatement(
         """
@@ -178,6 +178,8 @@ def service_update_statement(service_id, payload):
           offertory_sentence_id=?,
           proper_overrides=?,
           service_option_values=?,
+          planning_metadata=case when ? is null then planning_metadata
+            else json_set(coalesce(planning_metadata,'{}'),'$.origins',json(?)) end,
           updated_at=CURRENT_TIMESTAMP
         where id=?
         """,
@@ -193,6 +195,8 @@ def service_update_statement(service_id, payload):
             serialized["offertory_sentence_id"],
             serialized["proper_overrides"],
             serialized["service_option_values"],
+            dump_json_value(origins),
+            dump_json_value(origins),
             service_id,
         ),
     )
