@@ -33,7 +33,9 @@ def planner(app, auth_client, service_factory):
             name = app.config["SESSION_COOKIE_NAME"]
             browser = api.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
             page = browser.new_page(
-                base_url=url, viewport={"width": 390, "height": 844}
+                base_url=url,
+                viewport={"width": 390, "height": 844},
+                timezone_id="America/Los_Angeles",
             )
             page.set_default_timeout(6000)
             page.context.add_cookies(
@@ -63,7 +65,20 @@ def test_favorite_preview_insert_and_undo(planner):
     search = page.get_by_role("searchbox")
     search.fill("Parish supper")
     search.press("Enter")
-    page.locator("[data-results] summary", has_text="Dinner").first.click()
+    result = page.locator("[data-results] summary", has_text="Dinner").first
+    expect(result).to_contain_text("Sunday, December 1, 2024")
+    expect(result.locator(".library-excerpt")).to_have_text("Parish supper")
+    result.click()
+    expect(result.locator(".library-excerpt")).to_be_hidden()
+    for width in (320, 390, 768, 1100):
+        page.set_viewport_size({"width": width, "height": 844})
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= window.innerWidth"
+        )
+        assert page.locator("#services-past-table").evaluate(
+            "table => table.parentElement.scrollWidth <= table.parentElement.clientWidth"
+        )
+    page.set_viewport_size({"width": 390, "height": 844})
     page.get_by_role("button", name="Add to favorites").click()
     expect(page.get_by_role("button", name="Remove favorite")).to_be_visible()
     page.goto("/service/102")

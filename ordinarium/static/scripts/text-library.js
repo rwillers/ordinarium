@@ -39,11 +39,24 @@
 		field.focus()
 	}
 
+	const calendarDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' })
+	function displayDate(day) {
+		if (!day) return 'Undated'
+		// Interpret a calendar date without shifting it to the viewer's zone.
+		const date = new Date(day + 'T00:00:00Z')
+		return Number.isNaN(date.getTime()) ? day : calendarDate.format(date)
+	}
+
 	function result(root, item, status) {
 		const row = document.createElement('details')
-		const summary = element('summary', item.title)
-		summary.append(element('small', [item.date || 'Undated', item.source, item.rite].join(' · ')))
-		summary.append(element('small', item.excerpt, 'template-hint'))
+		const summary = document.createElement('summary')
+		summary.append(element('span', item.title, 'library-title'))
+		const origin = element('small', '', 'library-origin')
+		origin.append(element('span', displayDate(item.date)), element('span', item.source), element('span', item.rite))
+		summary.append(origin)
+		const prefix = item.title + ' '
+		const excerpt = item.excerpt.startsWith(prefix) ? item.excerpt.slice(prefix.length) : item.excerpt
+		summary.append(element('small', excerpt, 'library-excerpt'))
 		row.append(summary, element('p', item.text))
 		const actions = element('div', '', 'library-tools')
 		const star = element('button', '', 'plan-submit')
@@ -134,8 +147,14 @@
 			}
 		}
 		root.addEventListener('toggle', () => {
-			if (root.open) search()
-			else pending?.abort()
+			if (!root.open) {
+				pending?.abort()
+			} else if (root.dataset.library === 'all' && browse.value === 'past' && !query.value && !list.childElementCount) {
+				// Keep the service list nearby until the planner starts a search.
+				status.textContent = 'Enter a phrase or choose Search to browse all texts.'
+			} else {
+				search()
+			}
 		})
 		browse.addEventListener('change', () => search())
 		query.addEventListener('input', () => {
