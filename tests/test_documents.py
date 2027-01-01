@@ -158,3 +158,23 @@ def test_prepared_reference_review_is_scoped_to_this_file(
         db.execute("update services set revision=revision+1 where id=731")
         db.commit()
     assert "choices changed" in client.post(PATH, data=accepted).text
+
+
+def test_empty_service_returns_to_review(app, auth_client, service_factory):
+    import json
+
+    client, owner = auth_client
+    with app.app_context():
+        disabled = [
+            f"text:{row[0]}"
+            for row in get_db().execute("select id from texts where type='ordinarium'")
+        ]
+    service_factory(owner, 731, text_disabled=json.dumps(disabled))
+    for response in (
+        client.get(PATH, follow_redirects=True),
+        client.post(
+            PATH, data=dict(action="download", format="docx"), follow_redirects=True
+        ),
+    ):
+        assert response.status_code == 200
+        assert "No liturgy is available" in response.text

@@ -11,7 +11,7 @@ from .auth_session import login_required
 from .db import get_database_gateway
 from .planning_defaults import active_parish
 from .planning_time import read_metadata
-from .service_review import check_service, digest
+from .service_review import check_service, digest, review_url
 from .service_store import load_service_for_text
 from .text_export import build_text_export_context, render_text_export_html
 
@@ -188,6 +188,8 @@ def register_documents(bp):
         context = build_text_export_context(
             service_id, service, data, owner, destination=dest
         )
+        if not context:
+            return redirect(review_url(service_id, dest))
         context["layout"] = values
         stamp = digest([review["stamp"], values, ext, context["ordinaries"]])
         if not error and request.form.get("action") == "download":
