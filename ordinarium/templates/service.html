@@ -3,6 +3,7 @@
 {% from '_dropdown_menu.html' import dropdown_menu, dropdown_item_icon %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/rubric-guide.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/text-library.css') }}">
 <script defer src="{{ url_for('static', filename='scripts/text-library.js') }}"></script>
 
@@ -2349,6 +2350,22 @@
 					.map((group) => group.legacy_type)
 					.filter((value) => Boolean(value))
 				serviceOptionSections.innerHTML = ''
+				let guide = row.querySelector('[data-rubric-guide]')
+				if (row.classList.contains('extra-reading')) {
+					const key = row.dataset.lessonKind.split(':')[0]
+					const slot = key === 'procession_gospel' ? 'gospel' : 'lesson_1'
+					guide = planList.querySelector('[data-lesson-kind="' + CSS.escape(slot) + '"] [data-rubric-guide]')
+				}
+				if (row.hasAttribute('data-penitential-hidden')) {
+					guide = planList.querySelector('[data-ordinary-title="The Kyrie"] [data-rubric-guide]')
+				}
+				if (guide) {
+					const copy = guide.content.cloneNode(true)
+					if (row.classList.contains('extra-reading')) {
+						copy.querySelector('p').textContent = 'Select an additional passage or omit it. To add it back later, open Additional readings in Plan.'
+					}
+					serviceOptionSections.append(copy)
+				}
 				if (!groups.length) {
 					const emptyState = document.createElement('p')
 					emptyState.textContent = 'No options available for this row.'

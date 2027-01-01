@@ -132,6 +132,18 @@
 			<input id="{{ checkbox_id }}" type="checkbox" name="ordinaries" value="{{ ordinary.token }}"{% if ordinary.default_order is not none %} data-default-order="{{ ordinary.default_order }}"{% endif %} {% if not ordinary.disabled %}checked{% endif %}>
 		</td>
 			<td>
+				{% if ordinary.guidance %}
+				<template data-rubric-guide>
+					<div class="rubric-guide">
+						<p>{{ ordinary.guidance.hint }}</p>
+						<details>
+							<summary>Read the rubric</summary>
+							<blockquote>{{ ordinary.guidance.rubric }}</blockquote>
+							<cite>Book of Common Prayer (2019) · {{ service.rite }} · {{ ordinary.guidance.section }}</cite>
+						</details>
+					</div>
+				</template>
+				{% endif %}
 				<div class="plan-row-content">
 					<label class="plan-item" for="{{ checkbox_id }}">
 					<span class="plan-title">
