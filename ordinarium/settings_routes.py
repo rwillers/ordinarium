@@ -1,6 +1,9 @@
 from flask import flash, g, redirect, render_template, request, url_for
 
 from .auth_session import login_required
+from .db import get_database_gateway
+from .planning_defaults import check_zone
+from .planning_routes import settings_context, save_personal_settings
 from .feature_flags import FEATURE_PCO_SYNC, user_has_feature
 from .pco_store import get_pco_connection
 from .service_options import load_rite_options
@@ -17,6 +20,7 @@ def register_settings_routes(bp):
     @bp.route("/settings", methods=["GET", "POST"])
     @login_required
     def settings():
+        db = get_database_gateway()
         rite_options = load_rite_options()
         user_row = get_user_by_id(g.user["id"])
         settings_values = resolve_user_settings(user_row, rite_options)
@@ -33,6 +37,10 @@ def register_settings_routes(bp):
                 request.form.get("greeting_response_form"),
                 rite_options,
             )
+            try:
+                zone = check_zone(request.form.get("personal_zone", "").strip())
+            except ValueError as exc:
+                error = str(exc)
             if error:
                 flash(error, "error")
                 settings_values = {
@@ -52,6 +60,10 @@ def register_settings_routes(bp):
                 }
             else:
                 update_user_settings(g.user["id"], updated_settings)
+                if "personal_zone" in request.form:
+                    save_personal_settings(
+                        db, g.user["id"], zone, request.form.get("inherit_time") == "1"
+                    )
                 flash("Settings updated.", "success")
                 return redirect(url_for("main.settings"))
 
@@ -62,6 +74,7 @@ def register_settings_routes(bp):
             greeting_response_options=GREETING_RESPONSE_OPTIONS,
             settings_values=settings_values,
             settings_section="defaults",
+            **settings_context(db, g.user["id"]),
         )
 
     @bp.get("/settings/connections")

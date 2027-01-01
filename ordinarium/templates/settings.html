@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/planning_defaults.css') }}">
 
 <div id="page">
 	<div class="plan-header">
@@ -8,12 +9,13 @@
 	</div>
 	{% include '_settings_nav.html' %}
 
-	<form class="auth-form" method="post" id="settings-form">
+	{% from '_planning_zones.html' import zone_select, zone_label %}
+    <form class="auth-form planning-form" method="post" id="settings-form">
 		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
 		<section class="integration-card">
 			<h3>New service defaults</h3>
-			<p>Use these values when you begin planning a service.</p>
+			<p>Start new services with these choices. You can change them for each service.</p>
 			<p><label class="plan-field">
 				<span>Default rite</span>
 				<select name="default_rite" required>
@@ -26,7 +28,10 @@
 				<span>Default service time</span>
 				<input type="time" name="default_service_time" value="{{ settings_values.default_service_time }}" required>
 			</label></p>
-		</section>
+            <p><label class="auth-toggle"><input type="checkbox" name="inherit_time" value="1" {% if preferences.inherit_time %}checked{% endif %}>Use the parish time when available</label></p>
+            <p><label class="plan-field"><span>Personal time zone</span>{{ zone_select('personal_zone', preferences.zone, empty='No personal time zone') }}</label></p>
+            <small>If you use parish defaults, the parish time zone takes priority. Services without a time zone show only the date.</small>
+        </section>
 
 		<section class="integration-card">
 			<h3>Text choices</h3>
@@ -59,6 +64,7 @@
 	<div class="auth-actions">
 		<button class="plan-submit" type="submit" form="settings-form">Save settings</button>
 	</div>
+    {% include '_parish_settings.html' %}
 </div>
 
 {% endblock %}

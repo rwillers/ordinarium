@@ -52,8 +52,8 @@ def service_insert_statement(service_id, payload):
           lesson_overrides,
           offertory_sentence_id,
           proper_overrides,
-          service_option_values
-        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          service_option_values, planning_metadata
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             service_id,
@@ -69,6 +69,7 @@ def service_insert_statement(service_id, payload):
             serialized["offertory_sentence_id"],
             serialized["proper_overrides"],
             serialized["service_option_values"],
+            dump_json_value(payload.get("planning_metadata")),
         ),
     )
 
@@ -116,6 +117,7 @@ def load_service_payload(db, service_id, user_id=None):
     query = """
         select
           services.revision,
+          services.planning_metadata,
           services.user_id,
           services.title,
           services.rite,

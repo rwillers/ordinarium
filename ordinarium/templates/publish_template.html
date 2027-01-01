@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/planning_defaults.css') }}">
+{% from '_planning_zones.html' import zone_label %}
+<div id="page" class="planning-form">
+    <nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → <a href="{{ url_for('main.services',_anchor='templates') }}">Service templates</a></nav>
+    <div class="copy-review">
+        <h2>Review parish default</h2>
+        <p>Members of <strong>{{ parish.name }}</strong> will be able to use <strong>{{ item.name }}</strong> for {{ item.rite }}. {% if old %}It replaces {{ old.name }} as the parish default.{% endif %} Existing services will stay unchanged.</p>
+        <p>Members will see the order of service, which parts to show and your liturgical choices. Your local wording, names in prayers, changes to readings and Planning Center connections stay private.</p>
+        {% set prefs=config.settings %}
+        <dl class="parish-review">
+            {% if prefs.time %}<dt>Service time</dt><dd>{{ prefs.time }}</dd>{% endif %}
+            <dt>Time zone</dt><dd>{{ zone_label(prefs.zone or parish.zone) }}</dd>
+            {% if prefs.location %}<dt>Location or label</dt><dd>{{ prefs.location }}</dd>{% endif %}
+            {% if prefs.export_format %}<dt>Preferred download format</dt><dd>{{ 'Word' if prefs.export_format=='docx' else 'PDF' }}</dd>{% endif %}
+            {% if prefs.pco_service_type_id %}<dt>Planning Center suggestions</dt><dd>Service type{% if prefs.pco_plan_template_id %} and plan template{% endif %} from <a href="{{ url_for('main.template_preferences',template_id=item.id) }}">template preferences</a></dd>{% endif %}
+        </dl>
+        {% if config.custom_rows %}<p>Check the following texts for private information before sharing them.</p>{% endif %}
+        <h3>Included custom texts ({{ config.custom_rows|length }})</h3>
+        {% for row in config.custom_rows %}
+        <section><h4>{{ row.title }}</h4><p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ row.text }}</p></section>
+        {% else %}<p>No custom texts will be shared.</p>{% endfor %}
+        <form method="post" class="plan-custom-actions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="review" value="{{ review }}">
+            <a href="{{ url_for('main.services',_anchor='templates') }}">Cancel</a>
+            <button class="plan-submit primary-action">Publish parish default</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,4 +1,5 @@
 from .infrastructure import DatabaseStatement
+from .planning_time import read_metadata
 from .plan_tokens import parse_json_object, parse_plan_tokens
 from .service_defaults import DEFAULT_RITE
 from .service_store import (
@@ -174,6 +175,12 @@ def configuration_statements(
         if key in fields:
             payload[key] = source[key]
     if new:
+        metadata = read_metadata(payload.get("planning_metadata"))
+        if metadata:
+            metadata["origins"] = {
+                new_token: old_token for old_token, new_token in id_map.items()
+            }
+            payload["planning_metadata"] = metadata
         statements.insert(0, service_insert_statement(target_id, payload))
     else:
         statements.append(service_update_statement(target_id, payload))

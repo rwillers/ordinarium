@@ -3,6 +3,7 @@
 {% from '_dropdown_menu.html' import dropdown_menu, dropdown_item_icon %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/planning_defaults.css') }}">
 
 <div id="page">
 
@@ -70,6 +71,8 @@
 					data-service-title="{{ service.title | e }}"
 					data-service-date="{{ service.service_date or '' }}"
 					data-service-season="{{ service.season or '' }}"
+					data-suggested-type="{{ (service.planning_metadata or {}).get('pco_service_type_id') or '' }}"
+					data-suggested-template="{{ (service.planning_metadata or {}).get('pco_plan_template_id') or '' }}"
 					data-pco-linked="{{ '1' if pco_link else '0' }}"
 					data-pco-service-type-id="{{ pco_link.pco_service_type_id if pco_link else '' }}"
 					data-pco-service-type-name="{{ (pco_link.pco_service_type_name or "") if pco_link else '' }}"
@@ -206,7 +209,7 @@
 		{% endfor %}
 	</details>
 	{% endif %}
-	<div class="share-modal" id="service-add-modal" aria-hidden="true">
+	<div class="share-modal planning-form" id="service-add-modal" aria-hidden="true">
 		<div class="share-modal-backdrop" data-service-add-close></div>
 		<div class="share-modal-card" role="dialog" aria-modal="true" aria-labelledby="service-add-title">
 			<h3 id="service-add-title">Add a service</h3>
@@ -289,7 +292,7 @@
 						{% endfor %}
 					</select>
 				</p>
-				<p class="plan-field" role="group" aria-labelledby="starting-point">
+				<div class="plan-field starting-options" role="group" aria-labelledby="starting-point">
 					<span id="starting-point">Start with</span>
 					<label class="auth-toggle">
 						<input type="radio" name="mode" value="defaults" checked>
@@ -297,22 +300,32 @@
 					</label>
 					<label class="auth-toggle" id="template-choice">
 						<input type="radio" name="mode" value="template">
-						Use saved template
+						Use a saved template
 					</label>
 					<label class="auth-toggle">
 						<input type="radio" name="mode" value="copy"{% if not copy_services %} disabled{% endif %}>
-						Copy from existing service
+						Copy an existing service
 					</label>
-				</p>
+				</div>
 				<label class="plan-field" id="template-field"><span>Template</span>
 					<select name="template_id" disabled required>
 						{% for item in service_templates %}
-						<option value="{{ item.id }}" data-rite="{{ item.rite }}" data-default="{{ item.is_default }}">{{ item.name }}</option>
+						<option value="{{ item.id }}" data-rite="{{ item.rite }}" data-default="{{ item.is_default }}">{{ item.name }}{% if item.parish %} · {{ parish.name }}{% endif %}</option>
 						{% endfor %}
 					</select>
 				</label>
 				<p id="template-multi-help" class="template-hint" hidden>All dates will use this template. Readings and propers follow each date.</p>
-				<div id="service-copy-fields"{% if not copy_services %} style="display: none;"{% endif %}>
+				<input type="hidden" name="template_suggested" id="template-suggested" value="0">
+                <p class="template-hint" role="status" id="zone-warning" hidden></p>
+                <details id="new-schedule" class="schedule-options">
+                    <summary id="schedule-summary">Time, location and downloads
+                        <small aria-live="polite"></small>
+                    </summary>
+                    <p class="template-hint">Leave the time blank to plan by date only. If you set a time, choose a time zone too.</p>
+                    {% with values={} %}{% include '_schedule_fields.html' %}{% endwith %}
+                    <button type="button" class="plan-submit" id="schedule-reset">Reset to defaults</button>
+                </details>
+                <div id="service-copy-fields"{% if not copy_services %} style="display: none;"{% endif %}>
 					<p>
 						<label class="plan-field">
 							<span>Service to copy</span>
@@ -496,6 +509,8 @@
 			serviceRiteSelect.value = button.dataset.rite
 			templateToggle.checked = true
 			templateSelect.value = button.dataset.useTemplate
+            suggested.value='0'
+            fillSchedule()
 			serviceAddToggle.click()
 		})
 	})
@@ -534,17 +549,64 @@
 			if (!confirm('Delete this template? Existing services will be kept.')) event.preventDefault()
 		})
 	})
-	const selectDefaultTemplate = () => {
+	const suggested = document.querySelector('#template-suggested')
+    const schedules = {{ planning_previews|tojson }}
+    const schedule = document.querySelector('#new-schedule')
+    const summary = document.querySelector('#schedule-summary small')
+    const scheduleSources = {Application: 'Ordinarium default', Personal: 'From your settings', Parish: 'From your parish', Template: 'From this template'}
+    const editedSchedule = new Set()
+    const zoneWarning = document.querySelector('#zone-warning')
+    let suggestedTime = ''
+    function showSchedule() {
+        const val = name => schedule.querySelector('[name="'+name+'"]').value
+        const missingZone = !val('zone') && suggestedTime && !editedSchedule.has('time')
+        zoneWarning.hidden = !missingZone
+        zoneWarning.textContent = missingZone ? 'Choose a time zone to use the template time of ' + suggestedTime + '. Otherwise this service will be date only.' : ''
+        summary.textContent = [val('time') || 'Date only', val('zone') && schedule.querySelector('[name="zone"]').selectedOptions[0].text, val('location'), val('export_format') === 'docx' ? 'Word preferred' : 'PDF preferred'].filter(Boolean).join(' · ')
+    }
+    function fillSchedule() {
+        const key = templateToggle.checked ? (suggested.value === '1' ? 'suggested' : templateSelect.value) : 'blank'
+        const preset = schedules[serviceRiteSelect.value]?.[key]
+        if (!preset) return
+        suggestedTime = preset.templateTime || ''
+        schedule.querySelectorAll('[name]').forEach(input => {
+            if (editedSchedule.has(input.name)) return
+            input.value = preset.values[input.name] || ''
+            const label = schedule.querySelector('[data-source="'+input.name+'"]')
+            if (label) label.textContent = scheduleSources[preset.sources[input.name]] || ''
+        })
+        updateTemplateTime()
+        showSchedule()
+    }
+    function updateTemplateTime() {
+        if (!suggestedTime || editedSchedule.has('time')) return
+        const zone = schedule.querySelector('[name="zone"]').value
+        schedule.querySelector('[name="time"]').value = zone ? suggestedTime : ''
+        schedule.querySelector('[data-source="time"]').textContent = zone ? scheduleSources.Template : ''
+    }
+    document.querySelector('#schedule-reset').addEventListener('click', () => editedSchedule.clear())
+    schedule.addEventListener('input', event => {
+        editedSchedule.add(event.target.name)
+        if (event.target.name === 'zone') updateTemplateTime()
+        const label = schedule.querySelector('[data-source="'+event.target.name+'"]')
+        if (label) label.textContent = 'Changed here'
+        showSchedule()
+    })
+    document.querySelector('#schedule-reset').addEventListener('click', fillSchedule)
+    templateSelect.addEventListener('change', () => {suggested.value='0'; fillSchedule()})
+    const selectDefaultTemplate = () => {
 		const preferred = Array.from(templateSelect.options).find(option =>
 			option.dataset.rite === serviceRiteSelect.value && option.dataset.default === '1')
 		if (preferred && !serviceCopyToggle.checked) {
-			templateSelect.value = preferred.value
+			suggested.value='1'
+            templateSelect.value = preferred.value
 			templateToggle.checked = true
 		} else if (templateToggle.checked) {
 			document.querySelector('input[name="mode"][value="defaults"]').checked = true
 		}
 	}
 	selectDefaultTemplate()
+    fillSchedule()
 	serviceRiteSelect.addEventListener('change', selectDefaultTemplate)
 	const updateServiceCopyMode = () => {
 		const matches = Array.from(templateSelect.options).filter(option => {
@@ -1176,6 +1238,7 @@
 		if (statusNode) {
 			statusNode.textContent = 'Loading templates...'
 		}
+		row.dataset.loadingTemplates = serviceTypeId
 		try {
 			let templates = []
 			if (!forceRefresh && batchTemplateCache.has(cacheKey)) {
@@ -1189,10 +1252,12 @@
 				templates = Array.isArray(payload.templates) ? payload.templates : []
 				batchTemplateCache.set(cacheKey, templates)
 			}
+			if (serviceTypeSelect.value !== serviceTypeId || row.querySelector('[data-batch-mode]').value !== 'create_new') return
+			const suggested = serviceTypeId === row.dataset.suggestedType && row.dataset.suggestedTemplate
 			if (!templates.length) {
 				templateSelect.innerHTML = '<option value="">No template found</option>'
 				if (statusNode) {
-					statusNode.textContent = ''
+					statusNode.textContent = suggested ? 'The saved template is unavailable.' : ''
 				}
 				return
 			}
@@ -1203,13 +1268,19 @@
 				option.textContent = template.name || 'Untitled template'
 				templateSelect.appendChild(option)
 			})
-			if (statusNode) {
+			if (suggested) {
+				const available = templates.some(item => String(item.id) === suggested)
+				if (available) templateSelect.value = suggested
+				statusNode.textContent = available ? 'Suggested by this service.' : 'The saved template is unavailable.'
+			} else if (statusNode) {
 				statusNode.textContent = ''
 			}
 		} catch (error) {
-			if (statusNode) {
+			if (statusNode && serviceTypeSelect.value === serviceTypeId) {
 				statusNode.textContent = error?.message || 'Unable to load templates.'
 			}
+		} finally {
+			if (row.dataset.loadingTemplates === serviceTypeId) delete row.dataset.loadingTemplates
 		}
 	}
 
@@ -1247,7 +1318,7 @@
 			if (usesServiceType) {
 				if (linked && !serviceTypeSelect.value && linkedServiceTypeId) {
 					serviceTypeSelect.value = linkedServiceTypeId
-				} else {
+				} else if (!row.dataset.suggestedType) {
 					chooseDefaultServiceType(serviceTypeSelect)
 				}
 			}
@@ -1362,6 +1433,12 @@
 					clone.dataset.pcoServiceTypeName || clone.dataset.pcoServiceTypeId || ''
 				)
 				chooseDefaultServiceType(serviceTypeSelect, clone.dataset.pcoServiceTypeId || '')
+			} else if (sourceRow.dataset.suggestedType) {
+				clone.dataset.suggestedType = sourceRow.dataset.suggestedType
+				clone.dataset.suggestedTemplate = sourceRow.dataset.suggestedTemplate
+				const available = Array.from(serviceTypeSelect.options).some(option => option.value === clone.dataset.suggestedType)
+				if (available) serviceTypeSelect.value = clone.dataset.suggestedType
+				else serviceTypeSelect.options[0].textContent = 'Saved service type unavailable. Choose another.'
 			} else {
 				chooseDefaultServiceType(serviceTypeSelect)
 			}
@@ -1511,6 +1588,9 @@
 			}
 			if ((mode === 'link_existing' || mode === 'create_new') && !serviceTypeId) {
 				return { rows: [], error: 'Choose a service type for each row that links or creates a plan.' }
+			}
+			if (mode === 'create_new' && row.dataset.loadingTemplates) {
+				return { rows: [], error: 'Wait for Planning Center templates to load before reviewing.' }
 			}
 			if (mode === 'link_existing' && !planId) {
 				return { rows: [], error: 'Choose a plan for each row that uses an existing plan.' }
@@ -1738,6 +1818,7 @@
 			} else if (url.searchParams.get('mode') === 'copy' && serviceCopySelect.options.length) {
 				if (!filterCopyOptions()) serviceRiteSelect.value = serviceCopySelect.options[0].dataset.rite
 				serviceCopyToggle.checked = true
+                fillSchedule()
 			}
 			for (const key of ['add', 'date', 'mode']) url.searchParams.delete(key)
 			history.replaceState(history.state, '', url)
@@ -1760,11 +1841,11 @@
 	})
 
 	serviceAddModes.forEach((mode) => {
-		mode.addEventListener('change', updateServiceCopyMode)
+		mode.addEventListener('change', () => {suggested.value='0'; updateServiceCopyMode(); fillSchedule()})
 	})
 
 	if (serviceRiteSelect) {
-		serviceRiteSelect.addEventListener('change', updateServiceCopyMode)
+		serviceRiteSelect.addEventListener('change', () => {updateServiceCopyMode(); fillSchedule()})
 	}
 
 	if (serviceDateInput) {

@@ -1,0 +1,40 @@
+{% from '_planning_zones.html' import zone_select %}
+<div class="schedule-fields">
+    <label class="plan-field">
+        <span>Service time</span>
+        <input type="time" name="time" value="{{ values.time or '' }}">
+        <small data-source="time"></small>
+    </label>
+    <label class="plan-field">
+        <span>Time zone</span>
+        {{ zone_select('zone', values.zone, empty='Use my usual time zone' if editing_template else 'Choose a time zone') }}
+        <small data-source="zone"></small>
+    </label>
+    <label class="plan-field">
+        <span>Location or label</span>
+        <input type="text" name="location" maxlength="100" placeholder="Chapel or early service" value="{{ values.location or '' }}">
+        <small data-source="location"></small>
+    </label>
+    <label class="plan-field">
+        <span>Preferred download format</span>
+        <select name="export_format">
+            {% if editing_template %}<option value="">Use my usual format</option>{% endif %}
+            <option value="pdf" {% if values.export_format=='pdf' %}selected{% endif %}>PDF</option>
+            <option value="docx" {% if values.export_format=='docx' %}selected{% endif %}>Word</option>
+        </select>
+        <small data-source="export_format"></small>
+    </label>
+</div>
+{% if not editing_template %}
+<details class="clock-choice" {% if values.fold is defined or error %}open{% endif %}>
+    <summary>When the clocks go back</summary>
+    <label class="plan-field">
+        <span>If your service time happens twice that day, which time should we use?</span>
+        <select name="fold">
+            <option value="">Ask me on that date</option>
+            <option value="0" {% if values.fold|string=='0' %}selected{% endif %}>Earlier, before the clocks change</option>
+            <option value="1" {% if values.fold|string=='1' %}selected{% endif %}>Later, after the clocks change</option>
+        </select>
+    </label>
+</details>
+{% endif %}

@@ -43,12 +43,12 @@ def planning_context(db, user_id, today, sunday):
     rows = db.fetch_all(
         """
         with upcoming as (
-            select id, title, season, service_date, rite, observance_handle, updated_at
+            select id, title, season, service_date, rite, planning_metadata, observance_handle, updated_at
             from services where user_id=? and service_date >= ?
         )
         select * from upcoming where service_date=? or id in (
-            select id from upcoming order by service_date, id limit 3
-        ) order by service_date, id
+            select id from upcoming order by service_date, json_extract(planning_metadata,'$.time'), id limit 3
+        ) order by service_date, json_extract(planning_metadata,'$.time'), id
         """,
         (user_id, today.isoformat(), sunday.isoformat()),
     )

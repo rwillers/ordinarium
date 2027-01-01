@@ -7,6 +7,7 @@ from flask import flash, g, jsonify, redirect, render_template, request, url_for
 
 from .auth_session import login_required
 from .plan_context import build_plan_context
+from .planning_time import read_metadata
 from .service_defaults import DEFAULT_RITE, OFFERTORY_DEFAULT_PREFIX
 from .db import get_database_gateway
 from .error_pages import render_error
@@ -25,6 +26,7 @@ FIELDS = (
     "offertory_sentence_id",
     "service_option_values",
     "revision",
+    "planning_metadata",
 )
 CUSTOM = ("id", "title", "text", "created_at", "stable_token")
 
@@ -160,12 +162,17 @@ def history_response(db, owner, service_id, revision):
     history = history_context(db, owner, service_id)
     # A second editor may have saved between the batch and the readback.
     current = db.fetch_one(
-        "select revision from services where id=? and user_id=?", (service_id, owner)
+        "select revision, planning_metadata from services where id=? and user_id=?",
+        (service_id, owner),
     )
     if not current or current["revision"] != revision:
         raise ServiceConflict
     g.saved_revision = revision
+    schedule = read_metadata(current["planning_metadata"])
     return jsonify(
+        schedule={
+            k: schedule.get(k) for k in ("time", "zone", "fold", "export_format")
+        },
         ok=True,
         rows=render_template("_service_rows.html", **context),
         observance=render_template("_service_observance.html", **context),
@@ -231,7 +238,7 @@ def register_history_routes(bp):
                 "redo" if action == "undo" else "undo",
                 action == "restore",
             )
-            columns = [key for key in FIELDS if key != "revision"]
+            columns = [key for key in FIELDS if key != "revision" and key in snapshot]
             assignments = ",".join(f"{key}=?" for key in columns)
             statements.append(
                 SQL(
