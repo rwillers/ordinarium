@@ -1,3 +1,4 @@
+import pytest
 import json
 import re
 
@@ -321,3 +322,116 @@ def test_apply_template_reviews_multiple_services_before_updating(
     with client.session_transaction() as session:
         session["_user_id"] = str(other)
     assert client.post(path, data={**data, "service_ids": [105]}).status_code == 404
+
+
+@pytest.mark.parametrize("template", [False, True])
+def test_bulk_race(app, auth_client, service_factory, monkeypatch, template):
+    from ordinarium.infrastructure import SQLiteGateway
+
+    client, owner = auth_client
+    service_factory(owner, 101, service_date="2099-01-04", text_order="[68,69]")
+    for sid in range(102, 127):
+        service_factory(owner, sid, service_date="2099-01-11", text_order="[69,68]")
+    data = {"service_ids": list(range(102, 127))}
+    path = "/service/101/copy-elements"
+    if template:
+        client.post("/services/templates", data={"name": "Morning", "source_id": 101})
+        path = "/services/apply-template"
+        with app.app_context():
+            data["template_id"] = (
+                get_db().execute("select id from service_templates").fetchone()[0]
+            )
+    data["revision"] = revision(client.post(path, data=data))
+    original = SQLiteGateway.batch
+
+    def inject_change(self, statements):
+        if (
+            "insert into service_history" in statements[0].sql
+            and statements[0].params[1] == 114
+        ):
+            self.execute("update services set revision=1 where id=114")
+        return original(self, statements)
+
+    monkeypatch.setattr(SQLiteGateway, "batch", inject_change)
+    response = client.post(path, data=data)
+    assert response.status_code == 409
+    assert "12 of 25 services updated" in response.text
+    assert "Changed elsewhere (1)" in response.text
+    assert "Not applied (11)" in response.text
+    assert "Not attempted (1)" in response.text
+    assert 'name="revision"' not in response.text
+    unresolved = re.findall(r'name="service_ids" value="(\d+)"', response.text)
+    assert list(map(int, unresolved)) == list(range(114, 127))
+    assert (
+        'name="template_id"' in response.text
+        if template
+        else 'name="fields" value="custom"' in response.text
+    )
+    with app.app_context():
+        db = get_db()
+        assert (
+            db.execute(
+                "select count(*) from service_history where kind='undo'"
+            ).fetchone()[0]
+            == 12
+        )
+        db.execute(
+            "update services set text_order='[70]', revision=revision+1 where id=102"
+        )
+        db.commit()
+    del data["revision"]
+    data["service_ids"] = unresolved
+    preview = client.post(path, data=data)
+    assert "Apply to 13 services" in preview.text
+    data["revision"] = revision(preview)
+    assert client.post(path, data=data).status_code == 302
+    with app.app_context():
+        db = get_db()
+        assert (
+            db.execute("select text_order from services where id=102").fetchone()[0]
+            == "[70]"
+        )
+        assert db.execute(
+            "select count(distinct service_id),count(*) from service_history where kind='undo'"
+        ).fetchone()[:] == (25, 25)
+
+
+@pytest.mark.parametrize("committed", [False, True, None])
+def test_copy_bridge_error(app, auth_client, service_factory, monkeypatch, committed):
+    from ordinarium.infrastructure import SQLiteGateway
+
+    client, owner = auth_client
+    for sid in [101, 102]:
+        service_factory(owner, sid, service_date="2099-01-04")
+    data = {"service_ids": ["102"], "fields": ["enabled"]}
+    path = "/service/101/copy-elements"
+    data["revision"] = revision(client.post(path, data=data))
+    original = SQLiteGateway.batch
+
+    def interrupted(self, statements):
+        if committed:
+            original(self, statements)
+        raise TimeoutError()
+
+    if committed is None:
+        lookup = SQLiteGateway.fetch_one
+
+        def offline(self, sql, params=()):
+            if "kind='undo' and label=?" in sql:
+                raise TimeoutError()
+            return lookup(self, sql, params)
+
+        monkeypatch.setattr(SQLiteGateway, "fetch_one", offline)
+    monkeypatch.setattr(SQLiteGateway, "batch", interrupted)
+    response = client.post(path, data=data)
+    if committed is None:
+        assert response.status_code == 503
+        assert "0 of 1 service confirmed updated" in response.text
+        assert 'href="/service/102"' in response.text
+        assert 'name="service_ids"' not in response.text
+    elif committed:
+        assert response.status_code == 302
+    else:
+        assert response.status_code == 503
+        assert 'name="fields" value="enabled"' in response.text
+        assert "Review 1 remaining service" in response.text

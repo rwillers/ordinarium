@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% set page_layout = 'workspace' %}
+{% block title %}Update interrupted · Ordinarium{% endblock %}
+{% macro dates(group, link=false) %}
+	<ul>
+	{% for target in group %}
+		<li>
+			{% if link %}<a href="{{ url_for('main.service', service_id=target.id) }}">{% endif %}
+			{{ target.display.display_date }} · {{ target.display.title }} (#{{ target.id }})
+			{% if link %}</a>{% endif %}
+		</li>
+	{% endfor %}
+	</ul>
+{% endmacro %}
+{% block content %}
+<div id="page">
+	<div class="copy-review">
+		<h2 tabindex="-1" autofocus>Update interrupted</h2>
+		<p role="alert" class="review-warning">{{ completed|length }} of {{ total }} service{{ "s" if total != 1 }} {% if "Unconfirmed" in statuses %}confirmed {% endif %}updated from {{ source_name }}.</p>
+		{% if completed %}
+		<details>
+			<summary>Updated ({{ completed|length }})</summary>
+			{{ dates(completed) }}
+			<p>Use Undo in each updated service to reverse the change.</p>
+		</details>
+		{% endif %}
+		{% for status, group in statuses.items() %}
+		<section class="review-target">
+			<h3>{{ status }} ({{ group|length }})</h3>
+			<div>
+				{% if status == 'Unconfirmed' %}Check {{ 'this service' if group|length == 1 else 'these services individually' }} before trying again. {% if retry %}The review below excludes {{ 'it' if group|length == 1 else 'them' }}.{% endif %}
+				{% elif status == 'No longer eligible' %}Check Services for changes to the date, rite or availability.
+				{% elif status == 'Changed elsewhere' %}Review the latest changes before applying again.
+				{% endif %}
+				{{ dates(group, status == 'Unconfirmed') }}
+			</div>
+		</section>
+		{% endfor %}
+		<form method="post" class="review-actions" action="{{ url_for('main.apply_service_template') if template_id else url_for('main.service_copy_elements', service_id=service_id) }}">
+			<a class="plan-submit" href="{{ url_for('main.services') }}">Back to services</a>
+			{% if retry %}
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+			{% if template_id %}<input type="hidden" name="template_id" value="{{ template_id }}">{% endif %}
+			{% for key in fields %}<input type="hidden" name="fields" value="{{ key }}">{% endfor %}
+			{% for target in retry %}<input type="hidden" name="service_ids" value="{{ target.id }}">{% endfor %}
+			<button class="plan-submit primary-action" type="submit">Review {{ retry|length }} remaining service{{ 's' if retry|length != 1 }}</button>
+			{% endif %}
+		</form>
+	</div>
+</div>
+{% endblock %}
