@@ -39,6 +39,10 @@ def test_search_and_reuse(app, auth_client, service_factory, user_factory):
     assert item["source"] == "Old Sunday" and "By Alice" in item["excerpt"]
     for ref in ("Jn 3:16", "John (3:16-18)"):
         assert search(q=ref, kind="reading")[0]["value"] == "John (3:16–18)"
+    for ref in ("Jn 3:1", "John 3:1", "John 3:16-1", "1 John 3:16"):
+        assert not search(q=ref, kind="reading")
+    for ref in ("John 3", "Jn. 3.16", "John 3:16"):
+        assert search(q=ref, kind="reading")[0]["value"] == "John (3:16–18)"
     assert search(q="Almighty God")
     assert search(kind="collect_of_the_day")[0]["value"]
     assert search(kind="proper_preface")[0]["value"]

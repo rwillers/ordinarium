@@ -36,6 +36,7 @@ def _plain(text):
 def _citation(text):
     if len(text) > 200:
         return None
+    text = re.sub(r"(?<=\d)\.(?=\d)", ":", text)
     book, verses = _parse_lesson_reference_text(text.replace(".", " ").strip())
     if not book:
         return None
@@ -54,11 +55,15 @@ def _citation(text):
 def _excerpt(text, query, citation):
     body = _plain(text)
     index = body.casefold().find(query.casefold())
-    if index < 0 and citation:
+    if citation and (search := _citation(query)):
         ref = _citation(citation)
-        search = _citation(query)
-        if ref and search and ref[0] == search[0] and ref[1].startswith(search[1]):
-            return citation
+        if ref:
+            # Resolve references before plain substring matches. John 3:1
+            # is neither John 3:16 nor 1 John 3:1, even with full book names.
+            if ref[0] != search[0] or not ref[1].startswith(search[1]):
+                return None
+            suffix = ref[1][len(search[1]) :]
+            return citation if not suffix or suffix[0] in ":,-" else None
     if index < 0:
         return None
     start = max(0, index - 55)
