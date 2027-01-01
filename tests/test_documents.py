@@ -51,7 +51,10 @@ def test_doc_defaults(app, auth_client, service_factory, user_factory):
         ("personal", dict(font="Georgia", size="16")),
         ("template:x", dict(size="18")),
     ]:
-        assert client.post(PREFS + "?scope=" + scope, data=values).status_code == 302
+        result = client.post(PREFS + "?scope=" + scope + "&extra=unused", data=values)
+        assert result.status_code == 302
+        expected = PREFS if scope == "personal" else PREFS + "?scope=" + scope
+        assert result.location == expected
     with app.app_context():
         values = layout_for(get_database_gateway(), owner, 731)
         assert (
