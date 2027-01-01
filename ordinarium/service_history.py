@@ -303,7 +303,10 @@ def register_history_routes(bp):
             ]
         )
         if not restored.rows:
-            return render_error("Deleted service not found.", 404)
+            return render_error(
+                "This service is no longer available to restore. It may already have been restored or expired. Check Services.",
+                404,
+            )
         service_id = restored.rows[0]["id"]
         flash(
             "Service restored. Sharing and Planning Center links remain disconnected.",
