@@ -2873,8 +2873,33 @@ div#page.home {
 		.home-links { gap: 12px 18px; }
 	}
 }
+@media screen {
+	main > .liturgy-nav {
+		max-width: 680px;
+		margin: 12px auto 0;
+		padding-bottom: 8px;
+		border-bottom: 1px solid var(--rule);
+		gap: 0 18px;
+	}
+	main > .liturgy-nav > * {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		min-width: 44px;
+	}
+	main > .liturgy-nav a {
+		color: var(--wine);
+		text-underline-offset: 3px;
+	}
+}
+@media screen and (max-width: 359px) {
+	main > .liturgy-nav {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
 @media print {
-	.sample-links { display: none; }
+	.sample-links, .liturgy-nav { display: none; }
 }
 
 /* Service templates and copy review */
