@@ -3,6 +3,8 @@
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/date_review.css') }}">
 <div id="page" class="date-planning">
+{% from '_planning_zones.html' import zone_select, zone_label %}
+<template id="review-zones">{{ zone_select('zone', '') }}</template>
 {% from '_planning_nav.html' import planning_nav %}
 {{ planning_nav('Add service') }}
 <h2>Review dates</h2>
@@ -18,7 +20,7 @@
 <section id="date-{{ i }}" class="review-row" tabindex="-1">
 <div class="review-heading">
 <h3><time datetime="{{ row.day.isoformat() }}">{{ row.day|full_date }}</time>
-{% if row.meta.time or row.meta.location %}<small>{{ row.meta.time }} {{ row.meta.zone|replace('_',' ') }}{% if row.meta.location %} · {{ row.meta.location }}{% endif %}</small>{% endif %}</h3>
+{% if row.meta.time or row.meta.location %}<small>{% if row.meta.time %}{{ row.meta.time }} {{ zone_label(row.meta.zone) }}{% if row.meta.location %} · {% endif %}{% endif %}{{ row.meta.location }}</small>{% endif %}</h3>
 {% if row.done %}<a href="{{ url_for('main.service',service_id=row.done) }}">Created · View service</a>
 {% else %}
 <label>Action <select name="action_{{ i }}" data-action>{% if row.existing %}<option value="another">Add another</option>{% else %}<option value="create">Create</option>{% endif %}<option value="skip" {% if row.skip %}selected{% endif %}>Skip</option></select></label>
@@ -55,7 +57,11 @@
 <details {% if row.errors %}open{% endif %}><summary>Edit this service</summary>
 <div class="review-fields">
 <label>Local time <input type="time" name="time_{{ i }}" value="{{ row.meta.time }}"></label>
-<label>Time zone <input name="zone_{{ i }}" value="{{ row.meta.zone }}" placeholder="America/New_York"></label>
+<label>Time zone
+    <select name="zone_{{ i }}" data-zone>
+        <option value="{{ row.meta.zone }}">{{ zone_label(row.meta.zone) or 'Choose a time zone' }}</option>
+    </select>
+</label>
 <label>Location or label <input name="location_{{ i }}" maxlength="100" value="{{ row.meta.location }}"></label>
 {% if 'fold' in row.meta or 'occurs twice' in row.errors|join %}
 <label>Repeated time <select name="fold_{{ i }}"><option value="">Select occurrence</option>{% for n in [0,1] %}<option value="{{ n }}" {% if row.meta.fold==n %}selected{% endif %}>{{ ['First','Second'][n] }} {{ row.meta.time }} {{ row.offsets[n] }}</option>{% endfor %}</select></label>
@@ -76,6 +82,20 @@
 </div>
 <script>
 document.getElementById(location.hash.slice(1))?.focus()
+// A season can have 100 rows. Populate the full list only when editing.
+for (const select of document.querySelectorAll('[data-zone]')) {
+    const editor = select.closest('details')
+    function populate() {
+        if (!editor.open) return
+        const selected = select.value
+        const options = document.getElementById('review-zones').content.querySelector('select')
+        select.replaceChildren(...options.cloneNode(true).children)
+        select.value = selected
+        editor.removeEventListener('toggle', populate)
+    }
+    editor.addEventListener('toggle', populate)
+    populate()
+}
 const actions = [...document.querySelectorAll('[data-action]')]
 document.querySelector('.date-planning form').addEventListener('change', event => {
  const count = actions.filter(item => item.value !== 'skip').length
