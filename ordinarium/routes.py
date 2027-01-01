@@ -8,6 +8,7 @@ from .integrations_routes import register_integration_routes
 from .login_routes import register_login_routes
 from .page_routes import register_page_routes
 from .password_reset_routes import register_password_reset_routes
+from .service_comparison import register_service_comparison
 from .service_pco_routes import register_service_pco_routes
 from .service_routes import register_service_routes
 from .settings_routes import register_settings_routes
@@ -30,5 +31,6 @@ register_integration_routes(bp)
 register_text_routes(bp)
 register_page_routes(bp)
 register_text_library(bp)
+register_service_comparison(bp)
 
 __all__ = ["bp", "create_password_reset_token"]

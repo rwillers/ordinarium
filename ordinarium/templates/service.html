@@ -25,6 +25,7 @@
                         {% endfor %}
                         <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_schedule', service_id=service_id) }}">Schedule and export preferences</a>
 						<button class="dropdown-menu-item" role="menuitem" type="button" data-share-url="{{ url_for('main.service_share', service_id=service_id) }}"{% if not can_share %} style="display: none;"{% endif %}>Share service link</button>
+						<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.compare_services', service_id=service_id) }}">Compare with template</a>
 						<button class="dropdown-menu-item" role="menuitem" type="button" data-service-copy-open{% if not copy_target_services %} disabled title="No eligible future services."{% endif %}>Copy elements to...</button>
 						{% if pco_connected %}
 						<button class="dropdown-menu-item" role="menuitem" type="button" id="pco-action">Planning Center</button>

@@ -26,6 +26,7 @@ def load_service_copy_source(db, source_id, user_id):
           lesson_overrides,
           offertory_sentence_id,
           proper_overrides,
+          json_extract(planning_metadata, '$.origins') as custom_origins,
           service_option_values
         from services
         where id=? and user_id=? limit 1
@@ -176,9 +177,13 @@ def configuration_statements(
             payload[key] = source[key]
     if new:
         metadata = read_metadata(payload.get("planning_metadata"))
-        if metadata:
+        if metadata or id_map:
+            # Preserve lineage through repeated service copies while leaving the
+            # source schedule and template snapshot on the source service.
+            origins = read_metadata(source["service"].get("custom_origins"))
             metadata["origins"] = {
-                new_token: old_token for old_token, new_token in id_map.items()
+                new_token: origins.get(old_token, old_token)
+                for old_token, new_token in id_map.items()
             }
             payload["planning_metadata"] = metadata
         statements.insert(0, service_insert_statement(target_id, payload))

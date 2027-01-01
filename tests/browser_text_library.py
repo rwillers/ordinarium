@@ -138,3 +138,25 @@ def test_reuse_and_undo_in_existing_pickers(planner, kind, heading):
     expect(row).to_have_attribute(attr, selected)
     page.get_by_role("button", name="Undo", exact=True).click()
     expect(row).to_have_attribute(attr, "")
+
+
+def test_compare_mobile_and_desktop(planner):
+    page = planner
+    page.goto("/services")
+    page.get_by_role("link", name="Compare services", exact=True).click()
+    page.locator("[name=service_id]").select_option("102")
+    page.locator("[name=against]").select_option("service:101")
+    page.get_by_role("button", name="Compare", exact=True).click()
+    expect(page.get_by_text("Gospel override", exact=True)).to_be_visible()
+    expect(page.get_by_text("Dinner · Unmatched", exact=True).first).to_be_visible()
+    for width in [390, 768, 1100]:
+        page.set_viewport_size({"width": width, "height": 820})
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= window.innerWidth"
+        )
+    page.get_by_role("link", name="Return to service").click()
+    page.get_by_role("button", name="Service actions", exact=True).click()
+    page.get_by_role("menuitem", name="Compare with template").click()
+    expect(
+        page.get_by_text("This service has no original template", exact=False)
+    ).to_be_visible()
