@@ -26,5 +26,5 @@
 			{{ title }} &mdash; {{ rite }}
 			{% if service_title %}<br>{{ service_title }}{% endif %}
 			{% if service_date_display %}({{ service_date_display }}){% endif %}
-			{% if publication %}<br>{{ publication }} · Updated {{ generated_at_display }}{% elif generated_at_display %}<br>Generated as of {{ generated_at_display }}{% endif %}
+			{% if publication %}<br>{{ publication }} · {{ 'Last change detected' if live_change else 'Updated' }} {{ generated_at_display }}{% elif generated_at_display %}<br>Generated as of {{ generated_at_display }}{% endif %}
 		</p>

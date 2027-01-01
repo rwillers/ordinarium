@@ -25,6 +25,7 @@
 	<span id="plan-save-error" role="alert"></span>
 	<button class="plan-submit" id="retry-save" type="button">Retry save</button>
 	<a class="plan-submit" id="reload-service" href="{{ url_for('main.service',service_id=service_id) }}" hidden>Reload latest</a>
+	<a data-manage-links target="_blank" rel="noopener" href="{{ url_for('main.manage_links', service_id=service_id) }}">Manage links in a new tab</a>
 </div>
 <dialog class="template-dialog share-modal-card" id="versions" aria-labelledby="versions-heading">
 	<div class="versions-header">

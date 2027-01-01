@@ -23,7 +23,7 @@
 {% endif %}
 {% if publication %}
 <link rel="stylesheet" href="{{ url_for('static',filename='styles/publication.css') }}">
-<p class="publication-status"><strong>{{ publication }}</strong> · Updated {{ generated_at_display }}</p>
+<p class="publication-status"><strong>{{ publication }}</strong> · {{ 'Last change detected' if live_change else 'Updated' }} {{ generated_at_display }}</p>
 {% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/offline.css') }}">
 {% if reader_key %}<link rel="stylesheet" href="{{ url_for('static', filename='styles/worship.css') }}">{% endif %}

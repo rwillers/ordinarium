@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% macro controls(item) %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="id" value="{{ item.id }}">
+<input type="hidden" name="token" value="{{ item.share_uuid }}">
+<input type="hidden" name="generation" value="{{ item.generation }}">
+<input type="hidden" name="zone" value="{{ zone }}">
+{% endmacro %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/publication.css') }}">
+<script defer src="{{ url_for('static',filename='scripts/publication.js') }}"></script>
+<div class="publication" id="page">
+<nav aria-label="Breadcrumb"><a href="{{ url_for('main.service',service_id=service_id) }}">Plan</a> → <a href="{{ url_for('main.publish_service',service_id=service_id) }}">Share and publish</a> → Manage links</nav>
+<h1>Manage links</h1>
+<p>{{ service.title or service.service_date|full_date }}</p>
+{% if error %}<p role="alert" tabindex="-1" autofocus>{% if request.form.password %}{{ error }} Re-enter the password before saving.{% else %}{{ error }}{% endif %}</p>{% endif %}
+{% for link in links %}
+{% set failed = error and request.form.generation == link.generation|string and request.form.token == link.share_uuid and request.form.id == link.id and request.form.action == 'update' %}
+<article id="link-{{ link.id }}" tabindex="-1">
+<h2>{{ link.label or ('Fixed version' if link.edition_id else 'Live link') }}</h2>
+<p>{{ 'Fixed version' if link.edition_id else 'Live · follows edits' }} · Created {{ publication_time(link.created_at,zone) }}</p>
+<p>{{ 'Password required' if link.protected else 'Anyone with the link' }}{% if link.expires_at %} · {{ 'Expired' if link.expired else 'Expires' }} {{ publication_time(link.expires_at,zone) }}{% else %} · No expiry{% endif %}</p>
+{% if not link.expired %}
+{% set url=url_for('main.shared_text',share_uuid=link.share_uuid,_external=True) %}
+<div class="pub-tools"><input readonly aria-label="Service sharing link" value="{{ url }}">
+<button type="button" class="plan-submit" data-copy-link>Copy link</button>
+<a href="{{ url }}">Open link</a></div>
+<small role="status"></small>
+<details>
+<summary>QR code</summary>
+<img loading="lazy" class="pub-qr" src="{{ url_for('main.share_qr',service_id=service_id,key=link.id) }}" alt="QR code for this service link">
+<a href="{{ url_for('main.share_qr',service_id=service_id,key=link.id,download=1) }}">Download QR code (PNG)</a>
+<p>Scan the printed code before distributing it.{% if link.protected %} Give readers the password separately.{% endif %}</p>
+</details>
+{% endif %}
+<details {% if failed %}open{% endif %}>
+<summary>Link name, password and expiry</summary>
+<form method="post" class="pub-settings">
+{{ controls(link) }}
+<label>Private name<input name="label" maxlength="80" value="{{ request.form.label if failed else link.label }}"></label>
+<label>{{ 'New password' if link.protected else 'Password (optional)' }}<input name="password" type="password" {% if failed and request.form.password %}required{% endif %} minlength="8" maxlength="128" autocomplete="new-password"></label>
+<small>Use 8 to 128 characters.{% if link.protected %} Leave blank to keep the current password.{% endif %}</small>
+{% if link.protected %}<label class="pub-check"><input type="checkbox" name="remove_password">Remove password protection</label>{% endif %}
+<label>Expiry · {{ zone }}<input type="datetime-local" name="expires_at" value="{{ request.form.expires_at if failed else link.expiry|default('') }}"></label>
+<small>Clear the date and time for no expiry.</small>
+{% if failed or link.fold is defined %}
+<label>When clocks go back<select name="fold"><option value="">Choose if needed</option>
+{% for n in (0,1) %}<option value="{{ n }}" {% if link.fold==n %}selected{% endif %}>{{ 'Earlier' if n==0 else 'Later' }} occurrence</option>{% endfor %}</select></label>
+{% endif %}
+<p>Saving settings ends unlocked sessions for this link.</p>
+<button class="plan-submit primary-action" name="action" value="update">Save link settings</button>
+</form>
+</details>
+{% if not link.expired %}
+<details>
+<summary>Create another link</summary>
+<form method="post">
+{{ controls(link) }}
+<input type="hidden" name="request_id" value="{{ link.request_id }}">
+<p>Share the same {{ 'fixed version' if link.edition_id else 'live service' }} with the same password and expiry settings. You can then change each link separately.</p>
+<button class="plan-submit" name="action" value="duplicate">Create another link</button>
+</form>
+</details>
+{% endif %}
+<details>
+<summary>Regenerate or revoke</summary>
+<form method="post">
+{{ controls(link) }}
+<p>Regenerating keeps the settings and creates a new address. Revoking ends access. Neither action affects other links.</p>
+<label class="pub-check"><input name="confirm" type="checkbox" required> Stop this link and its printed QR codes from working.</label>
+<div class="pub-tools">
+{% if not link.expired %}<button name="action" value="rotate" class="plan-submit">Regenerate link</button>{% endif %}
+<button name="action" value="revoke" class="plan-submit">Revoke link</button>
+</div>
+</form>
+</details>
+</article>
+{% else %}
+<p>No links are active. <a href="{{ url_for('main.publish_service',service_id=service_id) }}">Share and publish</a></p>
+{% endfor %}
+</div>
+{% endblock %}

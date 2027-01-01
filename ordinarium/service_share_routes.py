@@ -102,6 +102,14 @@ def register_service_share_routes(bp):
         share = get_or_create_service_share(service_id, g.user["id"])
         if not share:
             return render_error("Service not found.", 404)
+        if share.get("expired"):
+            return (
+                jsonify(
+                    error="The live link expired. Change its expiry or revoke it in Manage links.",
+                    manage_url=url_for("main.manage_links", service_id=service_id),
+                ),
+                409,
+            )
         share_uuid = share["share_uuid"]
         share_url = url_for("main.shared_text", share_uuid=share_uuid, _external=True)
         return jsonify(

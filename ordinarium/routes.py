@@ -2,6 +2,7 @@ from flask import Blueprint
 
 from .service_review import register_review
 from .publication_routes import register_publication
+from .link_management import register_links
 from .esv_preview import register_esv
 from .offline import register_offline
 from .account_routes import register_account_routes
@@ -27,6 +28,7 @@ register_esv(bp)
 register_offline(bp)
 register_review(bp)
 register_publication(bp)
+register_links(bp)
 register_login_routes(bp)
 register_password_reset_routes(bp)
 register_account_routes(bp)

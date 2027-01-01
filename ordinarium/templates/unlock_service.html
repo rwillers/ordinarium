@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/publication.css') }}">
+<div class="publication" id="page">
+<h1>Open a shared service</h1>
+<p>Enter the password from the person who shared this link. This browser will remember access for 30 minutes.</p>
+{% if error %}<p role="alert" id="unlock-error">{{ error }}</p>{% endif %}
+<form method="post" class="pub-tools">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Link password<input type="password" name="password" required maxlength="128" autocomplete="current-password"{% if error %} aria-describedby="unlock-error" autofocus{% endif %}></label>
+<button class="plan-submit primary-action">Open service</button>
+</form>
+</div>
+{% endblock %}

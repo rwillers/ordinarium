@@ -12,23 +12,37 @@ def get_or_create_service_share(service_id, user_id):
     if not owner or owner["user_id"] != user_id:
         return None
 
-    existing = gateway.fetch_one(
-        "select share_uuid from service_shares where service_id=? limit 1",
-        (service_id,),
-    )
-    if existing:
+    def current():
+        return gateway.fetch_one(
+            """select share_uuid,coalesce(expires_at<=CURRENT_TIMESTAMP,0) as expired from service_links where service_id=?
+            and default_live=1 and revoked_at is null union all
+            select share_uuid,0 from service_shares where service_id=? limit 1""",
+            (service_id, service_id),
+        )
+
+    def describe(existing):
+        if existing["expired"]:
+            return {"expired": True}
         return {"share_uuid": existing["share_uuid"], "created": False}
+
+    existing = current()
+    if existing:
+        return describe(existing)
 
     share_id = gateway.allocate_id("service_shares")
     share_uuid = str(uuid.uuid4())
-    gateway.execute(
-        """
-        insert into service_shares (id, service_id, share_uuid)
-        values (?, ?, ?)
-        """,
-        (share_id, service_id, share_uuid),
+    created = gateway.execute(
+        """insert into service_shares(id,service_id,share_uuid)
+        select ?,s.id,? from services s where s.id=? and s.user_id=?
+        and not exists(select 1 from service_links where service_id=s.id
+          and default_live=1 and revoked_at is null)
+        on conflict(service_id) do nothing""",
+        (share_id, share_uuid, service_id, user_id),
     )
-    return {"share_uuid": share_uuid, "created": True}
+    if created.changes:
+        return {"share_uuid": share_uuid, "created": True}
+    existing = current()
+    return describe(existing) if existing else None
 
 
 def get_service_id_by_share_uuid(share_uuid):
