@@ -111,12 +111,17 @@ the Flask application to serve and is covered by tests.
 
 ### Active zone control
 
-As of 2026-10-29, the `ordinarium.com` Free zone has one active custom security
+As of 2027-01-01, the `ordinarium.com` Free zone has one active custom security
 rule named `Block impossible application probes` with the Block action:
 
 ```text
-(http.request.uri.path.extension in {"asp" "aspx" "cgi" "jsp" "phar" "php" "phtml"}) or (http.request.uri.path eq "/" and any(url_decode(http.request.uri.args["gf_page"][*])[*] eq "upload"))
+(lower(http.request.uri.path.extension) in {"asp" "aspx" "cgi" "jsp" "phar" "php" "phtml"}) or (http.request.uri.path eq "/" and any(url_decode(http.request.uri.args["gf_page"][*])[*] eq "upload")) or (lower(http.request.uri.path) in {"/wp-json" "/administrator" "/readme.html" "/core/changelog.txt"}) or starts_with(lower(http.request.uri.path), "/wp-json/") or starts_with(lower(http.request.uri.path), "/administrator/") or (lower(url_decode(http.request.uri.path)) in {"/adminer.php" "/wp-admin" "/wp-content" "/wp-includes" "/phpmyadmin" "/vendor/phpunit"}) or starts_with(lower(url_decode(http.request.uri.path)), "/wp-admin/") or starts_with(lower(url_decode(http.request.uri.path)), "/wp-content/") or starts_with(lower(url_decode(http.request.uri.path)), "/wp-includes/") or starts_with(lower(url_decode(http.request.uri.path)), "/phpmyadmin/") or starts_with(lower(url_decode(http.request.uri.path)), "/vendor/phpunit/") or ends_with(lower(url_decode(http.request.uri.path)), "/.env") or (lower(url_decode(http.request.uri.path)) contains "/.env/") or ends_with(lower(url_decode(http.request.uri.path)), "/.git") or (lower(url_decode(http.request.uri.path)) contains "/.git/") or ends_with(lower(url_decode(http.request.uri.path)), "/.hg") or (lower(url_decode(http.request.uri.path)) contains "/.hg/") or ends_with(lower(url_decode(http.request.uri.path)), "/.svn") or (lower(url_decode(http.request.uri.path)) contains "/.svn/") or ends_with(lower(url_decode(http.request.uri.path)), "/.aws") or (lower(url_decode(http.request.uri.path)) contains "/.aws/") or ends_with(lower(url_decode(http.request.uri.path)), "/.ssh") or (lower(url_decode(http.request.uri.path)) contains "/.ssh/") or (lower(url_decode(http.request.uri.path)) contains "/.env.")
 ```
+
+Rule version 5 also covers environment variants, source control, AWS and SSH
+dot paths, WordPress directories, phpMyAdmin, Adminer and PHPUnit. Match
+directory boundaries to preserve similarly named routes. The Worker also
+normalizes repeated slashes before applying its fallback filter.
 
 The dashboard reports one of five custom-rule slots used and no managed WAF
 rules available on the current plan. A live verification returned 403 for the

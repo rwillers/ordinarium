@@ -3,6 +3,7 @@
   "name": "ordinarium-app-staging",
   "main": "src/index.ts",
   "compatibility_date": "2026-07-17",
+  "compatibility_flags": ["enable_request_signal"],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

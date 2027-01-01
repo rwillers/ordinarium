@@ -107,3 +107,43 @@ test("query probe rejection preserves ordinary homepage queries and application 
     );
   }
 });
+
+test("CMS scans stop at the edge without blocking similar application paths", () => {
+  for (const path of [
+    "/wp-json/", "/WP-JSON", "/wp-json/wp/v2", "/administrator/",
+    "/administrator/manifests/files/joomla.xml", "/readme.html",
+    "/core/CHANGELOG.txt", "/%77p-json/",
+  ]) {
+    const response = handleObviousProbe(new Request("https://example.org" + path), "scan");
+    assert.equal(response?.status, 404, path);
+    assert.match(response.headers.get("Cache-Control"), /no-store/);
+  }
+  for (const path of ["/", "/login", "/wp-jsonish", "/administrators", "/core", "/docs/readme.html"]) {
+    assert.equal(probeCategory(path), null, path);
+  }
+});
+
+test("sensitive files and unsupported platform directories stop before routing", () => {
+  for (const path of [
+    "/.env", "/.env.production.local", "/config/.ENV.staging", "/%2Eaws/credentials",
+    "/.ssh", "/home/.ssh/id_rsa", "/.git/config", "/.hg/store", "/.svn/entries",
+    "/WP-ADMIN", "/wp-includes/js/", "/wp-content/uploads/", "/phpMyAdmin",
+    "/vendor/phpunit/", "/ADMINER.PHP",
+  ]) {
+    const request = new Request("https://example.org" + path);
+    const response = handleObviousProbe(request, "probe");
+    assert.equal(response?.status, 404, path);
+    assert.match(response.headers.get("Cache-Control"), /no-store/);
+  }
+});
+
+test("probe boundaries preserve ordinary paths and query strings", () => {
+  for (const path of [
+    "/admin", "/api", "/login", "/health", "/.well-known/security.txt",
+    "/.environment", "/.github", "/.awsome", "/.sshkeys", "/wp-admin-guide",
+    "/wp-contentful", "/phpmyadministrator", "/vendor/phpunit-docs", "/?next=/.env",
+  ]) {
+    const request = new Request("https://example.org" + path);
+    assert.equal(handleObviousProbe(request, "normal"), null, path);
+  }
+});

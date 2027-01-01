@@ -337,7 +337,7 @@ const worker: ExportedHandler<Cloudflare.Env> = {
       headers.set(REQUEST_ID_HEADER, requestId);
       const result = await fetchWebContainer(
         webContainer,
-        new Request(request, { headers }),
+        new Request(request, { headers, signal: request.signal }),
       );
       response = result.response;
       if (result.retryOutcome !== "none") {

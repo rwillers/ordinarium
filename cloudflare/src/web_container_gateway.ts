@@ -66,7 +66,17 @@ export const fetchWebContainer = async (
   const maxAttempts = canRetry ? retryDelaysMs.length + 1 : 1;
   let forceReadinessCheck = false;
 
+  // Only a confirmed client disconnect on a replay-safe read is quiet.
+  // A container AbortError alone can indicate a real upstream failure.
+  const disconnected = () => canRetry && request.signal.aborted;
+  const canceled = (attempts: number): WebContainerResult => ({
+    response: new Response(null, { status: 499 }),
+    retryOutcome: "none",
+    attempts,
+  });
+
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    if (disconnected()) return canceled(attempt - 1);
     let response: Response;
     try {
       response = await container.fetchWithReadiness(
@@ -74,7 +84,8 @@ export const fetchWebContainer = async (
         forceReadinessCheck,
       );
     } catch (error: unknown) {
-      if (!canRetry || request.signal.aborted) {
+      if (disconnected()) return canceled(attempt);
+      if (!canRetry) {
         throw error;
       }
       if (attempt === maxAttempts) {
@@ -85,7 +96,7 @@ export const fetchWebContainer = async (
       continue;
     }
 
-    if (!canRetry || request.signal.aborted) {
+    if (!canRetry) {
       return { response, retryOutcome: "none", attempts: attempt };
     }
     const failure = await transientContainerFailure(response);
@@ -98,6 +109,7 @@ export const fetchWebContainer = async (
     }
 
     await response.body?.cancel();
+    if (disconnected()) return canceled(attempt);
     if (attempt === maxAttempts) {
       return exhaustedResult(attempt);
     }
