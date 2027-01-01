@@ -1,4 +1,6 @@
 from datetime import date, timedelta
+import hashlib
+import json
 
 import pytest
 
@@ -132,3 +134,121 @@ def test_item_marker_reconciles_provider_success_before_link_write(
 
     assert creates == ["create"]
     assert links[0]["pco_item_id"] == "item-1"
+
+
+@pytest.mark.parametrize(
+    "status,step,expected",
+    [("completed", "completed", "new"), ("retry", "plan_created", "old")],
+)
+def test_only_unfinished_legacy_setups_resume(
+    app, user_factory, service_factory, monkeypatch, status, step, expected
+):
+    owner = user_factory()
+    service_id = service_factory(user_id=owner, service_id=913)
+    values = dict(
+        service_type_id="type",
+        service_type_name="Sunday",
+        plan_title="Easter",
+        plan_date="2099-04-12",
+        plan_time="10:00",
+        timezone_offset="0",
+        template_id=None,
+        series_title=None,
+    )
+    legacy_key = hashlib.sha256(
+        json.dumps(
+            dict(user_id=owner, service_id=service_id, **values),
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
+    monkeypatch.setattr(
+        pco_plan_operations, "list_plans_by_title", lambda *_: [{"id": "old"}]
+    )
+    monkeypatch.setattr(pco_plan_operations, "list_plan_times", lambda *_: [])
+    monkeypatch.setattr(pco_plan_operations, "create_plan_time", lambda *_: {})
+    monkeypatch.setattr(
+        pco_plan_operations, "create_plan", lambda *_: {"data": {"id": "new"}}
+    )
+    with app.app_context():
+        db = get_gateway_connection()
+        db.execute(
+            """insert into pco_plan_operations(id, operation_key,user_id,service_id,mode,pco_service_type_id,pco_plan_id,status,step)
+                      values ('old-op',?,?,?,'create_new','type','old',?,?)""",
+            (legacy_key, owner, service_id, status, step),
+        )
+        plan_id, _, _ = pco_plan_operations.complete_pco_plan_operation(
+            db=db,
+            user_id=owner,
+            service_id=service_id,
+            access_token="token",
+            base_url="base",
+            values=values,
+        )
+        assert plan_id == expected
+
+
+@pytest.mark.parametrize("post_status", [503, 429])
+def test_creation_outcome_survives_failed_reconciliation_reads(
+    app, user_factory, service_factory, monkeypatch, post_status
+):
+    owner = user_factory()
+    service_id = service_factory(user_id=owner, service_id=914)
+    creates = []
+    visible = []
+    reads = []
+
+    def create(*args):
+        creates.append("create")
+        if len(creates) == 1:
+            raise pco_plan_operations.PcoApiError(
+                "temporarily unavailable", status_code=post_status
+            )
+        return {"data": {"id": "second"}}
+
+    def list_plans(*args):
+        reads.append("read")
+        if len(reads) == 2:
+            raise pco_plan_operations.PcoApiError("rate limited", status_code=429)
+        return list(visible)
+
+    monkeypatch.setattr(pco_plan_operations, "list_plans_by_title", list_plans)
+    monkeypatch.setattr(pco_plan_operations, "create_plan", create)
+    monkeypatch.setattr(pco_plan_operations, "list_plan_times", lambda *_: [])
+    monkeypatch.setattr(pco_plan_operations, "create_plan_time", lambda *_: {})
+    with app.app_context():
+
+        def submit():
+            return pco_plan_operations.complete_pco_plan_operation(
+                db=get_gateway_connection(),
+                user_id=owner,
+                service_id=service_id,
+                access_token="token",
+                base_url="base",
+                values=dict(
+                    service_type_id="type",
+                    plan_title="Sunday",
+                    plan_date="2099-01-04",
+                    plan_time="10:00",
+                    timezone_offset="0",
+                ),
+            )
+
+        with pytest.raises(pco_sync.PcoSyncError, match="Check Planning Center"):
+            submit()
+        with pytest.raises(pco_sync.PcoSyncError, match="rate limited"):
+            submit()
+        if post_status == 503:
+            with pytest.raises(pco_sync.PcoSyncError, match="uncertain result"):
+                submit()
+            visible.append({"id": "first"})
+            assert submit()[0] == "first"
+            assert len(creates) == 1
+        else:
+            visible.append({"id": "someone-else"})
+            with pytest.raises(pco_sync.PcoSyncError, match="manual resolution"):
+                submit()
+            assert len(creates) == 1
+            visible.clear()
+            assert submit()[0] == "second"
+            assert len(creates) == 2

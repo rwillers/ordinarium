@@ -3,6 +3,9 @@ from datetime import date, timedelta
 import pytest
 import requests
 
+from ordinarium import pco_plan_operations as ops
+from ordinarium.pco_store import clear_service_pco_link
+from ordinarium.pco_preview import preview_row
 from ordinarium.db import get_gateway_connection
 from ordinarium.pco_batch_jobs import (
     claim_pco_batch_sync_row,
@@ -225,6 +228,11 @@ def test_create_new_uses_durable_operation_and_persists_remote_ids(
         )
         return "plan-1", "Sunday", "operation-1"
 
+    with app.app_context():
+        row = payload["rows"][0]
+        row["review_revision"] = preview_row(
+            get_gateway_connection(), user_id, row, "base", "token"
+        )["revision"]
     monkeypatch.setattr(
         service_pco_routes, "complete_pco_plan_operation", complete_operation
     )
@@ -444,3 +452,90 @@ def test_queued_duplicate_existing_targets_fail_before_provider_sync(
     assert all(
         "same Planning Center plan" in row["result"]["error"] for row in completed
     )
+
+
+@pytest.fixture
+def queued_creations(app, user_factory, service_factory, monkeypatch):
+    owner = user_factory()
+    service_id = service_factory(
+        user_id=owner, service_id=780, service_date="2099-01-04", title="Sunday"
+    )
+    creates = []
+
+    def create(*args):
+        creates.append("created")
+        return {"data": {"id": str(len(creates)), "attributes": {"title": "Sunday"}}}
+
+    monkeypatch.setattr(ops, "create_plan", create)
+    monkeypatch.setattr(ops, "list_plans_by_title", lambda *_: [])
+    monkeypatch.setattr(ops, "list_plan_times", lambda *_: [])
+    monkeypatch.setattr(ops, "create_plan_time", lambda *_: {})
+    monkeypatch.setattr(
+        pco_job_processor,
+        "get_valid_pco_connection",
+        lambda *_: {"access_token": "token"},
+    )
+    monkeypatch.setattr(
+        service_pco_routes,
+        "_run_service_sync",
+        lambda *a, **k: (True, {"item_count": 1}),
+    )
+    with app.app_context():
+        db = get_gateway_connection()
+
+        def enqueue():
+            payload = _payload(service_id, "create_new")
+            row = payload["rows"][0]
+            row["pco_service_type_id"] = "type"
+            row["review_revision"] = preview_row(db, owner, row, "base", "token")[
+                "revision"
+            ]
+            job = create_pco_batch_sync_job(owner, payload, db=db)
+            rec = list_pco_batch_sync_rows(job, db=db)[0]
+            return _message(job, rec["id"], owner)
+
+        yield db, service_id, enqueue, creates
+
+
+def test_queue_distinct_creates(queued_creations):
+    db, service_id, enqueue, creates = queued_creations
+    ids = []
+    for _ in range(2):
+        message = enqueue()
+        pco_job_processor.process_pco_row_message(message, db=db)
+        done = list_pco_batch_sync_rows(message["job_id"], db=db)[0]
+        assert done["status"] == "success", done
+        ids.append(done["effective_plan_id"])
+        clear_service_pco_link(service_id, db=db)
+    assert ids == ["1", "2"]
+    assert len(creates) == 2
+
+
+@pytest.mark.parametrize("disconnect", [False, True])
+def test_create_retry_after_link_requires_fresh_review(
+    queued_creations, monkeypatch, disconnect
+):
+    db, service_id, enqueue, creates = queued_creations
+
+    def fail_publish(*args, **kwargs):
+        raise RetryablePcoJobError("temporary outage")
+
+    monkeypatch.setattr(service_pco_routes, "_run_service_sync", fail_publish)
+    message = enqueue()
+    first = pco_job_processor.process_pco_row_message(message, db=db)
+    assert first[1] == 503
+    assert (
+        db.execute(
+            "select pco_plan_id from service_pco_links where service_id=?",
+            (service_id,),
+        ).fetchone()["pco_plan_id"]
+        == "1"
+    )
+    if disconnect:
+        clear_service_pco_link(service_id, db=db)
+    second = pco_job_processor.process_pco_row_message(message, db=db)
+    assert second[0]["disposition"] == "terminal"
+    done = list_pco_batch_sync_rows(message["job_id"], db=db)[0]
+    assert done["status"] == "failed"
+    assert "Review again" in done["result"]["error"]
+    assert len(creates) == 1
