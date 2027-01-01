@@ -147,10 +147,10 @@ def resolve_edition(
         edition[key] = review[key]
     if not context["ordinaries"] and audience != "celebrant":
         edition["blocked"] = True
-        edition["pending"] = [
-            *edition["pending"],
-            dict(kind="block", message="Select at least one section to include."),
-        ]
+        # Preserve the existing empty-liturgy block's fingerprint on resubmit.
+        for finding in edition["pending"]:
+            if finding["kind"] == "block" and finding["key"] == "date":
+                finding["message"] = "Select at least one section to include."
     return edition
 
 

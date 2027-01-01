@@ -166,3 +166,13 @@ def test_vigil_and_procession_choices(app, auth_client, service_factory):
         assert len(palm["context"]["ordinaries"]) == 1
         assert "Reference only" in palm["context"]["ordinaries"][0]["text"]
         assert any(i.get("fallback") for i in palm["pending"])
+
+
+def test_empty_reader_is_blocked_even_on_direct_post(auth_client, service_factory):
+    client, owner = auth_client
+    service_factory(owner, 759, service_date="2027-03-07")
+    values = dict(audience="reader", for_audience="reader")
+    url = "/service/759/publish"
+    page = client.post(url, data=dict(values, action="preview"))
+    assert "Select at least one section" in page.text
+    assert client.post(url, data=dict(values, **form(page))).status_code == 409
