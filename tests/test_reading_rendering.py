@@ -75,7 +75,7 @@ def test_extra_readings_and_fallback(auth_client, service_factory):
         observance_handle="EasterEve",
         lesson_overrides=readings(
             vigil_psalm="Psalm 114",
-            **{"lesson_1:1": "Genesis 1:1", "psalm:1": "Psalm 23"}
+            **{"lesson_1:1": "Genesis 1:1", "psalm:1": "Psalm 23"},
         ),
     )
     html = client.get("/service/743/view").get_data(as_text=True)
@@ -98,3 +98,55 @@ def test_lectionary_names_and_house_use():
         with_reading_text("Read John 3:16\n\nLocal response", "John 3:16", "Passage")
         == "Read John 3:16\n\nPassage\n\nLocal response"
     )
+
+
+def procession_service(app, auth_client, service_factory):
+    from ordinarium.reading_choices import available_choices
+
+    client, owner = auth_client
+    day = "2027-03-21"
+    with app.app_context():
+        appointment = available_choices(day, "PalmSunday")["procession_gospel"][0]
+    service_factory(owner, 745, service_date=day, observance_handle="PalmSunday")
+    path = "/service/745"
+    assert (
+        client.post(
+            path + "/lesson-passage",
+            data=dict(
+                lesson_key="procession_gospel",
+                lesson_mode="default",
+                appointment_id=appointment["id"],
+                source="NIV",
+                display="reference",
+                portion="long",
+            ),
+            headers={"Accept": "application/json"},
+        ).status_code
+        == 200
+    )
+    return path, appointment["long"]
+
+
+def test_procession_reference_in_view_share_and_exports(
+    app, auth_client, service_factory
+):
+    from docx import Document
+
+    client, owner = auth_client
+    path, citation = procession_service(app, auth_client, service_factory)
+    share = client.post(path + "/share").json["share_url"]
+    for url in (path + "/view", share):
+        html = client.get(url).text
+        assert citation in html.split("<h6>", 1)[1].split("</h6>", 1)[0]
+
+    with app.test_request_context():
+        app.preprocess_request()
+        service, data = load_service_for_text(745, owner)
+        context = build_text_export_context(
+            745, service, data, owner, destination="pdf"
+        )
+        assert f"<h6>{citation} (NIV)</h6>" in render_text_export_html(context)
+
+    doc = Document(BytesIO(client.get(path + "/export.docx").data))
+    paragraph = next(p for p in doc.paragraphs if citation in p.text)
+    assert paragraph.style.name == "LiturgyScripture"

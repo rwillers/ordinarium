@@ -6,7 +6,10 @@ from flask import flash, g, jsonify, redirect, render_template, request, url_for
 from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
+from .infrastructure import DatabaseStatement
+from .planning_time import ScheduleError, read_metadata, validate_schedule
 from .liturgical_calendar import resolve_observance, resolve_season
+from .service_history import ServiceConflict
 from .service_defaults import DEFAULT_RITE, OFFERTORY_DEFAULT_PREFIX
 from .service_planning import (
     build_plan_context,
@@ -14,6 +17,32 @@ from .service_planning import (
     _resolve_lesson_references,
 )
 from .service_store import load_service_payload, update_service_columns
+
+
+def _date_change(service_id, saved, new_date, fold):
+    try:
+        day = date.fromisoformat(new_date)
+    except ValueError:
+        raise ScheduleError("Choose a valid service date.") from None
+    if day.isoformat() != new_date or not 2 <= day.year <= 9998:
+        raise ScheduleError("Choose a valid service date.")
+
+    # A repeated hour choice applies to one date only.
+    schedule = read_metadata(saved["planning_metadata"])
+    previous_fold = schedule.pop("fold", None)
+    if fold is not None:
+        schedule["fold"] = fold
+    validate_schedule(day, schedule, can_choose_fold=fold is not None)
+    if previous_fold == schedule.get("fold"):
+        return []
+    # Change only the occurrence, in the date edit's undo checkpoint.
+    return [
+        DatabaseStatement(
+            """update services set planning_metadata=json_patch(planning_metadata, json_object('fold', ?))
+           where id=? and user_id=?""",
+            (schedule.get("fold"), service_id, saved["user_id"]),
+        )
+    ]
 
 
 def register_service_persist_routes(bp):
@@ -74,13 +103,52 @@ def register_service_persist_routes(bp):
                 "rite": normalize_value(request.form.get("rite")) or payload["rite"],
                 "service_date": normalize_value(request.form.get("service_date"))
                 or payload["service_date"],
-                "text_order": order_json,
-                "text_disabled": disabled_json,
+                "text_order": (
+                    order_json if "ids" in request.form else existing_data["text_order"]
+                ),
+                "text_disabled": (
+                    disabled_json
+                    if "disabled" in request.form
+                    else existing_data["text_disabled"]
+                ),
                 "observance_handle": normalize_value(
                     request.form.get("observance_handle")
                 ),
             }
         )
+        extra = []
+        if (
+            payload["service_date"]
+            and payload["service_date"] != existing_data["service_date"]
+        ):
+            supplied = request.headers.get("X-Service-Revision")
+            if supplied is not None and supplied != str(existing_data["revision"]):
+                raise ServiceConflict
+            try:
+                extra = _date_change(
+                    service_id,
+                    existing_data,
+                    payload["service_date"],
+                    request.form.get("fold"),
+                )
+            except ValueError as exc:
+                reason = (
+                    exc.user_message
+                    if isinstance(exc, ScheduleError)
+                    else "Check the service schedule and try again."
+                )
+                message = f"{reason} The date hasn’t changed."
+                if is_autosave:
+                    return (
+                        jsonify(
+                            ok=False,
+                            error=message,
+                            saved_date=existing_data["service_date"],
+                            saved_observance=existing_data["observance_handle"],
+                        ),
+                        400,
+                    )
+                return render_error(message, 400)
         observance = None
         if payload["service_date"]:
             try:
@@ -121,7 +189,7 @@ def register_service_persist_routes(bp):
         else:
             payload["season"] = None
 
-        update_service_columns(db, service_id, payload)
+        update_service_columns(db, service_id, payload, extra)
         if is_autosave:
             return jsonify(
                 {
