@@ -104,3 +104,50 @@ def test_review_honors_calendar_transfer_and_alternate(app, auth_client, monkeyp
     saved = client.post(PATH, data=dict(ticket=ticket(page), confirm="1"))
     assert saved.status_code == 302
     assert "Annunciation" in client.get(saved.location).text
+
+
+def test_drop_last_copied_field_per_date(app, auth_client, service_factory):
+    client, owner = auth_client
+    service_factory(
+        owner, 89, service_date="2027-03-07", lesson_overrides={"gospel": "John 1:1"}
+    )
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            """update services set proper_overrides='{"collect_of_the_day":"9999999"}' where id=89"""
+        )
+        db.commit()
+    data = dict(
+        mode="copy",
+        add_mode="multiple",
+        multi_count=2,
+        service_dates=["2027-03-14", "2027-03-21"],
+        fields=["proper_overrides"],
+        from_service_id="89",
+    )
+    # Initially requesting an empty copy remains an error.
+    assert client.post(PATH, data=dict(data, selective=1, fields=[])).status_code == 400
+    first = client.post(PATH, data=data)
+    assert first.text.count("copied collect is unavailable") == 2
+    one = client.post(PATH, data=dict(ticket=ticket(first), omit_0="on", confirm=1))
+    assert (
+        "choices changed" in one.text
+        and one.text.count("copied collect is unavailable") == 1
+    )
+    assert 'name="omit_0"' not in one.text and 'name="omit_1"' in one.text
+    both = client.post(PATH, data=dict(ticket=ticket(one), omit_1="on", confirm=1))
+    assert "copied collect is unavailable" not in both.text
+    assert (
+        client.post(PATH, data=dict(ticket=ticket(both), confirm=1)).status_code == 302
+    )
+    with app.app_context():
+        rows = (
+            get_db()
+            .execute(
+                "select lesson_overrides,proper_overrides from services where id!=89 and user_id=?",
+                (owner,),
+            )
+            .fetchall()
+        )
+        assert len(rows) == 2
+        assert all(tuple(r) == ("{}", "{}") for r in rows)

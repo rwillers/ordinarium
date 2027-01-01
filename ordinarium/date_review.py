@@ -276,6 +276,11 @@ def review(specs=None):
                     spec["fields"] = [
                         k for k in spec["fields"] if k != "proper_overrides"
                     ]
+                    if not spec["fields"]:
+                        # This signed row started as a valid copy. With nothing
+                        # left to copy, use the same defaults as a fresh service.
+                        spec["mode"] = "defaults"
+                        spec.pop("from_service_id", None)
     if specs is None:
         specs = initial_specs(form)
     rows = resolve_rows(db, owner, specs)

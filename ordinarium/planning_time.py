@@ -6,6 +6,14 @@ from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
+class ScheduleError(ValueError):
+    """A validation message intended for the planner."""
+
+    def __init__(self, user_message):
+        self.user_message = user_message
+        super().__init__(user_message)
+
+
 def read_metadata(value):
     if isinstance(value, dict):
         return dict(value)
@@ -13,21 +21,23 @@ def read_metadata(value):
     return data if isinstance(data, dict) else {}
 
 
-def validate_schedule(service_date, metadata):
+def validate_schedule(service_date, metadata, *, can_choose_fold=True):
+    from .service_formatting import full_date
+
     for field in ("time", "zone", "location"):
         metadata[field] = (metadata.get(field) or "").strip()
     if len(metadata["location"]) > 100:
-        raise ValueError("Use a location of 100 characters or fewer.")
+        raise ScheduleError("Use a location of 100 characters or fewer.")
     clock = metadata["time"]
     if clock and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", clock):
-        raise ValueError("Choose a valid service time.")
+        raise ScheduleError("Choose a valid service time.")
     if clock and not metadata["zone"]:
-        raise ValueError("Choose a time zone for the service.")
+        raise ScheduleError("Choose a time zone for the service.")
     if metadata["zone"]:
         try:
             zone = ZoneInfo(metadata["zone"])
         except (ZoneInfoNotFoundError, ValueError):
-            raise ValueError(
+            raise ScheduleError(
                 "Choose a valid time zone, such as America/New_York."
             ) from None
     if not clock or not service_date:
@@ -40,14 +50,17 @@ def validate_schedule(service_date, metadata):
         options[0].astimezone(timezone.utc).astimezone(zone).replace(tzinfo=None)
         != wall
     ):
-        raise ValueError(
-            f"{clock} does not exist on {day} in this zone. Choose another time."
+        raise ScheduleError(
+            f"{clock} does not exist on {full_date(day)} in this zone. Choose another time."
         )
     if options[0].utcoffset() != options[1].utcoffset():
         if str(metadata.get("fold")) not in ("0", "1"):
-            raise ValueError(
-                f"{clock} occurs twice on {day}. Choose the first or second occurrence."
+            action = (
+                "Choose the first or second occurrence."
+                if can_choose_fold
+                else "Choose another time."
             )
+            raise ScheduleError(f"{clock} occurs twice on {full_date(day)}. {action}")
         metadata["fold"] = int(metadata["fold"])
     else:
         metadata.pop("fold", None)
