@@ -65,6 +65,7 @@ function createReadingPicker(row, options, saved, preferred, policy) {
 		if (policy.webDisabled && !web) display.closest('label').hidden = true
 		else display.closest('label').hidden = false
 		hint.textContent = choice.value === 'omit' ? 'This reading will be omitted.' :
+			web && display.value === 'full' ? 'Unavailable readings will be flagged for review.' :
 			''
 		hint.hidden = !hint.textContent
 	}
