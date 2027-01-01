@@ -1,5 +1,6 @@
 export type RateLimitCounter = {
   count: number;
+  last_denied_at?: number;
   window_started_at: number;
 };
 
@@ -19,7 +20,14 @@ export const consumeRateLimit = (
     stored && now - stored.window_started_at < windowMs
       ? { ...stored }
       : { count: 0, window_started_at: now };
+  if (stored?.last_denied_at !== undefined) {
+    counter.last_denied_at = stored.last_denied_at;
+  }
   if (counter.count >= limit) {
+    // Only the first rejection per window writes state, even under a flood.
+    if ((counter.last_denied_at ?? -1) < counter.window_started_at) {
+      counter.last_denied_at = now;
+    }
     return {
       counter,
       outcome: {
@@ -42,3 +50,13 @@ export const consumeRateLimit = (
     },
   };
 };
+
+// Detect repeat throttling across windows without logging a client identifier.
+export const repeatedLimit = (
+  stored: RateLimitCounter | undefined,
+  counter: RateLimitCounter,
+): boolean =>
+  stored?.last_denied_at !== undefined &&
+  counter.last_denied_at !== undefined &&
+  counter.last_denied_at !== stored.last_denied_at &&
+  counter.last_denied_at - stored.last_denied_at <= 5 * 60_000;

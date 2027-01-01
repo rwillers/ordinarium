@@ -28,6 +28,7 @@ REFERENCE_TABLES = {
 }
 
 TRANSIENT_TABLES = {
+    "auth_rate_windows",
     "password_reset_requests",
     "pco_rate_limit_windows",
     "pco_service_sync_leases",
@@ -73,6 +74,7 @@ CLAIM_COLUMNS = {
 }
 
 EXCLUSION_REASONS = {
+    "auth_rate_windows": "Short-lived authentication counters restart empty.",
     "password_reset_requests": (
         "In-flight reset links are invalidated at cutover; users can request new links."
     ),

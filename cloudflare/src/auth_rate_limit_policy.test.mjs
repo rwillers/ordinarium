@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { consumeRateLimit } from "./auth_rate_limit_policy.ts";
+import { consumeRateLimit, repeatedLimit } from "./auth_rate_limit_policy.ts";
 
 
 test("auth counters reject exactly after the configured rolling window limit", () => {
@@ -30,4 +30,22 @@ test("auth counters reset after the rolling window expires", () => {
     counter: { count: 1, window_started_at: 61_000 },
     outcome: { success: true, retry_after_seconds: 0, remaining: 9 },
   });
+});
+
+test("repeat warnings occur once per newly limited window and expire", () => {
+  let stored;
+  function attempt(now) {
+    const { counter } = consumeRateLimit(stored, now, 1);
+    const repeated = repeatedLimit(stored, counter);
+    stored = counter;
+    return repeated;
+  }
+  assert.equal(attempt(1000), false);
+  assert.equal(attempt(2000), false);
+  assert.equal(attempt(3000), false);
+  assert.equal(attempt(61000), false);
+  assert.equal(attempt(62000), true);
+  assert.equal(attempt(63000), false);
+  assert.equal(attempt(400000), false);
+  assert.equal(attempt(401000), false);
 });

@@ -639,3 +639,10 @@ test("only monitored metrics unavailability pages directly, and malformed monito
   await handleTailEvents([metricTrace(0)], environment);
   assert.equal(messages[0].source.error_category, "metrics_monitor_unavailable");
 });
+
+test("repeated throttling stays in observability without paging", () => {
+  assert.deepEqual(alertsFromTrace(trace([
+    { event: "auth_repeated_limit", route: "login" },
+    { event: "edge_rate_limited", route: "/login", status: 429 },
+  ])), []);
+});

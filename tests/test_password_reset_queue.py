@@ -451,3 +451,23 @@ def test_password_reset_schema_matches_sqlite_forward_and_d1_migrations(app):
     assert "(expires_at, id)" in cleanup_index_sql
     assert "where used_at is null" in cleanup_index_sql
     assert "delivery_status in ('queued','sending','retry')" in cleanup_index_sql
+
+
+def test_throttled_requests_do_not_create_or_publish_queued_resets(
+    app, client, user_factory, monkeypatch
+):
+    user_factory(email="queued@example.org")
+    _enable_queued_resets(app)
+    messages = []
+    monkeypatch.setattr(
+        password_reset_routes,
+        "publish_password_reset",
+        lambda **payload: messages.append(payload),
+    )
+    for _ in range(4):
+        response = client.post("/reset-password", data={"email": "queued@example.org"})
+        assert response.status_code == 302
+    assert len(messages) == 3
+    with app.app_context():
+        count = get_db().execute("select count(*) from password_reset_requests")
+        assert count.fetchone()[0] == 3

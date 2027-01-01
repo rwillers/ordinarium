@@ -12,6 +12,7 @@ from flask import (
     url_for,
 )
 from flask_login import login_user
+from .account_throttle import clear_login_attempts, reserve_attempt
 from .auth_rate_limit import limiter
 from .auth_session import build_user
 from .password_security import hash_password, verify_password
@@ -21,6 +22,11 @@ from .user_store import (
     get_user_by_email,
     record_user_login,
     update_user_password,
+)
+
+_LOGIN_ERROR = (
+    "Invalid email or password. If you’ve tried several times, wait a minute "
+    "before trying again."
 )
 
 
@@ -36,19 +42,6 @@ def register_login_routes(bp):
             password = request.form.get("password") or ""
             if not email or not password:
                 error = "Email and password are required."
-            else:
-                user = get_user_by_email(email)
-                if not user:
-                    error = "Invalid email or password."
-                else:
-                    password_hash = user["password_hash"]
-                    password_verification = verify_password(password_hash, password)
-                    if not password_verification.valid:
-                        error = "Invalid email or password."
-                    elif password_verification.replacement_hash:
-                        update_user_password(
-                            user["id"], password_verification.replacement_hash
-                        )
             if not error and turnstile_enabled():
                 token = request.form.get("cf-turnstile-response")
                 verified, _ = verify_turnstile_response(
@@ -56,7 +49,21 @@ def register_login_routes(bp):
                 )
                 if not verified:
                     error = "Please verify you're human."
+            if not error:
+                user = get_user_by_email(email)
+                if not user or not reserve_attempt(user["id"], "login"):
+                    error = _LOGIN_ERROR
+                else:
+                    password_hash = user["password_hash"]
+                    password_verification = verify_password(password_hash, password)
+                    if not password_verification.valid:
+                        error = _LOGIN_ERROR
+                    elif password_verification.replacement_hash:
+                        update_user_password(
+                            user["id"], password_verification.replacement_hash
+                        )
             if not error and user:
+                clear_login_attempts(user["id"])
                 record_user_login(user["id"], datetime.utcnow().isoformat())
                 session.permanent = True
                 login_user(build_user(user))

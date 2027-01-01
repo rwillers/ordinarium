@@ -9,6 +9,7 @@ test("telemetry route labels redact tokens and unstable identifiers", () => {
     sanitizeRoute("/reset-password/sensitive-reset-token"),
     "/reset-password/:token",
   );
+  assert.equal(sanitizeRoute("/reset%2Dpassword%2Fsecret"), "/reset-password/:token");
   assert.equal(sanitizeRoute("/share/sensitive-share-token"), "/share/:token");
   assert.equal(sanitizeRoute("/service/123/view"), "/service/:id/view");
   assert.equal(
