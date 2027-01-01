@@ -546,6 +546,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 	line-height: 1;
 }
 .dropdown-menu-panel {
+	max-height: calc(100dvh - 16px);
+	overflow-y: auto;
 	position: absolute;
 	right: 0;
 	top: calc(100% + 0.35em);

@@ -212,14 +212,14 @@
 			<h3 id="service-add-title">Add a service</h3>
 			<form class="plan-custom-form service-add-form" action="{{ url_for('main.services_create') }}" method="post">
 				<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-				<div class="pco-link-toggle" role="tablist" aria-label="Add mode">
-					<button class="pco-link-option is-active" type="button" data-service-add-mode="single">One service</button>
-					<button class="pco-link-option" type="button" data-service-add-mode="multiple">Multiple services</button>
+				<div class="pco-link-toggle" role="group" aria-label="Add mode">
+					<button class="pco-link-option is-active" type="button" aria-pressed="true" data-service-add-mode="single">One service</button>
+					<button class="pco-link-option" type="button" aria-pressed="false" data-service-add-mode="multiple">Multiple services</button>
 				</div>
 				<input type="hidden" name="add_mode" id="service-add-mode" value="single">
 				<div id="service-add-single">
 					<p class="plan-field">
-						<span>Service date</span>
+						<label for="service-date-input">Service date</label>
 						<input type="date" name="service_date" id="service-date-input" required>
 					</p>
 					<div class="plan-inline-fields service-add-multi-fields">
@@ -235,7 +235,7 @@
 				<div id="service-add-multiple" style="display: none;">
 					<div class="plan-inline-fields">
 						<p class="plan-field">
-							<span>Number of services</span>
+							<label for="service-multi-count">Number of services</label>
 							<select name="multi_count" id="service-multi-count" disabled>
 								<option value="">Select</option>
 								{% for count in range(2, 11) %}
@@ -244,14 +244,14 @@
 							</select>
 						</p>
 						<p class="plan-field">
-							<span>First service date</span>
+							<label for="service-multi-start-date">First service date</label>
 							<input type="date" name="multi_start_date" id="service-multi-start-date" disabled>
 						</p>
 					</div>
 					<div class="auth-actions">
 						<button class="plan-submit" type="button" data-service-multi-generate disabled>Generate list</button>
 					</div>
-					<p class="plan-error" id="service-multi-error" style="display: none;"></p>
+					<p class="plan-error" id="service-multi-error" role="alert" tabindex="-1" style="display: none;"></p>
 					<div id="service-multi-list" style="display: none;">
 						<div class="shared-table-wrap">
 						<table class="shared-table">
@@ -282,15 +282,15 @@
 					</template>
 				</div>
 				<p class="plan-field">
-					<span>Rite</span>
+					<label for="service-rite-select">Rite</label>
 					<select name="rite" id="service-rite-select">
 						{% for rite in rite_options %}
 							<option value="{{ rite }}"{% if rite == default_rite %} selected{% endif %}>{{ rite }}</option>
 						{% endfor %}
 					</select>
 				</p>
-				<p class="plan-field">
-					<span>Start with</span>
+				<p class="plan-field" role="group" aria-labelledby="starting-point">
+					<span id="starting-point">Start with</span>
 					<label class="auth-toggle">
 						<input type="radio" name="mode" value="defaults" checked>
 						Use rite defaults
@@ -346,7 +346,7 @@
 				<input type="time" id="service-pco-default-time" value="{{ default_service_time }}" required>
 				</label>
 			</p>
-			<p class="plan-error" id="service-pco-batch-error" style="display: none;"></p>
+			<p class="plan-error" id="service-pco-batch-error" role="alert" tabindex="-1" style="display: none;"></p>
 			<div class="shared-table-wrap">
 				<table class="shared-table" id="service-pco-batch-table">
 					<thead>
@@ -369,10 +369,10 @@
 						<small data-batch-linked-summary></small>
 					</td>
 					<td>
-						<select data-batch-mode></select>
+						<select data-batch-mode aria-label="Mode"></select>
 					</td>
 					<td>
-						<select data-batch-service-type>
+						<select data-batch-service-type aria-label="Service type">
 							<option value="">Select a service type</option>
 							{% for service_type in pco_service_types %}
 								<option value="{{ service_type.id }}">{{ service_type.attributes.name }}</option>
@@ -381,14 +381,14 @@
 					</td>
 					<td>
 						<div class="pco-plan-row" data-batch-plan-row>
-							<select data-batch-plan>
+							<select data-batch-plan aria-label="Plan">
 								<option value="">Select a plan</option>
 							</select>
 							<button class="plan-icon-button" type="button" data-batch-plan-refresh aria-label="Refresh plans">↻</button>
 						</div>
 						<small data-batch-plan-status></small>
 						<div class="pco-plan-row" data-batch-template-row style="display: none;">
-							<select data-batch-template>
+							<select data-batch-template aria-label="Template">
 								<option value="">No template</option>
 							</select>
 						</div>
@@ -398,7 +398,7 @@
 				</tr>
 			</template>
 			<div id="batch-review" tabindex="-1" hidden></div>
-			<div class="service-pco-batch-results" id="service-pco-batch-results" style="display: none;"></div>
+			<div class="service-pco-batch-results" id="service-pco-batch-results" role="status" style="display: none;"></div>
 			<div class="plan-custom-actions">
 				<button class="plan-submit" type="button" data-service-pco-batch-close>Close</button>
 				<button class="plan-submit primary-action pco-sync-button" type="button" id="service-pco-batch-run">Review changes<span class="pco-sync-spinner" aria-hidden="true"></span></button>
@@ -830,13 +830,15 @@
 			return
 		}
 		serviceMultiBody.innerHTML = ''
-		const rows = dates.map((dateValue) => {
+		const rows = dates.map((dateValue, index) => {
 			const row = serviceMultiRowTemplate
 				? serviceMultiRowTemplate.content.firstElementChild.cloneNode(true)
 				: document.createElement('tr')
 			const dateInput = row.querySelector('[data-service-multi-date]')
 			if (dateInput) {
 				dateInput.value = formatDateValue(dateValue)
+				dateInput.setAttribute('aria-label', `Service date, row ${index + 1}`)
+				row.querySelector('[data-service-multi-observance-select]')?.setAttribute('aria-label', `Observance, row ${index + 1}`)
 				dateInput.addEventListener('change', () => updateMultiObservanceForRow(row))
 			}
 			return row
@@ -884,6 +886,7 @@
 		}
 		serviceAddModeButtons.forEach((button) => {
 			button.classList.toggle('is-active', button.dataset.serviceAddMode === mode)
+			button.setAttribute('aria-pressed', String(button.classList.contains('is-active')))
 		})
 		if (serviceAddSingle) {
 			serviceAddSingle.style.display = isMultiple ? 'none' : ''
@@ -925,6 +928,7 @@
 		}
 		pcoBatchError.textContent = message || ''
 		pcoBatchError.style.display = message ? '' : 'none'
+		if (message) pcoBatchError.focus()
 	}
 
 	const setBatchResultStatus = (row, label, state) => {
@@ -1323,7 +1327,7 @@
 		}
 		pcoBatchBody.innerHTML = ''
 		const selectedRows = getSelectedUpcomingRows()
-		selectedRows.forEach((sourceRow) => {
+		selectedRows.forEach((sourceRow, index) => {
 			const clone = pcoBatchRowTemplate.content.firstElementChild.cloneNode(true)
 			clone.dataset.serviceId = sourceRow.dataset.serviceId || ''
 			clone.dataset.pcoLinked = sourceRow.dataset.pcoLinked || '0'
@@ -1339,6 +1343,10 @@
 			if (dateNode) {
 				dateNode.textContent = formatBatchServiceDate(sourceRow.dataset.serviceDate || '')
 			}
+			const context = `row ${index + 1}, ${titleNode.textContent}, ${dateNode.textContent}`
+			clone.querySelectorAll('[aria-label]').forEach(control => {
+				control.setAttribute('aria-label', `${control.getAttribute('aria-label')}, ${context}`)
+			})
 			updateBatchLinkedSummary(clone)
 			const modeSelect = clone.querySelector('[data-batch-mode]')
 			buildBatchModeOptions(modeSelect, sourceRow.dataset.pcoLinked === '1')

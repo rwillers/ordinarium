@@ -100,7 +100,7 @@ function createServiceSaver({ revision, savePlan, saveCustom, status, error, app
 					while (state.dirty) {
 						const before = generation
 						if (conflict || !await save()) {
-							showError('Changes are still unsaved. Check your entries and retry.')
+							if (problem.hidden) showError('Changes are still unsaved. Check your entries and retry.')
 							return false
 						}
 						if (generation === before) state.dirty = false
