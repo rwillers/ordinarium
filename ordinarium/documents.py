@@ -9,7 +9,7 @@ from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .auth_session import login_required
 from .db import get_database_gateway
-from .planning_defaults import active_parish
+from .planning_defaults import ACTIVE_OWNER, active_parish
 from .planning_time import read_metadata
 from .service_review import review_url
 from .document_editions import AUDIENCES, requested
@@ -149,11 +149,20 @@ def register_documents(bp):
             except ValueError as exc:
                 error = str(exc)
             else:
-                db.execute(
-                    """insert into planning_library(user_id,kind,key,data) values (?,'documents',?,?)
+                guard = "1"
+                params = (owner, key, json.dumps(values))
+                if key.startswith("parish:"):
+                    guard = ACTIVE_OWNER
+                    params += (parish["id"], owner)
+                changed = db.execute(
+                    """insert into planning_library(user_id,kind,key,data) select ?,'documents',?,? where """
+                    + guard
+                    + """
                   on conflict(user_id,kind,key) do update set data=excluded.data""",
-                    (owner, key, json.dumps(values)),
+                    params,
                 )
+                if not changed.changes:
+                    abort(404)
                 flash("Document defaults saved.", "success")
                 return redirect(
                     url_for(

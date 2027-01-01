@@ -164,3 +164,100 @@ def test_owner_transfer_needs_consent_and_protects_last_owner(
         assert db.fetch_one("select deleted_at from users where id=?", (other,))[
             "deleted_at"
         ]
+
+
+def test_parish_mutations_recheck_ownership(
+    app, auth_client, user_factory, service_factory, monkeypatch
+):
+    import re
+    from ordinarium.infrastructure import SQLiteGateway
+    from ordinarium.workspace import _transfer
+
+    client, owner = auth_client
+    member = user_factory(email=EMAIL)
+    setup_parish(app, owner, member)
+    user_factory(email="new@example.org")
+    service_factory(owner, 101, service_date="2099-01-04")
+    client.post("/services/templates", data={"name": "Early", "source_id": 101})
+    with app.app_context():
+        db = get_database_gateway()
+        tid = db.fetch_one("select id from service_templates")["id"]
+        db.execute(
+            "insert into parish_templates values('keep','mark','Renewed Ancient Text','Keep','{}')"
+        )
+        db.execute(
+            "insert into parish_memberships values ('mark',?,'inactive')", (member,)
+        )
+    path = f"/services/templates/{tid}/publish"
+    review = re.search(r'name="review" value="([^"]+)"', client.get(path).text)[1]
+    original = SQLiteGateway.execute
+    tests = [
+        (
+            "insert or ignore into parish_memberships",
+            "/settings/parish",
+            dict(action="invite", email="new@example.org"),
+        ),
+        (
+            "delete from parish_memberships",
+            "/settings/parish",
+            dict(action="remove", member_id=member),
+        ),
+        (
+            "delete from parish_templates",
+            "/settings/parish",
+            dict(action="withdraw", template_id="keep"),
+        ),
+        ("insert into parish_templates", path, dict(review=review)),
+        (
+            "insert into planning_library",
+            "/settings/documents?scope=parish:mark",
+            dict(name="Unauthorized"),
+        ),
+    ]
+    for prefix, route, fields in tests:
+        with app.app_context():
+            db = get_database_gateway()
+            db.execute(
+                """insert into workspace_members(parish_id,user_id,role,status,transfer_pending) values('mark',?,'viewer','accepted',1)""",
+                (member,),
+            )
+
+        def race(self, sql, params=()):
+            if sql.strip().startswith(prefix):
+                assert _transfer(self, "mark", member, 0)
+            return original(self, sql, params)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(SQLiteGateway, "execute", race)
+            assert (
+                client.post(route, data=dict(fields, parish_id="mark")).status_code
+                == 404
+            )
+        with app.app_context():
+            db = get_database_gateway()
+            assert (
+                db.fetch_one("select owner_id from parishes where id='mark'")[
+                    "owner_id"
+                ]
+                == member
+            )
+            assert (
+                db.fetch_one(
+                    "select count(*) n from parish_memberships where parish_id='mark'"
+                )["n"]
+                == 2
+            )
+            assert (
+                db.fetch_one("select name from parish_templates where id='keep'")[
+                    "name"
+                ]
+                == "Keep"
+            )
+            assert db.fetch_all(
+                "select user_id from planning_library where key='parish:mark'"
+            ) == [{"user_id": member}]
+            db.execute("update parishes set owner_id=? where id='mark'", (owner,))
+            db.execute(
+                "update planning_library set user_id=? where key='parish:mark'",
+                (owner,),
+            )
