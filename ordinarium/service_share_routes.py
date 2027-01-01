@@ -1,3 +1,4 @@
+from .reading_choices import selections, update_reading, remove_selection, reading_label
 from .planning_time import read_metadata
 from flask import flash, g, jsonify, redirect, render_template_string, request, url_for
 
@@ -63,6 +64,11 @@ def register_service_share_routes(bp):
         custom_passage = _normalize_text_value(value.get("custom_passage"))
         canonical_passage = _normalize_text_value(value.get("canonical_passage"))
         return {
+            **{
+                k: value.get(k)
+                for k in ("source", "display", "portion", "appointment_id")
+                if k in value
+            },
             "lesson_key": lesson_key,
             "mode": mode,
             "custom_passage": custom_passage,
@@ -111,6 +117,27 @@ def register_service_share_routes(bp):
         mode = normalize_value(request.form.get("lesson_mode")) or "default"
         custom_passage = normalize_value(request.form.get("custom_passage"))
         canonical_passage = normalize_value(request.form.get("canonical_passage"))
+
+        if "source" in request.form:
+            db = get_database_gateway()
+            service_data = load_service_payload(db, service_id, g.user["id"])
+            if not service_data:
+                return jsonify(ok=False, error="Service not found."), 404
+            try:
+                overrides = update_reading(
+                    service_data, lesson_key, dict(request.form, mode=mode)
+                )
+            except ValueError as exc:
+                return jsonify(ok=False, error=str(exc)), 400
+            service_data["lesson_overrides"] = overrides
+            update_service_columns(db, service_id, service_data)
+            return jsonify(
+                ok=True,
+                lesson_key=lesson_key,
+                mode=mode,
+                custom_passage=overrides.get(lesson_key),
+                selection=selections(overrides)[lesson_key],
+            )
 
         allowed_keys = {"lesson_1", "psalm", "lesson_2", "gospel"}
         if lesson_key not in allowed_keys:
@@ -162,6 +189,7 @@ def register_service_share_routes(bp):
             lesson_overrides[lesson_key] = canonical_passage
         else:
             lesson_overrides.pop(lesson_key, None)
+        remove_selection(lesson_overrides, lesson_key)
         service_data["lesson_overrides"] = lesson_overrides
         update_service_columns(db, service_id, service_data)
         if wants_json:
@@ -417,7 +445,14 @@ def register_service_share_routes(bp):
         lesson_overrides = dict(service_data.get("lesson_overrides") or {})
         proper_overrides = dict(service_data.get("proper_overrides") or {})
 
-        if lesson_patch:
+        if lesson_patch and "source" in lesson_patch:
+            try:
+                preview_data["lesson_overrides"] = update_reading(
+                    service_data, lesson_patch.get("lesson_key"), lesson_patch
+                )
+            except ValueError as exc:
+                return jsonify(ok=False, error=str(exc)), 400
+        elif lesson_patch:
             lesson_key = lesson_patch.get("lesson_key")
             mode = lesson_patch.get("mode")
             custom_passage = lesson_patch.get("custom_passage")
@@ -453,6 +488,7 @@ def register_service_share_routes(bp):
                 lesson_overrides[lesson_key] = canonical_passage
             else:
                 lesson_overrides.pop(lesson_key, None)
+            remove_selection(lesson_overrides, lesson_key)
             preview_data["lesson_overrides"] = lesson_overrides
 
         if proper_patch:
@@ -522,6 +558,18 @@ def register_service_share_routes(bp):
         row_item = next(
             (item for item in enabled_items if item.get("token") == row_token), None
         )
+        extra = (
+            row_token.removeprefix("reading:")
+            if row_token.startswith("reading:")
+            else None
+        )
+        if (
+            extra
+            and lesson_patch
+            and extra == lesson_patch["lesson_key"]
+            and extra in selections(preview_data["lesson_overrides"])
+        ):
+            row_item = {"title": reading_label(extra)}
         if not row_item:
             return jsonify({"ok": False, "error": "Plan row not found."}), 404
 
@@ -566,6 +614,15 @@ def register_service_share_routes(bp):
             ),
             None,
         )
+        if not preview_row and extra:
+            citation = selections(preview_data["lesson_overrides"])[extra]["citation"]
+            return jsonify(
+                ok=True,
+                title=reading_label(extra),
+                preview_html=render_template_string(
+                    "<p>{{ value }}</p>", value=citation or "This reading is omitted."
+                ),
+            )
         if not preview_row:
             preview_option_values = preview_data.get("service_option_values") or {}
             penitential_mode = preview_option_values.get("penitential_song.mode")

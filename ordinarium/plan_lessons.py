@@ -261,7 +261,7 @@ def _build_lesson_readings(propers_list, subcycle):
     }
 
 
-def _build_lesson_reading_options(propers_list, subcycle):
+def _build_lesson_reading_options(propers_list, subcycle, *, extended=False):
     if not propers_list:
         return {}
     db = get_database_gateway()
@@ -269,6 +269,7 @@ def _build_lesson_reading_options(propers_list, subcycle):
     lessons = db.fetch_all(
         """
         select
+          texts.id as appointment_id, option_group, note,
           reading,
           optional,
           subcycles,
@@ -289,7 +290,7 @@ def _build_lesson_reading_options(propers_list, subcycle):
     if not lessons:
         return readings
     for row in lessons:
-        if row["optional"]:
+        if row["optional"] and not extended:
             continue
         lesson_subcycles = []
         if row["subcycles"]:
@@ -302,9 +303,10 @@ def _build_lesson_reading_options(propers_list, subcycle):
         if lesson_subcycles and subcycle and subcycle not in lesson_subcycles:
             continue
         reading_number = row["reading"]
-        if reading_number not in LESSON_KEY_BY_READING:
+        if not extended and reading_number not in LESSON_KEY_BY_READING:
             continue
         signature = (
+            row["option_group"] if extended else None,
             row["book_name"] or row["book"],
             row["reference_short"],
             row["reference_long"],
@@ -315,6 +317,16 @@ def _build_lesson_reading_options(propers_list, subcycle):
         seen.add(signature)
         readings.setdefault(reading_number, []).append(
             {
+                **(
+                    dict(
+                        id=row["appointment_id"],
+                        group=row["option_group"],
+                        optional=bool(row["optional"]),
+                        note=row["note"],
+                    )
+                    if extended
+                    else {}
+                ),
                 "reference_short": row["reference_short"],
                 "reference_long": row["reference_long"],
                 "book": row["book"],

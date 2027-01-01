@@ -6,6 +6,8 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/text-library.css') }}">
 <script defer src="{{ url_for('static', filename='scripts/text-library.js') }}"></script>
 
+	<link rel="stylesheet" href="{{ url_for('static', filename='styles/reading-picker.css') }}">
+	<script src="{{ url_for('static', filename='scripts/reading-picker.js') }}"></script>
 	<div id="page" data-service-title="{{ service.title or '' }}">
 		<div class="plan-header plan-header-inline">
 			<h2 class="plan-title">Plan a service</h2>
@@ -255,6 +257,7 @@
 			</select>
 		</label>
 	</div>
+	<div id="additional-readings">{% include "_extra_readings.html" %}</div>
 	<div id="service-hints">{% include '_service_hints.html' %}</div>
 	<div class="plan-list-wrapper"{% if not service.service_date %} data-plan-locked="true"{% endif %}>
 		<p class="plan-locked-message"{% if service.service_date %} style="display: none;"{% endif %}>Service date is set when the service is created. Create a dated service to enable the full plan.</p>
@@ -830,6 +833,10 @@
                     }
                 }
 				lessonAlternateOptions = data.lesson_alternate_options
+				readingChoices = data.reading_choices
+				readingSelections = data.reading_selections
+				document.querySelector('#additional-readings').innerHTML = data.extra_readings
+				refreshReadings()
 				planServiceDate.value = data.service.service_date || ''
 				planMetaForm.elements.observance_handle.value = data.service.observance_handle
 				planMetaForm.elements.rite.value = data.service.rite
@@ -1034,6 +1041,14 @@
 		}
 			const offertorySentenceOptions = {{ offertory_sentences | tojson }}
 			const offertoryDefaultLabel = {{ (offertory_default_label or '') | tojson }}
+			const preferredBible = {{ g.user.default_bible_translation | default("ESV", true) | tojson }}
+			const lessonLabels = {{ reading_labels | tojson }}
+			let readingChoices = {{ reading_choices | tojson }}
+			let readingSelections = {{ reading_selections | tojson }}
+			const refreshReadings = () => {
+				document.querySelectorAll('[data-lesson-kind]').forEach(row => showReadingSummary(row, readingSelections[row.dataset.lessonKind]))
+			}
+			refreshReadings()
 			let lessonAlternateOptions = {{ lesson_alternate_options | tojson }}
 			const serviceOptionMap = {{ service_option_definitions | tojson }}
 			let serviceOptionValues = {{ service_option_values | tojson }}
@@ -1634,7 +1649,7 @@
 			}
 			const serviceOptionEditButton = event.target.closest('[data-service-option-edit]')
 				if (serviceOptionEditButton) {
-					const row = serviceOptionEditButton.closest('.plan-row')
+					const row = serviceOptionEditButton.closest('.plan-row, .extra-reading')
 					if (!row) {
 						return
 					}
@@ -2101,113 +2116,9 @@
 				return payload
 			}
 
-			const setLegacyLessonMode = (field, mode) => {
-				const canonicalField = field.querySelector('[data-legacy-lesson-canonical-field]')
-				const customField = field.querySelector('[data-legacy-lesson-custom-field]')
-				const canonicalSelect = field.querySelector('[data-legacy-lesson-canonical-select]')
-				const customInput = field.querySelector('[data-legacy-lesson-custom-input]')
-				if (canonicalField) {
-					canonicalField.hidden = mode !== 'canonical'
-				}
-				if (customField) {
-					customField.hidden = mode !== 'custom'
-				}
-				if (canonicalSelect) {
-					canonicalSelect.disabled = mode !== 'canonical'
-				}
-				if (customInput) {
-					customInput.disabled = mode !== 'custom'
-				}
-			}
-
-			const renderLegacyLessonField = (row) => {
-				const lessonKey = row?.getAttribute('data-lesson-kind') || ''
-				if (!lessonKey) {
-					return null
-				}
-				const defaultValue = row.getAttribute('data-lesson-default') || ''
-				const customValue = row.getAttribute('data-lesson-custom') || ''
-				const alternates = Array.isArray(lessonAlternateOptions?.[lessonKey])
-					? lessonAlternateOptions[lessonKey]
-					: []
-				const field = document.createElement('div')
-				field.className = 'plan-field'
-				field.setAttribute('data-legacy-type', 'lesson_override')
-				field.setAttribute('data-lesson-key', lessonKey)
-					field.innerHTML = `
-						<span>Passage</span>
-						<div class="plan-radio-group">
-							<label class="plan-radio-option">
-								<input type="radio" name="service-option-lesson-mode" value="default">
-								<span>Use default: <strong data-legacy-lesson-default-value></strong></span>
-							</label>
-							<label class="plan-radio-option" data-legacy-lesson-canonical-option hidden>
-								<input type="radio" name="service-option-lesson-mode" value="canonical" disabled>
-								<span>Use canonical alternate</span>
-							</label>
-							<label class="plan-radio-option">
-							<input type="radio" name="service-option-lesson-mode" value="custom">
-							<span>Use custom passage</span>
-						</label>
-					</div>
-					<div data-legacy-lesson-canonical-field hidden>
-						<label class="plan-field">
-							<span>Canonical alternate</span>
-							<select data-legacy-lesson-canonical-select>
-								<option value="">Select canonical alternate</option>
-							</select>
-						</label>
-					</div>
-					<div data-legacy-lesson-custom-field hidden>
-						<label class="plan-field">
-							<span>Custom passage</span>
-							<input type="text" data-legacy-lesson-custom-input placeholder="e.g., John 3:16-18">
-						</label>
-					</div>
-					`
-					const defaultValueEl = field.querySelector('[data-legacy-lesson-default-value]')
-					if (defaultValueEl) {
-						defaultValueEl.textContent = defaultValue || 'No default available.'
-					}
-					const canonicalOption = field.querySelector('[data-legacy-lesson-canonical-option]')
-					const canonicalModeInput = canonicalOption?.querySelector(
-						'input[name="service-option-lesson-mode"][value="canonical"]'
-					)
-					if (alternates.length) {
-						if (canonicalOption) {
-							canonicalOption.hidden = false
-						}
-						if (canonicalModeInput) {
-							canonicalModeInput.disabled = false
-						}
-					}
-					const canonicalSelect = field.querySelector('[data-legacy-lesson-canonical-select]')
-					alternates.forEach((value) => {
-						const option = document.createElement('option')
-					option.value = value
-					option.textContent = value
-					canonicalSelect?.appendChild(option)
-				})
-				const customInput = field.querySelector('[data-legacy-lesson-custom-input]')
-				if (customInput) {
-					customInput.value = customValue
-				}
-				const canonicalMatch = customValue && alternates.includes(customValue)
-				if (canonicalSelect) {
-					canonicalSelect.value = canonicalMatch ? customValue : ''
-				}
-				const mode = canonicalMatch ? 'canonical' : customValue ? 'custom' : 'default'
-				const selectedRadio = field.querySelector(`input[name="service-option-lesson-mode"][value="${mode}"]`)
-				if (selectedRadio) {
-					selectedRadio.checked = true
-				}
-				setLegacyLessonMode(field, mode)
-				field.querySelectorAll('input[name="service-option-lesson-mode"]').forEach((radio) => {
-					radio.addEventListener('change', () => {
-						setLegacyLessonMode(field, radio.value)
-					})
-				})
-				return field
+			const renderLegacyLessonField = row => {
+				const key = row.dataset.lessonKind
+				return createReadingPicker(row, readingChoices[key] || [], readingSelections[key], preferredBible)
 			}
 
 			const renderLegacyProperField = (row) => {
@@ -2305,25 +2216,8 @@
 				return field
 			}
 
-			const buildLegacyLessonPatch = () => {
-				const field = serviceOptionSections?.querySelector('[data-legacy-type="lesson_override"]')
-				if (!field) {
-					return null
-				}
-				const lessonKey = field.getAttribute('data-lesson-key') || ''
-				const mode =
-					field.querySelector('input[name="service-option-lesson-mode"]:checked')?.value || 'default'
-				const canonicalPassage =
-					field.querySelector('[data-legacy-lesson-canonical-select]')?.value || ''
-				const customPassage =
-					field.querySelector('[data-legacy-lesson-custom-input]')?.value || ''
-				return {
-					lesson_key: lessonKey,
-					mode,
-					canonical_passage: canonicalPassage,
-					custom_passage: customPassage,
-				}
-			}
+			const buildLegacyLessonPatch = () =>
+				serviceOptionSections?.querySelector('[data-legacy-type="lesson_override"]')?.readingPatch()
 
 			const buildLegacyProperPatch = () => {
 				const field = serviceOptionSections?.querySelector('[data-legacy-type="proper_override"]')
@@ -2527,7 +2421,7 @@
 					? 'Penitential Acclamation (Kyrie / Trisagion)'
 					: rowTitle
 				if (serviceOptionTitle) {
-					serviceOptionTitle.textContent = `Set options: ${modalTitle}`
+					serviceOptionTitle.textContent = row.dataset.lessonKind ? lessonLabels[row.dataset.lessonKind] || rowTitle : `Set options: ${modalTitle}`
 				}
 				if (serviceOptionRowTokenInput) {
 					serviceOptionRowTokenInput.value = row.getAttribute('data-plan-token') || ''
@@ -2751,7 +2645,7 @@
 					formData.set('lesson_key', patch.lesson_key)
 					formData.set('lesson_mode', patch.mode)
 					formData.set('custom_passage', patch.custom_passage || '')
-					formData.set('canonical_passage', patch.canonical_passage || '')
+					for (const key of ['source','display','portion','appointment_id']) formData.set(key, patch[key])
 					const response = await saver.write(lessonSaveUrl, {
 						method: 'POST',
 						body: formData,
@@ -2762,20 +2656,9 @@
 						throw new Error(data?.error || 'Unable to save lesson passage.')
 					}
 					if (activeServiceOptionRow) {
-						const mode = data?.mode || 'default'
-						const customPassage = data?.custom_passage || ''
-						const indicator = activeServiceOptionRow.querySelector('[data-lesson-indicator]')
-						if (mode === 'custom' || mode === 'canonical') {
-							activeServiceOptionRow.setAttribute('data-lesson-custom', customPassage)
-							if (indicator) {
-								indicator.hidden = false
-							}
-						} else {
-							activeServiceOptionRow.setAttribute('data-lesson-custom', '')
-							if (indicator) {
-								indicator.hidden = true
-							}
-						}
+						readingSelections[patch.lesson_key] = data.selection
+						activeServiceOptionRow.dataset.lessonCustom = data.custom_passage || ''
+						showReadingSummary(activeServiceOptionRow, data.selection)
 					}
 				}
 
@@ -2871,6 +2754,10 @@
 
 				serviceOptionForm.addEventListener('submit', async (event) => {
 					event.preventDefault()
+					if (serviceOptionForm.hasAttribute('aria-busy')) return
+					serviceOptionForm.setAttribute('aria-busy', 'true')
+					const controls = serviceOptionModal.querySelectorAll('[data-library], .service-option-sections, .plan-custom-actions')
+					controls.forEach(node => { node.inert = true })
 					if (serviceOptionError) {
 						serviceOptionError.textContent = ''
 						serviceOptionError.style.display = 'none'
@@ -2894,7 +2781,12 @@
 						if (serviceOptionError) {
 							serviceOptionError.textContent = error?.message || 'Unable to save options.'
 							serviceOptionError.style.display = 'block'
+							serviceOptionError.tabIndex = -1
+							serviceOptionError.focus()
 						}
+					} finally {
+						controls.forEach(node => { node.inert = false })
+						serviceOptionForm.removeAttribute('aria-busy')
 					}
 				})
 			}
@@ -2975,7 +2867,7 @@
 
 		if (serviceOptionModal) {
 			serviceOptionModal.addEventListener('click', (event) => {
-				if (event.target && event.target.matches('[data-service-option-close]')) {
+				if (event.target && event.target.matches('[data-service-option-close]') && !serviceOptionForm.hasAttribute('aria-busy')) {
 					closeServiceOptionModal()
 				}
 			})

@@ -20,7 +20,9 @@
 			text.value = item.text
 			field = text
 		} else if (item.kind === 'reading') {
-			modal.querySelector('[name="service-option-lesson-mode"][value="custom"]').click()
+			const choice = modal.querySelector('[data-reading-choice]')
+			choice.value = 'custom'
+			choice.dispatchEvent(new Event('change', { bubbles: true }))
 			field = modal.querySelector('[data-legacy-lesson-custom-input]')
 			field.value = item.value
 		} else {
