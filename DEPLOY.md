@@ -60,23 +60,27 @@ credentials. Do not copy those secrets into pull-request workflows.
 
 ## Production promotion
 
-Production promotion is manual and uses only a successful staging release. To
-promote a release:
+Leave the repository variable `ENABLE_CLOUDFLARE_PRODUCTION_DEPLOY` set to
+`true` between releases. Set it to `false` to suspend new production deployments
+during an incident. Review pending and running jobs separately. Merges to
+`main` still deploy only to staging.
 
-1. Find the successful `Deploy Cloudflare staging` run ID and its exact
-   40-character commit SHA.
-2. Confirm the user-visible release behavior on staging. Do not rely only on the
-   automated health probe.
-3. Temporarily set the repository variable
-   `ENABLE_CLOUDFLARE_PRODUCTION_DEPLOY` to `true`.
-4. Run `Promote Cloudflare production` with the staging run ID, commit SHA, and
-   the confirmation value `PROMOTE`.
-5. Review and approve the protected `cloudflare-production` deployment.
-6. Wait for both workflow jobs to succeed, then verify the login page and the
-   affected production behavior. Use a hard refresh or private window for UI
-   releases.
-7. Restore `ENABLE_CLOUDFLARE_PRODUCTION_DEPLOY` to `false` and record the
-   staging run ID, production run URL, SHA, and verification result.
+1. Find the successful `Deploy Cloudflare staging` run for the current tip of
+   `main`. Record its run ID and exact 40-character SHA.
+2. Verify the release in local Safari on staging. The maintainer can confirm
+   the result directly. Automated health checks alone are insufficient.
+3. Obtain explicit maintainer authorization for this release before dispatch.
+4. Run `Promote Cloudflare production` from `main` with the staging run ID,
+   commit SHA, and confirmation value `PROMOTE`.
+5. The maintainer reviews and approves the protected `cloudflare-production`
+   deployment in GitHub.
+6. Wait for both jobs to succeed, then verify the login page and the affected
+   production behavior. Use a hard refresh or private window for UI releases.
+7. Record the staging run ID, production run URL, SHA, and verification result.
+
+The workflow checks the current tip of `main` during verification and again
+after approval before production changes. If the branch advances, verify the
+new staging release and start a fresh promotion with its matching inputs.
 
 The workflow rejects a failed or non-`main` staging run, a mismatched commit,
 mutable container tags, missing secrets, or an empty production database. It

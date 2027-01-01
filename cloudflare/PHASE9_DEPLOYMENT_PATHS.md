@@ -74,15 +74,19 @@ the explicit word `PROMOTE`. The verification job then confirms:
 
 - the referenced run is a successful `main` staging deployment;
 - its head SHA equals the requested commit;
-- the commit remains an ancestor of `main`;
+- the dispatch uses `main` and its SHA matches both the requested release and the current branch tip;
 - the matching staging manifest exists; and
 - every container reference is pinned by digest.
 
-The deploy job is disabled while the repository variable
-`ENABLE_CLOUDFLARE_PRODUCTION_DEPLOY` is not `true`. Production is now live on
-Cloudflare; the variable may remain `false` between planned promotions as an
-additional operational lock. The `cloudflare-production` environment must
-require approval.
+Leave `ENABLE_CLOUDFLARE_PRODUCTION_DEPLOY=true` for routine releases.
+The protected `cloudflare-production` environment still requires the
+maintainer’s personal approval. After approval, the job reads the tip of
+`main` again before the first production change. Avoid merges during rollout.
+
+To suspend deployments, set the repository variable to `false`. A missing
+variable also skips the deploy job. Review queued jobs and active deployments
+separately because changing the variable does not cancel them. Restore `true`
+when the maintainer lifts the freeze. A skipped deploy is not a release.
 
 When enabled, the workflow checks out the staging-tested commit and renders a
 production configuration with separate Worker, Durable Object, container, D1,
@@ -121,14 +125,13 @@ Use this sequence for every production release:
 3. Confirm the run uploaded `staging-release-<commit>`. A successful repaired
    workflow means the manifest contains the exact digests built in that run;
    readiness cannot substitute an older stable digest.
-4. Verify the release behavior at `https://staging.ordinarium.com`, including
-   the user-visible change being released. Automated health checks are necessary
-   but do not replace this feature verification.
-5. Temporarily set the repository variable
-   `ENABLE_CLOUDFLARE_PRODUCTION_DEPLOY` to `true`.
-6. Dispatch `Promote Cloudflare production` with the successful staging run ID,
-   the exact commit SHA, and confirmation value `PROMOTE`. Approve the
-   `cloudflare-production` environment when prompted.
+4. Verify the changed behavior in local Safari at `https://staging.ordinarium.com`.
+   Record the maintainer's confirmation alongside the automated checks.
+5. Obtain explicit maintainer authorization for this SHA before dispatch.
+   If a deployment freeze is active, pause until the maintainer lifts it.
+6. Dispatch `Promote Cloudflare production` from `main` with the successful
+   staging run ID, the exact commit SHA, and confirmation value `PROMOTE`.
+   The maintainer must review and approve `cloudflare-production` in GitHub.
 7. Wait for both `Verify staging-tested release` and `Promote exact release to
    production` to succeed. The production job deploys the staging digests with
    an immediate rollout, rechecks the configured images, and requires the
@@ -136,9 +139,13 @@ Use this sequence for every production release:
 8. Verify `https://ordinarium.com/login` and the released production behavior.
    For a UI release, use a hard refresh or a private window to rule out browser
    asset caching.
-9. Restore `ENABLE_CLOUDFLARE_PRODUCTION_DEPLOY` to `false` after verification.
-   Record the staging run ID, production run URL, SHA, and verification result in
+9. Record the staging run ID, production run URL, SHA, and verification result in
    the release handoff.
+
+If either branch check fails, confirm the live tip and wait for its staging
+run to succeed. Verify that release, obtain authorization, and dispatch a new
+promotion. For a rollback, merge a reviewed revert or fix to `main`, check
+compatibility with the deployed D1 schema, and follow the same release steps.
 
 If staging or production reports an unexpected digest, stop. Do not rerun an old
 production promotion because it reuses the same manifest. Correct the rollout,

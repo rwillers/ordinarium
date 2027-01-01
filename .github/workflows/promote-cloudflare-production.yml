@@ -43,6 +43,17 @@ jobs:
           case "$STAGING_RUN_ID" in (*[!0-9]*|'') exit 1;; esac
           printf '%s' "$COMMIT_SHA" | grep -Eq '^[0-9a-f]{40}$'
 
+      - &require-current-main
+        name: Require the current main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$GITHUB_REF" != refs/heads/main || "$GITHUB_SHA" != "$COMMIT_SHA" || "$main_sha" != "$COMMIT_SHA" ]]; then
+            echo "::error::Select main and promote its current staging-tested commit. Verify staging again if main advanced."
+            exit 1
+          fi
+
       - name: Verify successful staging workflow run
         run: |
           test "$(gh run view "$STAGING_RUN_ID" --repo "$GITHUB_REPOSITORY" --json workflowName --jq .workflowName)" = "Deploy Cloudflare staging"
@@ -58,17 +69,14 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.staging_run_id }}
 
-      - name: Check out repository history
+      - name: Check out the matching release
         uses: actions/checkout@v5
         with:
-          fetch-depth: 0
-          ref: ${{ inputs.commit_sha }}
+          ref: ${{ github.sha }}
 
-      - name: Validate commit ancestry and release manifest
+      - name: Validate release manifest
         id: release
         run: |
-          git fetch origin main
-          git merge-base --is-ancestor "$COMMIT_SHA" origin/main
           python scripts/cloudflare/deployment_manifest.py validate \
             --manifest "$RUNNER_TEMP/staging-release/staging-release.json" \
             --commit "$COMMIT_SHA"
@@ -108,7 +116,7 @@ jobs:
       - name: Check out the staging-tested commit
         uses: actions/checkout@v5
         with:
-          ref: ${{ needs.verify.outputs.commit_sha }}
+          ref: ${{ github.sha }}
 
       - name: Download verified release manifest
         uses: actions/download-artifact@v4
@@ -138,6 +146,9 @@ jobs:
           --alert-email "$PRODUCTION_ALERT_EMAIL_TO"
           --app-output wrangler.production.generated.json
           --alerts-output wrangler.alerts.production.generated.json
+
+      # Re-read the branch after environment approval, before any production writes.
+      - *require-current-main
 
       - name: Verify production queues
         run: npm run queues:ensure
