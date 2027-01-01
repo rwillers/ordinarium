@@ -157,10 +157,25 @@
                 error = storageError
                 if (loggedOut() || localStorage.getItem(ACTIVE) !== account) throw Error()
                 localStorage.setItem(OWNER, account)
+                let stored = false
                 await transaction(store => {
-                    if (!current(account)) throw Error()
-                    return store.put(row)
+                    const prior = store.get(row.id)
+                    prior.onsuccess = () => {
+                        if (!current(account) || signal.aborted ||
+                            prior.result?.saved !== existing?.saved ||
+                            prior.result?.expires !== existing?.expires) return
+                        store.put(row)
+                        stored = true
+                    }
                 })
+                if (signal.aborted) return
+                if (!stored) {
+                    summary.textContent = 'The saved copy changed in another tab. Reload before saving.'
+                    save.hidden = true
+                    cancel.textContent = 'Close'
+                    cancel.focus()
+                    return
+                }
                 open.textContent = 'Update offline copy'
                 existing = row
                 panel.querySelector('[data-offline-status]').textContent = ''
