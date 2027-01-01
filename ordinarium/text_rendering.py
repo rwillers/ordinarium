@@ -4,6 +4,7 @@ from datetime import date, datetime
 
 from flask import current_app, render_template, request
 
+from .reading_rendering import resolve_readings, with_reading_text, add_extra_readings
 from .db import get_database_gateway
 from .error_pages import render_error
 from .liturgical_calendar import resolve_observance
@@ -268,6 +269,7 @@ def render_text_page(service_id, saved_service, saved_data, user_id=None):
         saved_data,
         user_id=user_id,
         include_metadata=True,
+        reading_destination="owner" if user_id else "share",
     )
     if not context:
         return render_error("Content not found.", 404)
@@ -291,6 +293,7 @@ def build_rendered_ordinaries(
     *,
     selected_fragments=None,
     prepared_items=None,
+    reading_destination="reference",
 ):
     if not saved_service:
         return None
@@ -553,6 +556,12 @@ def build_rendered_ordinaries(
                 bible_translation,
                 link_lesson_references=link_lesson_references,
             )
+    resolved = resolve_readings(
+        lesson_overrides, reading_destination, link_lesson_references
+    )
+    for key, prop in override_map.items():
+        if key in resolved:
+            propers[prop] = resolved[key][0]
     # Return the same resolved IDs and citations used by this rendering.
     # Preserve plain citations even when the page shows a linked reference.
     if selected_fragments is not None:
@@ -589,6 +598,13 @@ def build_rendered_ordinaries(
     house_slot_context.update(
         {key: value for key, value in plain_lesson_defaults.items() if value}
     )
+    house_slot_context.update(
+        {
+            prop: resolved[key][0]
+            for key, prop in override_map.items()
+            if key in resolved
+        }
+    )
     supporting_rows = {
         "acclamation": acclamation,
         "collect_of_the_day": collect_text,
@@ -607,6 +623,7 @@ def build_rendered_ordinaries(
         if row and row.get("house_use_stale")
     }
 
+    positions = {}
     rendered = []
     for item in ordinaries:
         source_text = item.get("text") or ""
@@ -627,6 +644,15 @@ def build_rendered_ordinaries(
             else:
                 rendered_text = render_template_text(source_text, context)
             rendered_title = render_template_text(item.get("title"), context)
+        if resolved and item.get("type") != "custom":
+            for key, prop in override_map.items():
+                if prop in house_use_slot_keys(source_text) or re.search(
+                    r"{{\s*" + prop + r"\b", source_text
+                ):
+                    positions[key] = len(rendered)
+                    if key in resolved:
+                        ref, body = resolved[key]
+                        rendered_text = with_reading_text(rendered_text, ref, body)
         rendered.append(
             {
                 "token": item.get("token"),
@@ -647,6 +673,7 @@ def build_rendered_ordinaries(
                 ),
             }
         )
+    add_extra_readings(rendered, resolved, positions)
     if include_metadata:
         return {
             "title": title,

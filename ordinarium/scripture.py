@@ -53,6 +53,7 @@ def _web(citation):
         return ""
     index = _edition()
     name = book.lower().rstrip(".")
+    name = re.sub(r"^(i{1,3})\s+", lambda m: str(len(m[1])) + " ", name)
     name = {
         "psalm": "psalms",
         "ps": "psalms",
