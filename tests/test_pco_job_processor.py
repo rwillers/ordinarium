@@ -228,6 +228,11 @@ def test_create_new_uses_durable_operation_and_persists_remote_ids(
         )
         return "plan-1", "Sunday", "operation-1"
 
+    with app.app_context():
+        row = payload["rows"][0]
+        row["review_revision"] = preview_row(
+            get_gateway_connection(), user_id, row, "base", "token"
+        )["revision"]
     monkeypatch.setattr(
         service_pco_routes, "complete_pco_plan_operation", complete_operation
     )
@@ -518,7 +523,7 @@ def test_create_retry_after_link_requires_fresh_review(
     monkeypatch.setattr(service_pco_routes, "_run_service_sync", fail_publish)
     message = enqueue()
     first = pco_job_processor.process_pco_row_message(message, db=db)
-    assert first[1] == 429
+    assert first[1] == 503
     assert (
         db.execute(
             "select pco_plan_id from service_pco_links where service_id=?",

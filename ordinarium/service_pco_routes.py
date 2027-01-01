@@ -425,6 +425,10 @@ def _execute_pco_batch_row(
         return dict(
             result, status="failed", error="This action has been retired. Review again."
         )
+    if mode == "create_new" and not row.get("review_revision"):
+        return dict(
+            result, status="failed", error="Review the plan before creating it."
+        )
     reviewed = {}
     if row.get("review_revision"):
         try:
@@ -441,7 +445,11 @@ def _execute_pco_batch_row(
             return dict(
                 result,
                 status="failed",
-                error="Service or plan changed after review. Review again.",
+                error=(
+                    "Plan setup may have finished. Check Planning Center before creating a plan. Review again."
+                    if mode == "create_new"
+                    else "Service or plan changed after review. Review again."
+                ),
             )
     if mode == "sync_linked":
         return _execute_pco_linked_batch_row(

@@ -136,8 +136,12 @@ def test_item_marker_reconciles_provider_success_before_link_write(
     assert links[0]["pco_item_id"] == "item-1"
 
 
-def test_legacy_completed_creation_never_relinks_old_plan(
-    app, user_factory, service_factory, monkeypatch
+@pytest.mark.parametrize(
+    "status,step,expected",
+    [("completed", "completed", "new"), ("retry", "plan_created", "old")],
+)
+def test_only_unfinished_legacy_setups_resume(
+    app, user_factory, service_factory, monkeypatch, status, step, expected
 ):
     owner = user_factory()
     service_id = service_factory(user_id=owner, service_id=913)
@@ -170,8 +174,8 @@ def test_legacy_completed_creation_never_relinks_old_plan(
         db = get_gateway_connection()
         db.execute(
             """insert into pco_plan_operations(id, operation_key,user_id,service_id,mode,pco_service_type_id,pco_plan_id,status,step)
-                      values ('old-op',?,?,?,'create_new','type','old','completed','completed')""",
-            (legacy_key, owner, service_id),
+                      values ('old-op',?,?,?,'create_new','type','old',?,?)""",
+            (legacy_key, owner, service_id, status, step),
         )
         plan_id, _, _ = pco_plan_operations.complete_pco_plan_operation(
             db=db,
@@ -181,4 +185,4 @@ def test_legacy_completed_creation_never_relinks_old_plan(
             base_url="base",
             values=values,
         )
-        assert plan_id == "new"
+        assert plan_id == expected

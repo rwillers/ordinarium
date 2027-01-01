@@ -169,7 +169,10 @@ def test_single_plan_retry(plan, monkeypatch):
         pco_plan_tz_offset="0",
     )
     assert client.post("/service/501/pco/unlink").status_code == 302
-    assert client.post("/service/501/pco/link", data=data).status_code == 400
+    failed = client.post("/service/501/pco/link", data=data)
+    assert failed.status_code == 400
+    assert "Check Planning Center before retrying" in failed.text
+    assert "Link existing plan" in failed.text
     assert client.post("/service/501/pco/link", data=data).status_code == 302
     assert time_calls == ["1", "1"]
     assert len(calls) == 1

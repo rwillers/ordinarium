@@ -5,6 +5,9 @@ import json
 import time
 import uuid
 
+from requests import RequestException
+
+from .pco_client import PcoApiError
 from .pco_job_errors import (
     RetryablePcoJobError,
     TerminalPcoAuthError,
@@ -24,6 +27,11 @@ from .pco_sync import (
 )
 
 PLAN_OPERATION_LEASE_SECONDS = 180
+
+SETUP_GUIDANCE = (
+    "Check Planning Center before retrying. If the plan exists, verify its time "
+    "and template, then choose Link existing plan."
+)
 
 
 def complete_pco_plan_operation(
@@ -55,6 +63,13 @@ def complete_pco_plan_operation(
         return _operation_result(operation)
     except Exception as exc:
         _mark_operation_retry(db, operation["id"], claim, exc)
+        if isinstance(exc, (RequestException, PcoApiError, PcoSyncError)):
+            message = (
+                "Unable to confirm plan setup."
+                if isinstance(exc, RequestException)
+                else str(exc)
+            )
+            raise PcoSyncError(f"{message} {SETUP_GUIDANCE}") from exc
         raise
     finally:
         _release_operation(db, operation["id"], claim)
@@ -144,6 +159,23 @@ def _ensure_operation(db, user_id, service_id, values):
     existing = _get_operation(db, key)
     if existing:
         return existing
+    # Keep a retryable setup from a previous release resumable. Completed
+    # operations in that format may belong to a long-disconnected plan.
+    legacy = _get_operation(db, key.removeprefix("setup:"))
+    if legacy and legacy["status"] != "completed":
+        moved = db.execute(
+            """
+            update pco_plan_operations set operation_key=?
+            where id=? and operation_key=? and status!='completed'
+              and (claim_token is null or coalesce(claim_expires_at, 0)<=?)
+            """,
+            (key, legacy["id"], legacy["operation_key"], int(time.time())),
+        )
+        if moved.rowcount != 1:
+            raise PcoPlanOperationBusy(
+                "Planning Center plan setup is already in progress."
+            )
+        return _get_operation(db, key)
     db.execute(
         """
         insert or ignore into pco_plan_operations (
