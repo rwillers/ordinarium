@@ -867,7 +867,7 @@ def test_service_pco_prefill_uses_raw_observance_title(
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert 'data-observance-title="Palm Sunday"' in html
-    assert "(3/29/2026)" in html
+    assert "(Sunday, March 29, 2026)" in html
 
 
 def test_service_pco_templates_requires_service_type(app, auth_client, service_factory):
