@@ -3,10 +3,11 @@
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/date_review.css') }}">
 <div id="page" class="date-planning">
-<a href="{{ url_for('main.services') }}">Services</a> / Add service
+{% from '_planning_nav.html' import planning_nav %}
+{{ planning_nav('Add service') }}
 <h2>Review dates</h2>
 {% if message %}<p role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
-<p>{{ rows|length }} proposed · <strong aria-live="polite" id="total">{{ count }} to create</strong> · Private until you share or publish</p>
+<p class="review-count">{{ rows|length }} proposed · <strong aria-live="polite" id="total">{{ count }} to create</strong></p>
 <form method="post" action="{{ url_for('main.review_dates') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="ticket" value="{{ ticket }}">
@@ -14,14 +15,16 @@
 {% set i=row.index %}
 <section id="date-{{ i }}" class="review-row" tabindex="-1">
 <div class="review-heading">
-<h3>{{ row.day.strftime('%a, %b %d, %Y') }}{% if row.meta.time %} · {{ row.meta.time }} {{ row.meta.zone }}{% endif %} {{ row.meta.location }}</h3>
+<h3><time datetime="{{ row.day.isoformat() }}">{{ row.day|full_date }}</time>
+{% if row.meta.time or row.meta.location %}<small>{{ row.meta.time }} {{ row.meta.zone|replace('_',' ') }}{% if row.meta.location %} · {{ row.meta.location }}{% endif %}</small>{% endif %}</h3>
 {% if row.done %}<a href="{{ url_for('main.service',service_id=row.done) }}">Created · View service</a>
 {% else %}
 <label>Action <select name="action_{{ i }}" data-action><option value="create">Create</option><option value="skip" {% if row.skip %}selected{% endif %}>Skip</option></select></label>
 {% endif %}
 </div>
 {% if not row.done %}
-<p>{{ row.payload.rite }} · {{ row.meta.template_name or (row.source.service.title if row.source else 'Rite defaults') }}</p>
+<p class="observance-name">{{ row.payload.title or 'No appointed observance' }}</p>
+<p class="service-source">{{ row.payload.rite }} · {{ row.meta.template_name or (row.source.service.title if row.source else 'Rite defaults') }}</p>
 {% for problem in row.errors %}<p role="alert">{{ problem }}</p>{% endfor %}
 {% if row.rules or row.errors and row.meta.template_id %}
 <label>Seasonal preset <select name="preset_{{ i }}">
@@ -57,7 +60,8 @@
 {% endif %}
 </section>
 {% endfor %}
-<div class="review-heading">
+<p class="privacy-note">Services stay private until you share or publish them.</p>
+<div class="review-heading review-footer">
 <a href="{{ url_for('main.services') }}">Cancel</a>
 <button class="plan-submit" name="refresh" value="all">Refresh review</button>
 <button class="plan-submit primary-action" name="confirm" value="1">Create {{ count }} {{ 'service' if count==1 else 'services' }}</button>
