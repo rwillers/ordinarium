@@ -1,6 +1,7 @@
 """Service checkpoints. Mutations and their preimages share one gateway batch."""
 
 import json
+from datetime import datetime, timedelta, timezone
 
 from flask import flash, g, jsonify, redirect, render_template, request, url_for
 
@@ -140,19 +141,16 @@ def history_context(db, owner, service_id):
     }
 
 
-def _restore_custom(owner, service_id, entry):
+def _insert_snapshot_elements(condition, params):
     # Publication records describe remote state, even for older snapshots
     # which also contained item links. Only restore local service content.
     extracts = ",".join(f"json_extract(j.value,'$.{col}')" for col in CUSTOM)
-    return [
-        SQL("delete from service_custom_elements where service_id=?", (service_id,)),
-        SQL(
-            f"""insert into service_custom_elements(service_id,user_id,{','.join(CUSTOM)})
-            select h.service_id,h.user_id,{extracts} from service_history h,json_each(h.snapshot,'$.custom') j
-            where h.user_id=? and h.service_id=? and h.id=?""",
-            (owner, service_id, entry),
-        ),
-    ]
+    return SQL(
+        f"""insert into service_custom_elements(service_id,user_id,{','.join(CUSTOM)})
+        select h.service_id,h.user_id,{extracts} from service_history h,json_each(h.snapshot,'$.custom') j
+        where {condition}""",
+        params,
+    )
 
 
 def history_response(db, owner, service_id, revision):
@@ -241,7 +239,18 @@ def register_history_routes(bp):
                     (*(snapshot[key] for key in columns), service_id, owner),
                 )
             )
-            statements.extend(_restore_custom(owner, service_id, row["id"]))
+            statements.extend(
+                [
+                    SQL(
+                        "delete from service_custom_elements where service_id=? and user_id=?",
+                        (service_id, owner),
+                    ),
+                    _insert_snapshot_elements(
+                        "h.user_id=? and h.service_id=? and h.id=?",
+                        (owner, service_id, row["id"]),
+                    ),
+                ]
+            )
             if action != "restore":
                 statements.append(
                     SQL(
@@ -270,33 +279,35 @@ def register_history_routes(bp):
     def recover_service(entry):
         db = get_database_gateway()
         owner = g.user["id"]
-        row = db.fetch_one(
-            """select service_id from service_history where user_id=? and id=? and kind='deleted'
-            and created_at>datetime('now','-30 days')""",
-            (owner, entry),
-        )
-        if not row:
-            return render_error("Deleted service not found.", 404)
-        service_id = row["service_id"]
+        # Use one cutoff for every statement, even across the 30-day boundary.
+        # A consumed snapshot matches nothing. Unlike undo, recovery starts
+        # without a service, so it must never delete existing custom elements.
+        cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+        params = (entry, owner, cutoff.strftime("%Y-%m-%d %H:%M:%S"))
+        eligible = "h.id=? and h.user_id=? and h.kind='deleted' and h.created_at>?"
         columns = ",".join(FIELDS)
-        values = ",".join(f"json_extract(snapshot,'$.{key}')" for key in FIELDS)
-        db.batch(
+        values = ",".join(
+            f"json_extract(snapshot,'$.{key}')" + ("+1" if key == "revision" else "")
+            for key in FIELDS
+        )
+        restored, _, _ = db.batch(
             [
                 SQL(
-                    f"insert into services(id,user_id,{columns}) select service_id,user_id,{values} from service_history where id=? and user_id=? and kind='deleted'",
-                    (entry, owner),
+                    f"""insert into services(id,user_id,{columns})
+                    select service_id,user_id,{values} from service_history as h
+                    where {eligible} returning id""",
+                    params,
                 ),
-                *_restore_custom(owner, service_id, entry),
-                SQL(
-                    "update services set revision=revision+1 where id=? and user_id=?",
-                    (service_id, owner),
-                ),
-                SQL(
-                    "delete from service_history where id=? and user_id=?",
-                    (entry, owner),
-                ),
+                _insert_snapshot_elements(eligible, params),
+                SQL(f"delete from service_history as h where {eligible}", params),
             ]
         )
+        if not restored.rows:
+            return render_error(
+                "This service is no longer available to restore. It may already have been restored or expired. Check Services.",
+                404,
+            )
+        service_id = restored.rows[0]["id"]
         flash(
             "Service restored. Sharing and Planning Center links remain disconnected.",
             "success",

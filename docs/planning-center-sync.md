@@ -10,6 +10,12 @@ Ordinarium publishes the liturgy. Planning Center manages songs, media, scheduli
 - Local undo, redo, versions, copying and templates preserve the current publication records. Older snapshots may contain obsolete mappings. Restoring them ignores those fields. Disconnecting clears the local link without changing the plan.
 - **Replace entire plan contents** is available only for one linked service under **Advanced options**. It deliberately deletes every reviewed plan item, including independently added items, before recreating the liturgy. Local undo cannot reverse this.
 
+## Retrying plan creation
+
+The service editor and both batch workers remember plan creation, service time, and template import separately. If setup stops, check Planning Center first. If the correct plan exists, verify its service time and template and choose **Link existing plan**. An uncertain template import requires checking the remote plan because repeating it can duplicate assignments or notes.
+
+Retrying with the same settings before linking resumes unfinished setup. Once linked, use **Review and publish** to finish publishing. Disconnecting and selecting **Create plan** starts a new plan, even with identical settings. If the connection changes after review, open a fresh review.
+
 ## API decision
 
 The [Planning Center MCP write tools](https://www.planningcenter.com/changelog/global/new-mcp-write-tools-for-services) support item creation, editing, deletion and reorder. The [Services API](https://api.planningcenteronline.com/services/v2/documentation) also exposes the plan's `item_reorder` action. Keep the existing per-user OAuth connection, explicit service dates and times, and durable queue. A plan template supplies teams, positions and notes with item copying disabled.

@@ -981,6 +981,10 @@ def test_service_pco_create_and_link_imports_selected_template(
 ):
     client, user_id = auth_client
     _enable_pco_feature(app, user_id)
+    monkeypatch.setattr(
+        "ordinarium.pco_plan_operations.list_plans_by_title", lambda *_: []
+    )
+    monkeypatch.setattr("ordinarium.pco_plan_operations.list_plan_times", lambda *_: [])
     service_factory(user_id=user_id, service_id=237, service_date="2026-05-03")
     with app.app_context():
         db = get_db()
@@ -1023,12 +1027,12 @@ def test_service_pco_create_and_link_imports_selected_template(
     ):
         calls.append(("import_plan_template", service_type_id, plan_id, template_id))
 
-    monkeypatch.setattr("ordinarium.service_pco_routes.create_plan", fake_create_plan)
+    monkeypatch.setattr("ordinarium.pco_plan_operations.create_plan", fake_create_plan)
     monkeypatch.setattr(
-        "ordinarium.service_pco_routes.create_plan_time", fake_create_plan_time
+        "ordinarium.pco_plan_operations.create_plan_time", fake_create_plan_time
     )
     monkeypatch.setattr(
-        "ordinarium.service_pco_routes.import_plan_template",
+        "ordinarium.pco_plan_operations.import_plan_template",
         fake_import_plan_template,
     )
 
@@ -1074,6 +1078,10 @@ def test_service_pco_create_and_link_without_template_preserves_existing_behavio
 ):
     client, user_id = auth_client
     _enable_pco_feature(app, user_id)
+    monkeypatch.setattr(
+        "ordinarium.pco_plan_operations.list_plans_by_title", lambda *_: []
+    )
+    monkeypatch.setattr("ordinarium.pco_plan_operations.list_plan_times", lambda *_: [])
     service_factory(user_id=user_id, service_id=238, service_date="2026-05-10")
     with app.app_context():
         db = get_db()
@@ -1086,15 +1094,15 @@ def test_service_pco_create_and_link_without_template_preserves_existing_behavio
     import_calls = []
 
     monkeypatch.setattr(
-        "ordinarium.service_pco_routes.create_plan",
+        "ordinarium.pco_plan_operations.create_plan",
         lambda *_args: {"data": {"id": "plan-238", "attributes": {"title": "Plan"}}},
     )
     monkeypatch.setattr(
-        "ordinarium.service_pco_routes.create_plan_time",
+        "ordinarium.pco_plan_operations.create_plan_time",
         lambda *_args: None,
     )
     monkeypatch.setattr(
-        "ordinarium.service_pco_routes.import_plan_template",
+        "ordinarium.pco_plan_operations.import_plan_template",
         lambda *_args: import_calls.append(_args),
     )
 

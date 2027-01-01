@@ -7,7 +7,11 @@ from flask import current_app
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from . import pco_sync as sync
-from .pco_store import get_service_pco_link, list_service_pco_item_links
+from .pco_store import (
+    get_service_pco_link,
+    list_service_pco_item_links,
+    plan_setup_generation,
+)
 
 ACTIONS = {
     "sync_linked": "Publish changes",
@@ -112,7 +116,11 @@ def preview_row(db, owner, row, base_url, access_token, reviewed=None):
         switches=bool(link and not same_plan),
         revision=digest(
             [
-                "publish-v2",
+                (
+                    ["publish-v2", plan_setup_generation(service_id, db=db)]
+                    if mode == "create_new"
+                    else "publish-v2"
+                ),
                 service_id,
                 service["service_date"],
                 service["revision"],
