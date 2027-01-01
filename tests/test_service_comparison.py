@@ -38,6 +38,8 @@ def test_service_comparison(app, auth_client, service_factory, user_factory):
         "Options and overrides",
         "Wording",
         "Date and seasonal changes",
+        "Sunday, December 1, 2024",
+        "Sunday, December 8, 2024",
         "Gospel override",
         "John 3:16",
         "Disabled",

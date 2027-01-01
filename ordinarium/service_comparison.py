@@ -13,6 +13,7 @@ from .plan_items import build_plan_items
 from .plan_tokens import parse_plan_tokens
 from .planning_defaults import resolve_defaults, template_choices
 from .planning_time import read_metadata
+from .service_formatting import full_date
 from .service_option_registry import SERVICE_OPTION_DEFINITIONS
 from .service_store import load_service_for_text
 from .text_overrides import load_user_text_overrides
@@ -191,6 +192,8 @@ def _compare(left, right, owner):
         x, y = left["saved"][field], right["saved"][field]
         if x != y:
             changed_date = True
+            if field == "service_date":
+                x, y = full_date(x), full_date(y)
             add("Date and seasonal changes", label, x, y)
     overrides = load_user_text_overrides(owner)
     one, two = _render(left, overrides), _render(right, overrides)
@@ -268,7 +271,7 @@ def register_service_comparison(bp):
             choices[row["id"]] = " · ".join(
                 v
                 for v in [
-                    row["service_date"] or "Undated",
+                    full_date(row["service_date"]),
                     row["time"],
                     row["location"],
                     row["title"],
