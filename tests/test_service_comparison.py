@@ -45,7 +45,15 @@ def test_service_comparison(app, auth_client, service_factory, user_factory):
     ):
         assert result in response.text, result
     assert "Private service" not in response.text
-    assert client.get(URL + "?service_id=501&against=service:503").text == response.text
+
+    # The page head includes a timestamped CSRF token. Compare the full workspace.
+    def workspace(page):
+        assert "<main" in page.text and "</main>" in page.text
+        return page.text.split("<main", 1)[1].split("</main>", 1)[0]
+
+    assert workspace(
+        client.get(URL + "?service_id=501&against=service:503")
+    ) == workspace(response)
     assert (
         "Anglican Standard Text"
         in client.get(URL + "?service_id=501&against=service:504").text
