@@ -44,12 +44,12 @@
 	{% endif %}
 </section>
 {% if copy_services %}
-<dialog id="save-template-dialog" class="template-dialog share-modal-card" aria-labelledby="save-template-title">
+<dialog id="save-template-dialog" class="template-dialog share-modal-card planning-form" aria-labelledby="save-template-title">
 	<h3 id="save-template-title">Save as template</h3>
 	<form class="plan-custom-form" action="{{ url_for('main.save_service_template') }}" method="post">
 		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 		<p class="template-hint">Save the order, visibility, liturgical options and custom elements. Readings, propers and the offertory sentence follow each new date.</p>
-		<label class="plan-field"><span>Source service</span>
+		<label class="plan-field"><span>Service to save as a template</span>
 			<select name="source_id" required>
 				{% for item in copy_services %}<option value="{{ item.id }}">{{ item.display_date or 'Undated' }} · {{ item.title }} · {{ item.rite }}</option>{% endfor %}
 			</select>
@@ -57,8 +57,9 @@
 		<label class="plan-field"><span>Template name</span>
 			<input type="text" name="name" required maxlength="80" placeholder="Sunday Eucharist in Lent">
 		</label>
-        <details>
-            <summary>Time, location and export preference</summary>
+        <details class="schedule-options">
+            <summary>Time, location and downloads</summary>
+            <p class="template-hint">Leave fields blank to use the planner’s usual settings.</p>
             {% with values={},editing_template=true %}{% include '_schedule_fields.html' %}{% endwith %}
             <p class="template-hint">After saving, open Template preferences to set Planning Center suggestions.</p>
         </details>
@@ -70,7 +71,7 @@
 </dialog>
 {% endif %}
 {% if service_templates and current_services %}
-<dialog id="apply-template-dialog" class="template-dialog share-modal-card" aria-labelledby="apply-template-title">
+<dialog id="apply-template-dialog" class="template-dialog share-modal-card planning-form" aria-labelledby="apply-template-title">
 	<h3 id="apply-template-title">Apply template</h3>
 	<form method="post" class="plan-custom-form" action="{{ url_for('main.apply_service_template') }}">
 		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

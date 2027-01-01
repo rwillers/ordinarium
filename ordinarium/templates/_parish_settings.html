@@ -2,9 +2,9 @@
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="parish_id" value="{{ id }}">
 {% endmacro %}
-<section class="integration-card" id="parish">
+<section class="integration-card planning-form" id="parish">
     <h3>Parish defaults</h3>
-    <p>Use a parish’s published templates while keeping your services, personal templates and house-use texts private.</p>
+    <p>Share starting points for new services with your parish. Your own services, templates and local wording stay private unless you share them.</p>
     {% for group in groups %}
     <form method="post" action="{{ url_for('main.parish_settings') }}">
         {{ fields(group.id) }}
@@ -13,7 +13,7 @@
         <button class="plan-submit" name="action" value="accept">Accept invitation and use defaults</button>
         <button class="plan-submit" name="action" value="leave">Decline</button>
         {% elif group.status=='active' %}
-        <p>Using defaults · {{ parish.zone }}</p>
+        <p>Using parish defaults · {{ zone_label(parish.zone) }}</p>
         <button class="plan-submit" name="action" value="pause">Use personal defaults only</button>
         {% else %}
         <button class="plan-submit" name="action" value="activate">Use these defaults</button>
@@ -28,7 +28,7 @@
     <p>Publish a template from <a href="{{ url_for('main.services',_anchor='templates') }}">Service templates</a>. Invite planners who already have an account. Invitations appear here when they sign in.</p>
     <form method="post" action="{{ url_for('main.parish_settings') }}">
         {{ fields(parish.id) }}
-        <label class="plan-field">Planner email<input required type="email" name="email"></label>
+        <label class="plan-field"><span>Planner’s email address</span><input required type="email" name="email"></label>
         <button class="plan-submit" name="action" value="invite">Invite planner</button>
     </form>
     {% for member in people %}
@@ -44,9 +44,9 @@
     <details><summary>{{ 'Edit parish details' if editing else 'Create a parish' }}</summary>
     <form method="post" action="{{ url_for('main.parish_settings') }}">
         {{ fields(parish.id if editing else '') }}
-        <p><label class="plan-field">Parish name<input required name="name" maxlength="100" value="{{ parish.name if editing else '' }}"></label></p>
-        <p><label class="plan-field">Parish time zone<input required name="zone" list="zone-list" placeholder="America/New_York" value="{{ parish.zone if editing else '' }}"></label></p>
-        <button class="plan-submit" name="action" value="{{ 'edit' if editing else 'create' }}">{{ 'Save parish details' if editing else 'Create and use parish' }}</button>
+        <p><label class="plan-field"><span>Parish name</span><input required name="name" maxlength="100" value="{{ parish.name if editing else '' }}"></label></p>
+        <p><label class="plan-field"><span>Parish time zone</span>{{ zone_select('zone', parish.zone if editing else '', required=true) }}</label></p>
+        <button class="plan-submit" name="action" value="{{ 'edit' if editing else 'create' }}">{{ 'Save parish details' if editing else 'Create parish and use its defaults' }}</button>
     </form>
     </details>
 </section>

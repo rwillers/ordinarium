@@ -2,6 +2,7 @@
 
 import os
 from threading import Thread
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 from werkzeug.serving import make_server
@@ -53,13 +54,56 @@ def test_select_template_and_edit_schedule(app, auth_client, service_factory):
                 )
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
+
+                def capture(name):
+                    assert page.evaluate(
+                        "document.documentElement.scrollWidth <= innerWidth"
+                    )
+                    if folder := os.getenv("ORDINARIUM_SCREENSHOTS"):
+                        page.screenshot(
+                            path=Path(folder) / f"defaults-{name}-{width}.png"
+                        )
+
                 for width in (1280, 768, 390):
                     page.set_viewport_size({"width": width, "height": 820})
                     page.goto(origin + "/services")
+                    template = page.locator("[data-use-template]").get_attribute(
+                        "data-use-template"
+                    )
+                    page.goto(f"{origin}/services/templates/{template}/preferences")
+                    expect(
+                        page.locator("select[name=zone] option:checked")
+                    ).to_have_text("New York (Eastern)")
+                    capture("preferences")
+                    page.goto(origin + "/settings")
+                    capture("personal")
+                    page.locator("#parish summary").click()
+                    page.locator("#parish select[name=zone]").select_option(
+                        "America/Chicago"
+                    )
+                    capture("parish")
+                    page.goto(origin + "/services")
+                    page.locator("#new-service-template").click()
+                    page.locator("#save-template-dialog summary").click()
+                    capture("save")
+                    page.keyboard.press("Escape")
                     page.locator("[data-use-template]").press("Enter")
                     dialog = page.locator("#service-add-modal")
                     expect(dialog.locator("#schedule-summary")).to_contain_text("08:00")
+                    expect(dialog.locator("#schedule-summary")).to_contain_text(
+                        "New York (Eastern)"
+                    )
+                    capture("closed")
                     dialog.locator("#schedule-summary").click()
+                    dialog.locator(".share-modal-card").evaluate(
+                        "el => el.scrollTop = el.scrollHeight"
+                    )
+                    capture("open")
+                    if width == 1280 and os.getenv("ORDINARIUM_SCREENSHOTS"):
+                        page.set_viewport_size({"width": width, "height": 1280})
+                        capture("full")
+                        page.set_viewport_size({"width": width, "height": 820})
+                    dialog.locator("select[name=zone]").select_option("America/Chicago")
                     clock = dialog.locator("[name=time]")
                     clock.fill("09:00")
                     dialog.locator('[name="location"]').fill("Chapel")
@@ -68,7 +112,13 @@ def test_select_template_and_edit_schedule(app, auth_client, service_factory):
                     expect(dialog.locator('[name="location"]')).to_have_value("Chapel")
                     dialog.locator('[name="mode"][value="template"]').check()
                     expect(clock).to_have_value("09:00")
+                    expect(dialog.locator("select[name=zone]")).to_have_value(
+                        "America/Chicago"
+                    )
                     dialog.locator("#schedule-reset").click()
+                    expect(dialog.locator("select[name=zone]")).to_have_value(
+                        "America/New_York"
+                    )
                     expect(clock).to_have_value("08:00")
                     assert dialog.locator(".share-modal-card").evaluate(
                         "node => node.scrollWidth <= node.clientWidth + 2"
@@ -82,6 +132,10 @@ def test_select_template_and_edit_schedule(app, auth_client, service_factory):
                     "Export to Word"
                 )
                 menu.get_by_text("Schedule and export preferences").click()
+                expect(page.locator(".planning-preferences h3")).to_contain_text(
+                    "January 11, 2099"
+                )
+                capture("service")
                 page.locator("[name=time]").fill("09:30")
                 page.get_by_role("button", name="Save changes").click()
                 expect(
