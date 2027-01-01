@@ -25,13 +25,15 @@ Help clergy and liturgists prepare, review, distribute, and celebrate a complete
 
 ## Phase 2 — Speed up weekly preparation
 
+See the [planning workflows and regression coverage](docs/phase2-verification.md) for the six implementation PRs.
+
 - [x] Save named templates with rite, order, enabled elements, liturgical options, custom texts and positions. Choose an account default for each rite and apply a template to one or several dates.
-- [ ] Extend templates with parish-wide defaults, time, PCO service type and template, and export preferences.
-- [ ] Resolve the observance, readings, collects, and seasonal material for each new date. Let planners review exceptions before creating services.
-- [ ] Add seasonal presets for parish customs during Advent, Lent, Easter, and other seasons.
-- [ ] Show planned and unplanned Sundays, feasts, and holy days on the calendar. Generate recurring services for a month or season using different templates for different service times.
-- [ ] Search past services by prayer, reading, or custom text. Surface favorites and recently used selections in the editor.
-- [ ] Compare two services or compare a service with its template. Highlight changes in order, options, and text.
+- [x] Extend templates with parish-wide defaults, time, PCO service type and template, and export preferences.
+- [x] Resolve the observance, readings, collects, and seasonal material for each new date. Let planners review exceptions before creating services.
+- [x] Add seasonal presets for parish customs during Advent, Lent, Easter, and other seasons.
+- [x] Show planned and unplanned Sundays, feasts, and holy days on the calendar. Generate recurring services for a month or season using different templates for different service times.
+- [x] Search past services by prayer, reading, or custom text. Surface favorites and recently used selections in the editor.
+- [x] Compare two services or compare a service with its template. Highlight changes in order, options, and text.
 
 ## Phase 3 — Complete and review the liturgy
 
