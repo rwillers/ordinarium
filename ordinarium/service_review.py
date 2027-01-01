@@ -10,6 +10,7 @@ from .auth_session import login_required
 from .db import get_database_gateway
 from .planning_time import read_metadata
 from .review_findings import findings
+from .review_exceptions import exceptions
 from .service_store import load_service_for_text
 from .text_rendering import build_rendered_ordinaries
 
@@ -44,6 +45,7 @@ def check_service(service_id, owner, destination, saved=None):
         or []
     )
     issues = findings(service, data, rows, destination)
+    issues.extend(exceptions(service_id, owner, service, data, rows))
     accepted = (
         read_metadata(service["planning_metadata"]).get("accepted_findings") or []
     )

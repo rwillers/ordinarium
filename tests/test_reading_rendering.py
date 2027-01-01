@@ -33,6 +33,17 @@ def test_channels(app, auth_client, service_factory):
         lesson_overrides=readings(gospel="John 3:16", psalm="Psalm 23"),
     )
     phrase = "For God so loved"
+    import re
+
+    page = client.get("/service/743/review")
+    assert "differs from the lectionary" in page.text
+    client.post(
+        "/service/743/review",
+        data={
+            "stamp": re.search('name="stamp" value="([^"]+)"', page.text)[1],
+            "accepted": re.findall('name="accepted" value="([^"]+)"', page.text),
+        },
+    )
     share = client.post("/service/743/share").json
     for url in ["/service/743/view", share["share_url"]]:
         html = client.get(url).get_data(as_text=True)
