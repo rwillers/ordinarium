@@ -1,0 +1,42 @@
+@media screen {
+	div#page.liturgy-editor {
+		position: sticky;
+		top: var(--header-height);
+		z-index: 60;
+		background: var(--paper);
+		padding: 8px 0;
+		border-bottom: 1px solid var(--rule);
+	}
+	body.is-modal-open #page.liturgy-editor { z-index: 1100; }
+	.editor-toolbar, .liturgy-heading {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 4px 16px;
+	}
+	.editor-toolbar .history-bar { margin-left: auto; }
+	.editor-toolbar .liturgy-nav > * { padding-block: 8px; }
+	#editable-liturgy .liturgy-heading {
+		margin: 1.7em 0 .7em;
+		border-top: 1px solid var(--rule);
+		padding-top: .65em;
+	}
+	#editable-liturgy .liturgy-heading h3 { margin: 0; text-align: left; }
+	.liturgy-heading button {
+		padding: 8px 14px;
+		min-height: 44px;
+		font: 500 15px/1.4 var(--header-font-family);
+		color: var(--wine);
+		scroll-margin-block: calc(var(--header-height) + 145px) 24px;
+	}
+	#editable-liturgy[aria-busy] button { cursor: progress; }
+	@media (max-width: 600px) {
+		#editable-liturgy .liturgy-heading { flex-direction: column; gap: 10px; }
+		#editable-liturgy .liturgy-heading h3 { text-align: center; }
+		.editor-toolbar .liturgy-nav { gap: 18px; }
+	}
+}
+@media print {
+	#page.liturgy-editor, .liturgy-heading button { display: none; }
+}

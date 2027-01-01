@@ -102,7 +102,7 @@
 			});
 		};
 		ul.addEventListener("scroll", onScroll, { passive: true });
-		window.addEventListener("resize", () => updateActiveDot(ul, dots));
+
 
 		const storedIndex = readStoredIndex(ul);
 		const initialIndex =
@@ -135,6 +135,13 @@
 	} else {
 		init();
 	}
+
+	document.addEventListener("liturgy-refreshed", init);
+	window.addEventListener("resize", () => {
+		document.querySelectorAll("#text ul.text-carousel").forEach(ul =>
+			updateActiveDot(ul, [...ul.nextElementSibling.querySelectorAll(".text-carousel-dot")])
+		);
+	});
 
 	const onMediaChange = (event) => {
 		if (event.matches) {

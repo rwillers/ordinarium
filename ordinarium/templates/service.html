@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% set page_layout = 'workspace' %}
+{% set page_layout = '' if liturgy else 'workspace' %}
 {% from '_dropdown_menu.html' import dropdown_menu, dropdown_item_icon %}
 
 {% block content %}
@@ -8,11 +8,22 @@
 
 	<link rel="stylesheet" href="{{ url_for('static', filename='styles/reading-picker.css') }}">
 	<script src="{{ url_for('static', filename='scripts/reading-picker.js') }}"></script>
-	<div id="page" data-service-title="{{ service.title or '' }}">
+	{% if liturgy %}
+	<link rel="stylesheet" href="{{ url_for('static', filename='styles/edit-liturgy.css') }}">
+	{% endif %}
+	<div id="page" {% if liturgy %}class="liturgy-editor"{% endif %} data-service-title="{{ service.title or '' }}">
+		{% if liturgy %}
+		<div class="editor-toolbar">
+			{% include '_liturgy_nav.html' %}
+			{% include '_service_history.html' %}
+		</div>
+		<p id="liturgy-stale" role="alert" hidden>Could not refresh the liturgy. <a href="{{ url_for('main.edit_liturgy', service_id=service_id) }}">Reload latest</a></p>
+		{% else %}
 		<div class="plan-header plan-header-inline">
 			<h2 class="plan-title">Plan a service</h2>
 			<div class="plan-header-actions plan-header-actions-spaced">
 				<div class="service-header-actions-inline">
+					<a class="button" href="{{ url_for('main.edit_liturgy', service_id=service_id) }}">Edit liturgy</a>
 					{% call dropdown_menu(
 						variant='regular',
 						toggle_text='Actions',
@@ -38,8 +49,7 @@
 				</div>
 			</div>
 		</div>
-{% if pco_connected %}
-	{% endif %}
+{% endif %}
 	<div class="share-modal" id="share-modal" aria-hidden="true">
 		<div class="share-modal-backdrop" data-share-close></div>
 		<div class="share-modal-card" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
@@ -218,6 +228,7 @@
 		<input type="hidden" name="observance_handle" value="{{ service.observance_handle or '' }}">
 		<input type="hidden" name="rite" value="{{ service.rite or rite }}">
 	</form>
+	{% if liturgy %}<div hidden>{% endif %}
 	<div class="service-summary">
 		<h3 id="plan-observance-row" class="plan-observance-row">
 			<span id="plan-observance-display" data-observance-title="{{ observance_title or '' }}">
@@ -242,7 +253,7 @@
 			</span>
 			{% endif %}
 		</h3>
-		{% include "_service_history.html" %}
+		{% if not liturgy %}{% include "_service_history.html" %}{% endif %}
 	</div>
 	<div id="plan-season-row" class="plan-meta plan-meta-inline">
 		<p class="plan-meta-copy">
@@ -277,6 +288,7 @@
 		</table>
 		</div>
 	</div>
+	{% if liturgy %}</div>{% endif %}
 	<div class="share-modal" id="custom-element-modal" aria-hidden="true">
 		<div class="share-modal-backdrop" data-custom-element-close></div>
 		<div class="share-modal-card" role="dialog" aria-modal="true" aria-labelledby="custom-element-title">
@@ -3279,4 +3291,21 @@
 </div>
 
 <script src="{{ url_for('static', filename='scripts/service_dialogs.js') }}"></script>
+{% if liturgy %}
+<div id="text">
+	<div class="reading-tools" role="group" aria-label="Text size" hidden>
+		<button type="button" aria-label="Decrease text size">A−</button>
+		<button type="button" aria-label="Reset text size">Reset</button>
+		<button type="button" aria-label="Increase text size">A+</button>
+	</div>
+	<div id="editable-liturgy">
+		{% with editing=true, title=liturgy.title, rite=liturgy.rite, service_title=liturgy.service_title, ordinaries=liturgy.ordinaries, service_date_display=liturgy.service_date_display, generated_at_display=liturgy.generated_at_display %}
+			{% include '_liturgy.html' %}
+		{% endwith %}
+	</div>
+</div>
+<script src="{{ url_for('static', filename='scripts/reading-size.js') }}"></script>
+<script src="{{ url_for('static', filename='scripts/text-carousel.js') }}"></script>
+<script src="{{ url_for('static', filename='scripts/edit-liturgy.js') }}"></script>
+{% endif %}
 {% endblock %}
