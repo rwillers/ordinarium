@@ -396,7 +396,7 @@ def test_bulk_race(app, auth_client, service_factory, monkeypatch, template):
         ).fetchone()[:] == (25, 25)
 
 
-@pytest.mark.parametrize("committed", [False, True])
+@pytest.mark.parametrize("committed", [False, True, None])
 def test_copy_bridge_error(app, auth_client, service_factory, monkeypatch, committed):
     from ordinarium.infrastructure import SQLiteGateway
 
@@ -413,9 +413,23 @@ def test_copy_bridge_error(app, auth_client, service_factory, monkeypatch, commi
             original(self, statements)
         raise TimeoutError()
 
+    if committed is None:
+        lookup = SQLiteGateway.fetch_one
+
+        def offline(self, sql, params=()):
+            if "kind='undo' and label=?" in sql:
+                raise TimeoutError()
+            return lookup(self, sql, params)
+
+        monkeypatch.setattr(SQLiteGateway, "fetch_one", offline)
     monkeypatch.setattr(SQLiteGateway, "batch", interrupted)
     response = client.post(path, data=data)
-    if committed:
+    if committed is None:
+        assert response.status_code == 503
+        assert "0 of 1 service confirmed updated" in response.text
+        assert 'href="/service/102"' in response.text
+        assert 'name="service_ids"' not in response.text
+    elif committed:
         assert response.status_code == 302
     else:
         assert response.status_code == 503
