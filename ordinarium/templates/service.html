@@ -3,6 +3,8 @@
 {% from '_dropdown_menu.html' import dropdown_menu, dropdown_item_icon %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/text-library.css') }}">
+<script defer src="{{ url_for('static', filename='scripts/text-library.js') }}"></script>
 
 	<div id="page" data-service-title="{{ service.title or '' }}">
 		<div class="plan-header plan-header-inline">
@@ -275,6 +277,7 @@
 		<div class="share-modal-backdrop" data-custom-element-close></div>
 		<div class="share-modal-card" role="dialog" aria-modal="true" aria-labelledby="custom-element-title">
 			<h3 id="custom-element-title">Add custom element</h3>
+			{% with library_kind='custom' %}{% include '_text_library.html' %}{% endwith %}
 			<form class="plan-custom-form" action="{{ url_for('main.service_add_custom_element', service_id=service_id) }}" method="post">
 				<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 				<input type="hidden" name="service_id" value="{{ service_id }}">
@@ -430,6 +433,7 @@
 		<div class="share-modal-backdrop" data-service-option-close></div>
 		<div class="share-modal-card" role="dialog" aria-modal="true" aria-labelledby="service-option-title">
 			<h3 id="service-option-title">Set options</h3>
+			{% with library_kind='option' %}{% include '_text_library.html' %}{% endwith %}
 			<form
 				class="plan-custom-form"
 				action="{{ url_for('main.service_option_values', service_id=service_id) }}"

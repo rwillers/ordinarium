@@ -95,7 +95,8 @@ def archive_services(db, owner, ids):
         return
     for index in range(0, len(ids), 90):
         chunk = ids[index : index + 90]
-        condition = "user_id=? and id in (" + ",".join("?" for _ in chunk) + ")"
+        slots = ",".join("?" for _ in chunk)
+        condition = f"user_id=? and id in ({slots})"
         params = (owner, *chunk)
         db.batch(
             [
@@ -103,6 +104,11 @@ def archive_services(db, owner, ids):
                     INSERT
                     + f"select user_id,id,'deleted',coalesce(nullif(title,''),'Untitled service'),{SNAPSHOT} from services s where "
                     + condition,
+                    params,
+                ),
+                SQL(
+                    f"""delete from planning_library where user_id=? and kind='text_favorite'
+                    and json_extract(data,'$.service_id') in ({slots})""",
                     params,
                 ),
                 SQL("delete from services where " + condition, params),

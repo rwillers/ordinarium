@@ -1,0 +1,21 @@
+<details class="text-library" data-library="{{ library_kind }}" data-source="{{ url_for('main.text_library') }}" data-favorite-url="{{ url_for('main.text_favorite') }}">
+	<summary>{{ 'Search past services' if library_kind == 'all' else 'Favorites, recent selections and past services' }}</summary>
+	<div class="library-tools">
+		<label>Browse
+			<select data-browse>
+				{% if library_kind == 'all' %}<option value="past">Past services</option>{% endif %}
+				<option value="favorites">Favorites</option>
+				<option value="recent">Recently edited services</option>
+				{% if library_kind != 'all' %}<option value="past">Past services</option>{% endif %}
+			</select>
+		</label>
+		<label>Find text
+			<input type="search" data-query maxlength="150" placeholder="Prayer, reading or custom text">
+		</label>
+		<button class="plan-submit" type="button" data-search>Search</button>
+	</div>
+	<p class="template-hint">Wording is regenerated with current house uses. Favorites follow their source and disappear if the text changes or the service is deleted.</p>
+	<p role="status" class="template-hint" data-count></p>
+	<div data-results></div>
+	<button type="button" class="plan-submit" data-more hidden>Search more services</button>
+</details>

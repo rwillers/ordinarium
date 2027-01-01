@@ -1,0 +1,29 @@
+.text-library {
+	margin-block: .6rem;
+	overflow-wrap: anywhere;
+}
+.text-library summary { cursor: pointer; color: var(--wine); }
+.text-library .library-tools {
+	display: flex;
+	align-items: end;
+	flex-wrap: wrap;
+	gap: .6rem;
+	margin-block: .8rem;
+}
+.library-tools label {
+	flex: 1 1 11rem;
+	font: 14px/1.5 var(--header-font-family);
+	min-width: 0;
+}
+.library-tools :is(input, select) {
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+	min-height: var(--control-height);
+}
+.text-library [data-results] { max-height: 45vh; overflow: auto; }
+.text-library [data-results] details { border-top: 1px solid var(--rule); padding-block: .65rem; }
+.text-library [data-results] p { margin-block: .4rem; white-space: pre-line; }
+.text-library [data-results] small { display: block; }
+.text-library .library-tools button[aria-pressed=true] { border-color: var(--wine); }
+.text-library [hidden] { display: none; }
