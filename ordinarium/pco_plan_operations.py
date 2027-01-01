@@ -37,6 +37,10 @@ def complete_pco_plan_operation(
     lease_seconds=PLAN_OPERATION_LEASE_SECONDS,
 ):
     """Complete a create-plan step machine that reconciles uncertain POST results."""
+    # Reject malformed times before recording an operation or creating a plan.
+    _build_plan_time_range(
+        values["plan_date"], values["plan_time"], values["timezone_offset"]
+    )
     operation = _ensure_operation(db, user_id, service_id, values)
     if operation["status"] == "completed":
         return _operation_result(operation)
@@ -64,8 +68,13 @@ def _complete_claimed_operation(db, operation, claim, token, base_url, values):
     plan_id = operation.get("pco_plan_id")
     plan_title = operation.get("pco_plan_title") or values["plan_title"]
     if not plan_id:
-        operation = _ensure_baseline(db, operation, claim, token, base_url, values)
-        reconciled = _reconcile_created_plan(operation, token, base_url, values)
+        # Only reconcile a previous attempt. A concurrent matching plan that
+        # appears before our first POST cannot have been created by us.
+        if operation.get("baseline_plan_ids_json") is None:
+            operation = _ensure_baseline(db, operation, claim, token, base_url, values)
+            reconciled = None
+        else:
+            reconciled = _reconcile_created_plan(operation, token, base_url, values)
         if reconciled:
             plan_id = str(reconciled["id"])
             plan_title = (reconciled.get("attributes") or {}).get("title") or plan_title
@@ -222,7 +231,9 @@ def _operation_key(user_id, service_id, values):
         separators=(",", ":"),
         default=str,
     )
-    return hashlib.sha256(stable.encode("utf-8")).hexdigest()
+    # Legacy completed keys outlived their service links. Do not resolve a
+    # fresh creation to a previously disconnected plan.
+    return "setup:" + hashlib.sha256(stable.encode("utf-8")).hexdigest()
 
 
 def _claim_operation(db, operation_id, lease_seconds):

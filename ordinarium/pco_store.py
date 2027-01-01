@@ -208,7 +208,19 @@ def delete_pco_connection(user_id, db=None):
     if not user_id:
         return
     db = _database(db)
-    _execute(db, "delete from pco_connections where user_id=?", (user_id,))
+    _batch(
+        db,
+        [
+            DatabaseStatement(
+                """update pco_plan_operations set operation_key='retired:' || id
+               where user_id=? and operation_key like 'setup:%'""",
+                (user_id,),
+            ),
+            DatabaseStatement(
+                "delete from pco_connections where user_id=?", (user_id,)
+            ),
+        ],
+    )
 
 
 def clear_upcoming_service_pco_links_for_user(user_id, on_or_after_date, db=None):
@@ -270,6 +282,31 @@ def get_service_pco_link(service_id, db=None):
     return _fetch_one(db, sql, (service_id,))
 
 
+def plan_setup_generation(service_id, db=None):
+    # A disconnect can make a pre-create review look current again. Bind
+    # reviews to the number of retired attempts as well as the current link.
+    return _fetch_one(
+        _database(db),
+        """
+        select count(*) as generation from pco_plan_operations
+        where service_id=? and operation_key like 'retired:%'
+    """,
+        (service_id,),
+    )["generation"]
+
+
+def _retire_plan_setups(service_id):
+    # Keep operation IDs for job history. Once the link changes, a later
+    # Create plan with identical settings represents a new request.
+    return DatabaseStatement(
+        """
+        update pco_plan_operations set operation_key='retired:' || id
+        where service_id=? and operation_key like 'setup:%'
+        """,
+        (service_id,),
+    )
+
+
 def upsert_service_pco_link(
     service_id,
     pco_service_type_id,
@@ -281,15 +318,20 @@ def upsert_service_pco_link(
     if not service_id:
         return
     db = _database(db)
+    statements = [_retire_plan_setups(service_id)]
     existing = get_service_pco_link(service_id, db=db)
     if existing and (
         existing["pco_service_type_id"] != pco_service_type_id
         or existing["pco_plan_id"] != pco_plan_id
     ):
-        clear_service_pco_item_links(service_id, db=db)
-    _execute(
-        db,
-        """
+        statements.append(
+            DatabaseStatement(
+                "delete from service_pco_item_links where service_id=?", (service_id,)
+            )
+        )
+    statements.append(
+        DatabaseStatement(
+            """
         insert into service_pco_links (
           service_id,
           pco_service_type_id,
@@ -309,22 +351,34 @@ def upsert_service_pco_link(
           pco_plan_title=excluded.pco_plan_title,
           updated_at=CURRENT_TIMESTAMP
         """,
-        (
-            service_id,
-            pco_service_type_id,
-            pco_service_type_name,
-            pco_plan_id,
-            pco_plan_title,
-        ),
+            (
+                service_id,
+                pco_service_type_id,
+                pco_service_type_name,
+                pco_plan_id,
+                pco_plan_title,
+            ),
+        )
     )
+    _batch(db, statements)
 
 
 def clear_service_pco_link(service_id, db=None):
     if not service_id:
         return
     db = _database(db)
-    clear_service_pco_item_links(service_id, db=db)
-    _execute(db, "delete from service_pco_links where service_id=?", (service_id,))
+    _batch(
+        db,
+        [
+            _retire_plan_setups(service_id),
+            DatabaseStatement(
+                "delete from service_pco_item_links where service_id=?", (service_id,)
+            ),
+            DatabaseStatement(
+                "delete from service_pco_links where service_id=?", (service_id,)
+            ),
+        ],
+    )
 
 
 def list_service_pco_item_links(service_id, db=None):
