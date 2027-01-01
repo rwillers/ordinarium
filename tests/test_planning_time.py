@@ -196,3 +196,22 @@ def test_date_only_patch_preserves_inclusion_and_order(
                 .fetchone()
             )
             assert tuple(row) == (day, *expected)
+
+
+def test_date_change_keeps_unexpected_errors_private(
+    auth_client, service_factory, monkeypatch
+):
+    client, owner = auth_client
+    service_factory(owner, 803, service_date="2027-03-07")
+
+    def fail(*args, **kwargs):
+        raise ValueError("internal details")
+
+    monkeypatch.setattr("ordinarium.service_persist_routes.validate_schedule", fail)
+    for autosave in ("0", "1"):
+        result = client.patch(
+            "/service/803", data=dict(service_date="2027-03-14", autosave=autosave)
+        )
+        assert result.status_code == 400
+        assert "Check the service schedule" in result.text
+        assert "internal details" not in result.text

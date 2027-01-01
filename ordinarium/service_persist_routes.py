@@ -7,7 +7,7 @@ from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
 from .infrastructure import DatabaseStatement
-from .planning_time import read_metadata, validate_schedule
+from .planning_time import ScheduleError, read_metadata, validate_schedule
 from .liturgical_calendar import resolve_observance, resolve_season
 from .service_history import ServiceConflict
 from .service_defaults import DEFAULT_RITE, OFFERTORY_DEFAULT_PREFIX
@@ -23,9 +23,9 @@ def _date_change(service_id, saved, new_date, fold):
     try:
         day = date.fromisoformat(new_date)
     except ValueError:
-        raise ValueError("Choose a valid service date.") from None
+        raise ScheduleError("Choose a valid service date.") from None
     if day.isoformat() != new_date or not 2 <= day.year <= 9998:
-        raise ValueError("Choose a valid service date.")
+        raise ScheduleError("Choose a valid service date.")
 
     # A repeated hour choice applies to one date only.
     schedule = read_metadata(saved["planning_metadata"])
@@ -132,7 +132,12 @@ def register_service_persist_routes(bp):
                     request.form.get("fold"),
                 )
             except ValueError as exc:
-                message = f"{exc} The date hasn’t changed."
+                reason = (
+                    exc.user_message
+                    if isinstance(exc, ScheduleError)
+                    else "Check the service schedule and try again."
+                )
+                message = f"{reason} The date hasn’t changed."
                 if is_autosave:
                     return (
                         jsonify(
