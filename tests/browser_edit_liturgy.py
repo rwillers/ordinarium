@@ -71,3 +71,41 @@ def test_edit_liturgy_in_context(app, auth_client, service_factory):
         page.keyboard.press("Escape")
         expect(dialog.get_by_role("link", name="Reload latest")).to_be_visible()
         expect(dialog.locator("textarea")).to_have_value("Keep this draft")
+
+
+def test_omit_additional_reading(app, auth_client, service_factory):
+    from ordinarium.reading_choices import available_choices
+
+    client, owner = auth_client
+    service_factory(
+        owner, 110, service_date="2027-03-21", observance_handle="PalmSunday"
+    )
+    with app.app_context():
+        appointment = available_choices("2027-03-21", "PalmSunday")[
+            "procession_gospel"
+        ][0]["id"]
+    response = client.post(
+        "/service/110/lesson-passage",
+        data=dict(
+            lesson_key="procession_gospel",
+            lesson_mode="default",
+            appointment_id=appointment,
+            source="ESV",
+            display="reference",
+            portion="long",
+        ),
+        headers={"Accept": "application/json"},
+    )
+    assert response.status_code == 200
+    with local_page(app, client) as (page, url):
+        page.goto(url + "/service/110/edit-liturgy")
+        item = page.locator('[data-edit-token="reading:procession_gospel"]')
+        item.get_by_role("button").press("Enter", timeout=4000)
+        dialog = page.get_by_role("dialog")
+        expect(dialog.locator(".rubric-guide p")).to_contain_text("additional passage")
+        dialog.locator("[data-reading-choice]").select_option("omit", timeout=4000)
+        dialog.get_by_role("button", name="Save", exact=True).click()
+        expect(item).to_have_count(0)
+        expect(
+            page.locator("#editable-liturgy [data-edit-token] h3").first
+        ).to_be_focused()

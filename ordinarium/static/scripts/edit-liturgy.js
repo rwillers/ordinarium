@@ -64,7 +64,8 @@
 			const content = await response.text()
 			if (controller.signal.aborted || revision !== revisionField.value) return
 			const focus = document.activeElement.closest('[data-edit-token]')
-			const anchor = focus || [...reader.querySelectorAll('[data-edit-token]')].find(section =>
+			const sections = [...reader.querySelectorAll('[data-edit-token]')]
+			const anchor = focus || sections.find(section =>
 				section.getBoundingClientRect().bottom > pageWrapper.getBoundingClientRect().bottom)
 			const top = anchor?.getBoundingClientRect().top
 			reader.innerHTML = content
@@ -74,10 +75,16 @@
 			document.querySelector("#save-feedback").textContent = "Saved"
 			bindActions()
 			document.dispatchEvent(new Event('liturgy-refreshed'))
-			const next = anchor && [...reader.querySelectorAll('[data-edit-token]')].find(section =>
-				section.dataset.editToken === anchor.dataset.editToken)
+			// Removing an optional reading leaves the following section in its place.
+			const updated = [...reader.querySelectorAll('[data-edit-token]')]
+			const next = anchor && (updated.find(section => section.dataset.editToken === anchor.dataset.editToken)
+				|| updated[sections.indexOf(anchor)] || updated.at(-1))
 			if (next) window.scrollBy(0, next.getBoundingClientRect().top - top)
-			if (focus) (next?.querySelector('.liturgy-heading button') || document.querySelector('#show-versions')).focus({preventScroll: true})
+			if (focus) {
+				const target = next?.querySelector('.liturgy-heading button') || next?.querySelector('h3') || document.querySelector('#show-versions')
+				if (target.matches('h3')) target.tabIndex = -1
+				target.focus({preventScroll: true})
+			}
 		} catch {
 			if (controller.signal.aborted) return
 			stale.hidden = false
