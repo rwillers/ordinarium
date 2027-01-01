@@ -418,3 +418,47 @@ test("upstream aborts on a connected homepage request still page", async () => {
   assert.equal(result.retryOutcome, "exhausted");
   assert.equal(result.response.status, 503);
 });
+
+test("GET/HEAD body errors are client failures and never retried", async () => {
+  for (const method of ["GET", "HEAD"]) {
+    const container = new FakeContainer([
+      new TypeError("Request with a GET or HEAD method cannot have a body."),
+    ]);
+    const result = await fetchWebContainer(
+      container,
+      new Request("https://ordinarium.com/", { method }),
+      { sleep: assert.fail },
+    );
+    assert.equal(result.retryOutcome, "rejected");
+    assert.equal(result.response.status, 400);
+    assert.equal(result.response.headers.has("retry-after"), false);
+    assert.deepEqual(await result.response.json(), { error: "invalid_request_body" });
+    assert.equal(container.requests.length, 1);
+  }
+});
+
+test("unrelated RPC type errors still exhaust retries and surface as 503", async () => {
+  const container = new FakeContainer(Array(3).fill(new TypeError("fetch failed")));
+  const result = await fetchWebContainer(
+    container,
+    new Request("https://ordinarium.com/"),
+    immediateRetries,
+  );
+  assert.equal(result.retryOutcome, "exhausted");
+  assert.equal(result.response.status, 503);
+  assert.equal(container.requests.length, 3);
+});
+
+test("zero-length OAuth callbacks remain single-attempt requests", async () => {
+  const container = new FakeContainer([transientResponse()]);
+  const result = await fetchWebContainer(
+    container,
+    new Request("https://ordinarium.com/integrations/pco/callback?code=test", {
+      headers: { "content-length": "0" },
+    }),
+    immediateRetries,
+  );
+  assert.equal(result.retryOutcome, "none");
+  assert.equal(container.requests.length, 1);
+  assert.equal(container.requests[0].headers.has("content-length"), false);
+});

@@ -335,12 +335,18 @@ const worker: ExportedHandler<Cloudflare.Env> = {
       );
       const headers = new Headers(request.headers);
       headers.set(REQUEST_ID_HEADER, requestId);
-      const result = await fetchWebContainer(
-        webContainer,
-        new Request(request, { headers, signal: request.signal }),
-      );
+      const result = await fetchWebContainer(webContainer, request, { headers });
       response = result.response;
-      if (result.retryOutcome !== "none") {
+      if (result.retryOutcome === "rejected") {
+        emitTelemetry("info", "worker_request_rejected", {
+          request_id: requestId,
+          route,
+          container_role: containerRole,
+          status: response.status,
+          error_category: "invalid_request_body",
+          attempts: result.attempts,
+        });
+      } else if (result.retryOutcome !== "none") {
         emitTelemetry(
           result.retryOutcome === "exhausted" ? "error" : "warn",
           result.retryOutcome === "exhausted"
