@@ -111,3 +111,88 @@ def test_repeated_copies_preserve_custom_origins_only(
             assert json.loads(saved["planning_metadata"]) == dict(
                 metadata, origins=expected
             )
+
+
+def test_date_edit_revalidates_schedule_and_history(app, auth_client, service_factory):
+    client, owner = auth_client
+    service_factory(owner, 801, service_date="2027-03-07")
+    path = "/service/801"
+    assert (
+        client.post(
+            path + "/schedule",
+            data=dict(
+                revision=0, time="01:30", zone="America/New_York", location="Chapel"
+            ),
+        ).status_code
+        == 302
+    )
+
+    def saved():
+        with app.app_context():
+            day, revision, meta = (
+                get_db()
+                .execute(
+                    "select service_date,revision,planning_metadata from services where id=801"
+                )
+                .fetchone()
+            )
+            return day, revision, json.loads(meta)
+
+    original = saved()
+    for bad_date in ("2027-02-29", "bad", "20270307", "9999-12-31"):
+        result = client.patch(path, data=dict(service_date=bad_date))
+        assert result.status_code == 400 and "valid service date" in result.text
+    change = dict(service_date="2027-11-07", autosave=1)
+    assert (
+        client.patch(path, data=change, headers={"X-Service-Revision": "0"}).status_code
+        == 409
+    )
+    error = client.patch(path, data=change)
+    assert (
+        error.status_code == 400
+        and "occurs twice on Sunday, November 7, 2027" in error.json["error"]
+    )
+    assert saved() == original
+    assert client.patch(path, data=dict(change, fold="1")).json["ok"]
+    repeated = saved()
+    assert repeated == ("2027-11-07", 2, dict(original[2], fold=1))
+    assert (
+        client.patch(path, data=dict(change, service_date="2028-11-05")).status_code
+        == 400
+    )
+    assert saved() == repeated
+    assert client.patch(path, data=dict(change, service_date="2027-11-14")).json["ok"]
+    assert saved() == ("2027-11-14", 3, original[2])
+    assert (
+        client.post(path + "/history", data=dict(revision=3, action="undo")).status_code
+        == 302
+    )
+    assert saved() == ("2027-11-07", 4, repeated[2])
+
+
+def test_date_only_patch_preserves_inclusion_and_order(
+    app, auth_client, service_factory
+):
+    client, owner = auth_client
+    order, disabled = '["text:69","text:68"]', '["text:69"]'
+    service_factory(
+        owner, 802, service_date="2027-03-07", text_order=order, text_disabled=disabled
+    )
+    for day, fields, expected in [
+        ("2027-03-14", {}, (order, disabled)),
+        ("2027-03-21", {"disabled": ""}, (order, "[]")),
+        ("2027-03-28", {"ids": ""}, ("[]", "[]")),
+    ]:
+        response = client.patch(
+            "/service/802", data=dict(service_date=day, autosave=1, **fields)
+        )
+        assert response.json["ok"]
+        with app.app_context():
+            row = (
+                get_db()
+                .execute(
+                    "select service_date,text_order,text_disabled from services where id=802"
+                )
+                .fetchone()
+            )
+            assert tuple(row) == (day, *expected)

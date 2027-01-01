@@ -929,7 +929,12 @@
 				})
 				if (!response.ok) {
 					const data = await response.json().catch(() => null)
-					const message = data?.error || 'Unable to save changes.'
+					let message = data?.error || 'Unable to save changes.'
+					if (data?.saved_date && planServiceDate.value === formData.get('service_date')) {
+						planServiceDate.value = data.saved_date
+						planMetaForm.elements.observance_handle.value = data.saved_observance || ''
+						message += ' Retry to save your other edits.'
+					}
 					setSaveError(message)
 					setSaveStatus('Not saved', 'error')
 					return false

@@ -13,7 +13,9 @@ def read_metadata(value):
     return data if isinstance(data, dict) else {}
 
 
-def validate_schedule(service_date, metadata):
+def validate_schedule(service_date, metadata, *, can_choose_fold=True):
+    from .service_formatting import full_date
+
     for field in ("time", "zone", "location"):
         metadata[field] = (metadata.get(field) or "").strip()
     if len(metadata["location"]) > 100:
@@ -41,13 +43,16 @@ def validate_schedule(service_date, metadata):
         != wall
     ):
         raise ValueError(
-            f"{clock} does not exist on {day} in this zone. Choose another time."
+            f"{clock} does not exist on {full_date(day)} in this zone. Choose another time."
         )
     if options[0].utcoffset() != options[1].utcoffset():
         if str(metadata.get("fold")) not in ("0", "1"):
-            raise ValueError(
-                f"{clock} occurs twice on {day}. Choose the first or second occurrence."
+            action = (
+                "Choose the first or second occurrence."
+                if can_choose_fold
+                else "Choose another time."
             )
+            raise ValueError(f"{clock} occurs twice on {full_date(day)}. {action}")
         metadata["fold"] = int(metadata["fold"])
     else:
         metadata.pop("fold", None)

@@ -165,3 +165,81 @@ def test_schedule_range(planner):
     page.get_by_role("button", name="Review dates").click()
     expect(page.locator("#total")).to_have_text("4 to create")
     expect(page.locator("#date-3 h3")).to_contain_text("Sunday, March 14, 2027")
+
+
+def test_failed_date_edit_retries_without_moving_service(
+    planner, auth_client, service_factory
+):
+    page = planner
+    client, owner = auth_client
+    service_factory(
+        owner,
+        801,
+        service_date="2027-03-07",
+        observance_handle="LentIV",
+        title="The Fourth Sunday in Lent",
+    )
+    assert (
+        client.post(
+            "/service/801/schedule",
+            data=dict(revision=0, time="02:30", zone="America/New_York"),
+        ).status_code
+        == 302
+    )
+    page.goto("/service/801")
+    # Plan stores the date in a hidden field. Simulate a date-changing client,
+    # then use the normal autosave and retry controls for an inclusion change.
+    page.locator("#plan-service-date").evaluate("node => node.value='2027-03-14'")
+    handle = page.locator("#plan-meta-form [name=observance_handle]")
+    handle.evaluate("node => node.value='LentV'")
+    checkbox = page.locator(".plan-row input[type=checkbox]:checked").first
+    checkbox_id = checkbox.get_attribute("id")
+    page.locator(f'label[for="{checkbox_id}"]').click()
+    error = page.locator("#plan-save-error")
+    expect(error).to_be_visible()
+    expect(error).to_contain_text("02:30 does not exist")
+    expect(error).to_contain_text("Sunday, March 14, 2027")
+    expect(error).to_contain_text("Retry to save your other edits")
+    expect(handle).to_have_value("LentIV")
+    expect(page.locator("#save-feedback")).to_have_text("Not saved")
+    expect(page.locator("#plan-service-date")).to_have_value("2027-03-07")
+    check_layout(page, "retry-date")
+    page.get_by_role("button", name="Retry save", exact=True).click()
+    expect(page.locator("#save-feedback")).to_have_text("Saved")
+    expect(error).not_to_be_visible()
+    page.reload()
+    expect(page.locator("#plan-service-date")).to_have_value("2027-03-07")
+    expect(page.locator("#" + checkbox_id)).not_to_be_checked()
+
+
+def test_remove_only_copied_proper(planner, app, auth_client, service_factory):
+    from ordinarium.db import get_db
+
+    client, owner = auth_client
+    service_factory(owner, 802, title="Original", service_date="2027-03-07")
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            """update services set proper_overrides='{"collect_of_the_day":"9999999"}' where id=802"""
+        )
+        db.commit()
+    page = planner
+    page.goto("/services?add=1&date=2027-03-14")
+    page.locator("#service-copy-fields").wait_for(state="attached")
+    page.locator('input[name="mode"][value="copy"]').check()
+    page.locator("#service-copy-select").select_option("802")
+    for field in page.locator("#service-copy-fields input[name=fields]").all():
+        field.set_checked(field.get_attribute("value") == "proper_overrides")
+    expect(page.locator("[data-service-add-submit]")).to_have_text("Review dates")
+    page.locator("[data-service-add-submit]").click()
+    expect(
+        page.get_by_text("The copied collect is unavailable.", exact=False).first
+    ).to_be_visible()
+    page.get_by_label("Use the appointed propers").check()
+    page.locator('[name=refresh][value="0"]').click()
+    expect(page.locator("#date-0")).to_be_focused()
+    expect(page.locator(".service-source")).to_contain_text("Rite defaults")
+    expect(page.locator("[name=omit_0]")).to_have_count(0)
+    check_layout(page, "appointed-propers")
+    page.locator("[name=confirm]").click()
+    expect(page.locator("#plan-service-date")).to_have_value("2027-03-14")
