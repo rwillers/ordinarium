@@ -214,7 +214,7 @@ def load_service_for_text(service_id, user_id=None):
         saved_service = db.fetch_one(
             """
             select
-              services.user_id,
+              services.user_id, services.revision, services.planning_metadata, services.title,
               json_extract(services.planning_metadata, '$.reviewed') as reviewed,
               services.text_order,
               services.text_disabled,
@@ -239,7 +239,7 @@ def load_service_for_text(service_id, user_id=None):
         saved_service = db.fetch_one(
             """
             select
-              services.user_id,
+              services.user_id, services.revision, services.planning_metadata, services.title,
               json_extract(services.planning_metadata, '$.reviewed') as reviewed,
               services.text_order,
               services.text_disabled,

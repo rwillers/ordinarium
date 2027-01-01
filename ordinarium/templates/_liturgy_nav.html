@@ -7,4 +7,5 @@
 	<strong aria-current="page">View</strong>
 	<a href="{{ url_for('main.edit_liturgy', service_id=service_id) }}">Edit liturgy</a>
 	{% endif %}
+    <a href="{{ url_for('main.review_service',service_id=service_id) }}">Review service</a>
 </nav>

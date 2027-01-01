@@ -195,7 +195,7 @@ def test_create_new_uses_durable_operation_and_persists_remote_ids(
     service_id = service_factory(
         user_id=user_id,
         service_id=902,
-        service_date=(date.today() + timedelta(days=3)).isoformat(),
+        service_date="2099-04-05",
         title="Sunday",
     )
     payload = _payload(service_id, "create_new")
