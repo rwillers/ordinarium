@@ -164,6 +164,7 @@ def render_docx_bytes(context):
             ordinary.get("body_html", ""),
             treat_ul_as_variants=ordinary.get("type") != "custom",
         )
+        before = len(document.paragraphs) if ordinary.get("reader_lesson") else None
         _add_blocks(
             document,
             blocks,
@@ -174,6 +175,15 @@ def render_docx_bytes(context):
             bullet_style,
         )
 
+        if before is not None:
+            paragraphs = document.paragraphs[before:]
+            for index_in_lesson, line in enumerate(paragraphs[:-1]):
+                if (
+                    len(paragraphs) < 9
+                    or index_in_lesson < 2
+                    or index_in_lesson == len(paragraphs) - 2
+                ):
+                    line.paragraph_format.keep_with_next = True
     footer = document.add_paragraph(style=footer_style)
     footer.add_run(f"{context.get('title', '')} - {context.get('rite', '')}")
     if context.get("service_title"):

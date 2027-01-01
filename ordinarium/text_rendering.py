@@ -298,6 +298,7 @@ def build_rendered_ordinaries(
     selected_fragments=None,
     prepared_items=None,
     reading_destination="reference",
+    document_details=False,
 ):
     if not saved_service:
         return None
@@ -648,7 +649,7 @@ def build_rendered_ordinaries(
             else:
                 rendered_text = render_template_text(source_text, context)
             rendered_title = render_template_text(item.get("title"), context)
-        if resolved and item.get("type") != "custom":
+        if (resolved or document_details) and item.get("type") != "custom":
             for key, prop in override_map.items():
                 if prop in house_use_slot_keys(source_text) or re.search(
                     r"{{\s*" + prop + r"\b", source_text
@@ -677,7 +678,35 @@ def build_rendered_ordinaries(
                 ),
             }
         )
+    if document_details:
+        for key, position in positions.items():
+            rendered[position]["document_key"] = key
     add_extra_readings(rendered, resolved, positions)
+    if document_details:
+        from .reading_choices import selections
+        from .scripture import SOURCES
+
+        choices = selections(lesson_overrides)
+        for row in rendered:
+            key = row.pop("document_key", None)
+            if row["type"] == "reading":
+                key = row["token"].removeprefix("reading:")
+            if not key:
+                continue
+            reference, body = resolved.get(key, ("", None))
+            if not reference:
+                reference = propers[override_map[key]]
+            source = choices.get(key, {})
+            code = source.get("source") if isinstance(source, dict) else None
+            row["document_reading"] = dict(
+                key=key,
+                reference=reference,
+                full=bool(body),
+                source=SOURCES.get(
+                    code if isinstance(code, str) and code else bible_translation,
+                    "selected translation",
+                ),
+            )
     if include_metadata:
         return {
             "title": title,

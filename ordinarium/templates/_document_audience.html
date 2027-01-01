@@ -1,0 +1,4 @@
+<label>Edition
+<select name="audience">{% for key,title in audiences.items() %}<option value="{{ key }}" {% if edition.audience==key %}selected{% endif %}>{{ title }}</option>{% endfor %}</select>
+</label>
+<input type="hidden" name="for_audience" value="{{ edition.audience }}">

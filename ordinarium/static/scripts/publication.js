@@ -15,12 +15,24 @@ for (const button of document.querySelectorAll('[data-copy-link]')) {
 
 // A new selection must be loaded and reviewed before the old form can submit.
 const versions = document.querySelector('.publication select[name=version]')
-if (versions) {
-	const syncVersion = () => {
-		const changed = versions.value !== document.querySelector('.publication input[name=version]').value
-		for (const action of document.querySelectorAll('.publication button[name=action]')) action.disabled = changed
-		document.querySelector('[data-load-version]').hidden = !changed
-	}
-	versions.addEventListener('change', syncVersion)
-	window.addEventListener('pageshow', syncVersion)
+const selection = document.querySelector('#publication-edition')
+if (selection) {
+    const audience = selection.querySelector('select[name=audience]')
+    const sync = () => {
+        const changedVersion = versions && versions.value !== selection.elements.version.value
+        const changedContent = audience.value !== selection.elements.for_audience.value ||
+            [...selection.querySelectorAll('input[name=section]')].some(field => field.checked !== field.defaultChecked)
+        if (versions) {
+            versions.form.elements.audience.value = audience.value
+            document.querySelector('[data-load-version]').hidden = !changedVersion
+        }
+        document.querySelector('[data-edition-changed]').hidden = !changedContent
+        for (const action of document.querySelectorAll('.publication button[name=action]')) {
+            action.disabled = Boolean(changedVersion || (action.value === 'publish' && changedContent))
+        }
+    }
+    versions?.addEventListener('change', sync)
+    selection.addEventListener('change', sync)
+    window.addEventListener('pageshow', sync)
+    sync()
 }
