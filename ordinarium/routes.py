@@ -3,6 +3,7 @@ from flask import Blueprint
 from .service_review import register_review
 from .publication_routes import register_publication
 from .esv_preview import register_esv
+from .offline import register_offline
 from .account_routes import register_account_routes
 from .admin_routes import register_admin_routes
 from .auth_session import register_user_context
@@ -23,6 +24,7 @@ bp = Blueprint("main", __name__)
 
 register_user_context(bp)
 register_esv(bp)
+register_offline(bp)
 register_review(bp)
 register_publication(bp)
 register_login_routes(bp)

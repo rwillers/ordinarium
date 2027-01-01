@@ -76,6 +76,7 @@
 			<a href="{{ add }}">Choose another date</a>
 			{% endif %}
 			<a href="{{ calendar }}">View readings and propers</a>
+            <a href="/saved" data-saved-link hidden>Saved services</a>
 		</div>
 		{% for service in featured %}{{ service_row(service, true, loop.index if loop.length > 1 else none) }}{% endfor %}
 	</section>

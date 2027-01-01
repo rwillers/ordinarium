@@ -11,7 +11,9 @@ def register_account_routes(bp):
     @login_required
     def logout():
         logout_user()
-        return redirect(url_for("main.index"))
+        response = redirect(url_for("main.index"))
+        response.set_cookie("offline_logout", "1", samesite="Lax", max_age=31536000)
+        return response
 
     @bp.route("/account", methods=["GET", "POST"])
     @login_required

@@ -205,7 +205,7 @@ def test_reading_at_double_zoom_with_blocked_storage(planner):
     capture(page, "zoom-panel")
     panel.locator("[data-close-appearance]").click()
     expect(
-        page.locator('[data-reader-title="The Collect of the Day"] h3')
+        page.get_by_role("heading", name="The Collect of the Day", exact=True)
     ).to_be_in_viewport()
     assert page.locator("#text").evaluate("el=>el.scrollWidth <= el.clientWidth")
     capture(page, "warm-zoom")
