@@ -8,8 +8,10 @@
 {% from '_planning_nav.html' import planning_nav %}
 {{ planning_nav('Add service') }}
 <h2>Review dates</h2>
+<p>Check the dates and skip any services you want to plan later.</p>
 {% if message %}<p role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
-<p class="review-count">{{ rows|length }} proposed · <strong aria-live="polite" id="total">{{ count }} to create</strong></p>
+{% set duplicates = rows|selectattr("existing")|list|length %}
+<p class="review-count">{{ rows|length }} proposed · <strong aria-live="polite" id="total">{{ count }} to create</strong>{% if duplicates %} · {{ duplicates }} possible duplicate{{ 's' if duplicates != 1 }}{% endif %}</p>
 <form method="post" action="{{ url_for('main.review_dates') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="ticket" value="{{ ticket }}">
@@ -21,12 +23,16 @@
 {% if row.meta.time or row.meta.location %}<small>{% if row.meta.time %}{{ row.meta.time }} {{ zone_label(row.meta.zone) }}{% if row.meta.location %} · {% endif %}{% endif %}{{ row.meta.location }}</small>{% endif %}</h3>
 {% if row.done %}<a href="{{ url_for('main.service',service_id=row.done) }}">Created · View service</a>
 {% else %}
-<label>Action <select name="action_{{ i }}" data-action><option value="create">Create</option><option value="skip" {% if row.skip %}selected{% endif %}>Skip</option></select></label>
+<label>Action <select name="action_{{ i }}" data-action>{% if row.existing %}<option value="another">Add another</option>{% else %}<option value="create">Create</option>{% endif %}<option value="skip" {% if row.skip %}selected{% endif %}>Skip</option></select></label>
 {% endif %}
 </div>
 {% if not row.done %}
 <p class="observance-name">{{ row.payload.title or 'No appointed observance' }}</p>
 <p class="service-source">{{ row.payload.rite }} · {{ row.meta.template_name or (row.source.service.title if row.source else 'Rite defaults') }}</p>
+{% for match in row.existing %}
+<p>Already planned · {{ match.clock or 'Date only' }} {{ match.location or '' }}
+{% if match.id %}<a href="{{ url_for('main.service',service_id=match.id) }}">View existing</a>{% else %}Earlier in this review{% endif %}</p>
+{% endfor %}
 {% for problem in row.errors %}<p role="alert">{{ problem }}</p>{% endfor %}
 {% if row.rules or row.errors and row.meta.template_id %}
 <label>Seasonal preset <select name="preset_{{ i }}">

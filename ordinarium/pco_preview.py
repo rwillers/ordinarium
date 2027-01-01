@@ -7,6 +7,7 @@ from flask import current_app
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from . import pco_sync as sync
+from .pco_schedule import creation_schedule
 from .pco_store import (
     get_service_pco_link,
     list_service_pco_item_links,
@@ -73,7 +74,25 @@ def preview_row(db, owner, row, base_url, access_token, reviewed=None):
         type_id, plan_id = link.get("pco_service_type_id"), link.get("pco_plan_id")
     else:
         type_id, plan_id = row.get("pco_service_type_id"), row.get("pco_plan_id")
+    schedule = row.get("pco_schedule") if mode == "create_new" else None
     if mode == "create_new":
+        if schedule:
+            try:
+                latest = creation_schedule(
+                    service,
+                    {
+                        "pco_plan_time": schedule["time"],
+                        "pco_plan_zone": schedule["zone"],
+                        "pco_plan_tz_offset": schedule["offset"],
+                        "pco_plan_fold": schedule.get("fold"),
+                    },
+                )
+            except ValueError as exc:
+                raise sync.PcoSyncError(str(exc)) from exc
+            if latest != schedule:
+                raise sync.PcoSyncError(
+                    "The service schedule changed. Review it again."
+                )
         plan_id = None
     if not type_id or (not plan_id and mode != "create_new"):
         raise sync.PcoSyncError("Choose a service type and plan.")
@@ -103,6 +122,7 @@ def preview_row(db, owner, row, base_url, access_token, reviewed=None):
     )["review"]
     result.update(
         action=ACTIONS[mode],
+        schedule=schedule,
         date=service["service_date"],
         plan=(link.get("pco_plan_title") if same_plan else None)
         or (f"Plan {plan_id}" if plan_id else "New plan"),
@@ -117,7 +137,12 @@ def preview_row(db, owner, row, base_url, access_token, reviewed=None):
         revision=digest(
             [
                 (
-                    ["publish-v2", plan_setup_generation(service_id, db=db)]
+                    [
+                        "publish-v2",
+                        plan_setup_generation(service_id, db=db),
+                        schedule,
+                        row.get("pco_plan_template_id") or "",
+                    ]
                     if mode == "create_new"
                     else "publish-v2"
                 ),

@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% set page_layout='workspace' %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/date_review.css') }}">
+<div id="page" class="date-planning">
+{% from '_planning_nav.html' import planning_nav %}
+{% from '_planning_zones.html' import zone_select %}
+{{ planning_nav('Multiple services', calendar=true) }}
+<h2>Plan a schedule</h2>
+{% if patterns %}
+<nav class="saved-schedules" aria-label="My schedules">
+<a href="{{ url_for('main.schedule') }}">New schedule</a>
+{% for id,p in patterns.items() %}<a href="{{ url_for('main.schedule',pattern=id,day=day.isoformat(),span=span) }}" {% if id==key %}aria-current="page"{% endif %}>{{ p.name }}</a>{% endfor %}
+</nav>
+{% endif %}
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="pattern" value="{{ key }}">
+<div class="review-fields range-fields">
+<label>Plan for <select name="span">{% for id,label in [('day','One date'),('month','Entire month'),('season','Liturgical season'),('range','Date range')] %}<option value="{{ id }}" {% if id==span %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label><span id="date-label">Date</span><input name="day" type="date" value="{{ day }}" required></label>
+<label>End date <input name="end" type="date" value="{{ request.args.get('end','') }}"></label>
+<label><span id="weekday-label">Repeat on</span><select name="weekday">{% for dayname in weekdays %}<option value="{{ loop.index0 }}" {% if loop.index0==pattern.weekday %}selected{% endif %}>{{ dayname }}</option>{% endfor %}</select></label>
+</div>
+<h3>Service times</h3>
+<p>Choose a local time and a template or rite for each service. The times here replace any times saved in your templates.</p>
+
+<div id="slots">
+{% for slot in pattern.slots %}
+<div class="review-fields review-row slot-fields">
+<label>Time <input type="time" name="time" value="{{ slot.time }}" required></label>
+<label>Time zone {{ zone_select('zone', slot.zone, required=true) }}</label>
+<label>Location (optional) <input name="location" value="{{ slot.location }}" maxlength="100"></label>
+<label>Template or rite <select name="base" required>
+{% if slot.template_id and slot.template_id not in choices|map(attribute='id')|list %}<option value="" selected>Choose a replacement template</option>{% endif %}
+{% if choices %}<optgroup label="Saved templates">
+{% for t in choices %}<option value="{{ t.id }}" {% if t.id==slot.template_id %}selected{% endif %}>{{ t.name }} · {{ t.rite }}{{ ' · Parish' if t.parish }}</option>{% endfor %}
+</optgroup>{% endif %}<optgroup label="Standard order">
+{% for rite in rites %}<option value="{{ rite }}" {% if not slot.template_id and slot.rite==rite %}selected{% endif %}>{{ rite }}</option>{% endfor %}
+</optgroup>
+</select></label>
+<button type="button" class="plan-submit" data-remove>Remove time</button>
+</div>
+{% endfor %}
+</div>
+<div class="review-heading">
+<button type="button" class="plan-submit" id="another">Add another time</button>
+<button class="plan-submit primary-action">Review dates</button>
+</div>
+<section class="reuse-schedule">
+<h3>Reuse this schedule</h3>
+<p>Save the weekday, times and templates for another week. Saving a schedule won’t create or change any services.</p>
+<div class="review-fields">
+<label>Schedule name <input name="name" value="{{ pattern.name }}" maxlength="80"></label>
+<label class="auth-toggle"><span><input type="checkbox" name="active" {% if pattern.active %}checked{% endif %}> Show missing services on Home and Calendar each week</span></label>
+<button class="plan-submit" name="save" value="1">{{ 'Update schedule' if key else 'Save schedule' }}</button>
+{% if key %}<button class="plan-submit" name="remove" value="1" formnovalidate>Delete schedule</button>{% endif %}
+</div>
+</section>
+</form>
+</div>
+<script>
+const slots = document.getElementById('slots'), addTime = document.getElementById('another')
+function updateTimes(){
+ addTime.disabled=slots.children.length>=8
+ for (const button of slots.querySelectorAll('[data-remove]')) button.hidden=slots.children.length===1
+}
+addTime.onclick=()=>{
+ const row=slots.lastElementChild.cloneNode(true)
+ slots.append(row)
+ for (const select of row.querySelectorAll('select')) {
+   select.value = row.previousElementSibling.querySelector('[name=' + select.name + ']').value
+ }
+ const input=row.querySelector('[name=time]')
+ input.value=''
+ updateTimes()
+ input.focus()
+}
+slots.onclick=e=>{if(e.target.matches('[data-remove]')){e.target.closest('.review-row').remove();updateTimes();addTime.focus()}}
+updateTimes()
+const span=document.querySelector('[name=span]')
+span.onchange=()=>{
+ const end=document.querySelector('[name=end]')
+ end.required=span.value==='range'
+ end.parentElement.hidden=!end.required
+ document.querySelector('#date-label').textContent = {range:'Start date',month:'Date in the month',season:'Date in the season',day:'Date'}[span.value]
+ document.querySelector('#weekday-label').textContent = span.value==='day' ? 'Saved schedule weekday' : 'Repeat on'
+}
+span.onchange()
+</script>
+{% endblock %}

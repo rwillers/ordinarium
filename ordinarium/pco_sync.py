@@ -59,6 +59,7 @@ def _load_service_plan(service_id, user_id):
         select
           services.id,
           services.revision,
+          services.planning_metadata,
           services.user_id,
           services.rite,
           services.text_order,

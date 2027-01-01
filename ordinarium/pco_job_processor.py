@@ -209,6 +209,7 @@ def _prepared_row(index, raw):
         "service_id": _parse_service_id(raw.get("service_id")),
         "mode": _to_text(raw.get("mode")),
         "review_revision": raw.get("review_revision"),
+        "pco_schedule": raw.get("pco_schedule"),
         "pco_service_type_id": _to_text(raw.get("pco_service_type_id")),
         "pco_service_type_name": _to_text(raw.get("pco_service_type_name")),
         "pco_plan_id": _to_text(raw.get("pco_plan_id")),

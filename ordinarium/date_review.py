@@ -225,12 +225,38 @@ def resolve_rows(db, owner, specs):
     return rows
 
 
+def check_existing(db, owner, batch, rows):
+    start, end = min(r["day"] for r in rows), max(r["day"] for r in rows)
+    by_day = {}
+    for saved in db.fetch_all(
+        """select id,service_date,creation_token,
+        json_extract(planning_metadata,'$.time') as clock,
+        json_extract(planning_metadata,'$.location') as location
+        from services where user_id=? and service_date between ? and ? order by id""",
+        (owner, start.isoformat(), end.isoformat()),
+    ):
+        if (saved["creation_token"] or "").startswith(f"{owner}:{batch}:"):
+            continue
+        by_day.setdefault(saved["service_date"], []).append(dict(saved))
+    for row in rows:
+        clock = row["meta"]["time"]
+        entries = by_day.setdefault(row["day"].isoformat(), [])
+        row["existing"] = [
+            item
+            for item in entries
+            if not clock or not item["clock"] or item["clock"] == clock
+        ]
+        if row["existing"]:
+            row["exception"] = True
+        entries.append(dict(clock=clock, location=row["meta"]["location"], id=None))
+
+
 def review(specs=None):
     db = get_database_gateway()
     owner = g.user["id"]
     form = request.form
     signer = URLSafeTimedSerializer(current_app.secret_key, salt="service-date-review")
-    ticket = form.get("ticket")
+    ticket = form.get("ticket") if specs is None else None
     previous = None
     batch = uuid.uuid4().hex
     if ticket:
@@ -246,13 +272,14 @@ def review(specs=None):
                         spec[key] = form[name]
                 if form.get(f"accept_{i}") == "1":
                     spec["handle"] = ""
-                if form.get(f"omit_{i}"):
+                if spec.get("mode") == "copy" and form.get(f"omit_{i}"):
                     spec["fields"] = [
                         k for k in spec["fields"] if k != "proper_overrides"
                     ]
     if specs is None:
         specs = initial_specs(form)
     rows = resolve_rows(db, owner, specs)
+    check_existing(db, owner, batch, rows)
     revision = fingerprint(rows)
     token = signer.dumps([owner, batch, revision, specs])
     quick = len(rows) == 1 and not rows[0]["exception"]
@@ -261,7 +288,10 @@ def review(specs=None):
             "_date_summary.html", row=rows[0], ticket=token if quick else None
         )
     for row in rows:
-        row["skip"] = form.get(f"action_{row['index']}") == "skip"
+        action = form.get(f"action_{row['index']}")
+        row["skip"] = action == "skip" or (
+            bool(row["existing"]) and action != "another"
+        )
         if not row["options"]:
             row["accepted"] = form.get(f"accept_{row['index']}") == "1"
             if not row["accepted"]:
@@ -319,7 +349,11 @@ def review(specs=None):
             flash(f"{sum(bool(r.get('done')) for r in rows)} services created.")
             return redirect(url_for("main.services"))
     return render_template(
-        "date_review.html", rows=rows, ticket=token, message=message, count=len(pending)
+        "date_review.html",
+        rows=rows,
+        ticket=token,
+        message=message,
+        count=sum(not r.get("done") for r in pending),
     )
 
 

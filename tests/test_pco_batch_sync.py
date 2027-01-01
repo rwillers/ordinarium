@@ -631,3 +631,131 @@ def test_queued_worker_matches_web_review_for_multiple_services(
     assert status["summary"]["success"] == 2, status["results"]
     assert "<strong>Welcome</strong> &lt;b&gt;" in published[501]
     assert 'class="footnotes"' in published[502]
+
+
+def _scheduled_service(app, owner, service_factory, sid, day, clock):
+    import json
+
+    service_factory(owner, sid, service_date=day, title="Sunday")
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "update services set planning_metadata=? where id=?",
+            (json.dumps({"time": clock, "zone": "America/New_York"}), sid),
+        )
+        db.commit()
+
+
+def test_pco_creation_times_are_reviewed_and_preserved_in_each_queued_row(
+    app, auth_client, service_factory, monkeypatch
+):
+    from ordinarium.pco_job_processor import process_pco_row_message
+    from ordinarium.pco_sync import _build_plan_time_range
+
+    client, owner = auth_client
+    _enable_pco_feature(app, owner)
+    app.config["QUEUE_SERVICE_URL"] = "http://queue.internal"
+    messages = []
+    starts = []
+    monkeypatch.setattr(
+        "ordinarium.service_pco_routes.publish_pco_row",
+        lambda **message: messages.append(message),
+    )
+    monkeypatch.setattr(
+        "ordinarium.pco_plan_operations.create_plan",
+        lambda *_: {"data": {"id": str(len(starts) + 1)}},
+    )
+
+    def capture(base, token, kind, plan, day, clock, offset):
+        starts.append(_build_plan_time_range(day, clock, offset)[0])
+
+    monkeypatch.setattr("ordinarium.pco_plan_operations.create_plan_time", capture)
+    monkeypatch.setattr(
+        "ordinarium.service_pco_routes.sync_service_plan", lambda *args, **kwargs: {}
+    )
+    payload = {"rows": []}
+    for sid, day, clock in [
+        (601, "2099-03-01", "08:00"),
+        (602, "2099-03-15", "08:00"),
+        (603, "2099-03-15", "10:00"),
+        (604, "2099-03-22", "10:00"),
+    ]:
+        _scheduled_service(app, owner, service_factory, sid, day, clock)
+        payload["rows"].append(
+            dict(
+                service_id=sid,
+                mode="create_new",
+                pco_service_type_id="type",
+                pco_plan_zone="Europe/London",
+            )
+        )
+    path = "/services/pco/batch-sync"
+    review = client.post(path, json=payload)
+    assert review.status_code == 200, review.text
+    assert "08:00 America/New_York (UTC-05:00)" in review.json["review_html"]
+    assert "10:00 America/New_York (UTC-04:00)" in review.json["review_html"]
+    payload["review_token"] = review.json["review_token"]
+    payload["rows"][1]["pco_plan_time"] = "11:30"
+    assert client.post(path, json=payload).status_code == 409
+    assert not messages
+    del payload["rows"][1]["pco_plan_time"]
+    queued = client.post(path, json=payload)
+    assert queued.status_code == 202, queued.text
+    with app.app_context():
+        db = get_db()
+        db.execute("update services set revision=revision+1 where id=604")
+        db.commit()
+        for message in messages:
+            process_pco_row_message(message)
+    assert starts == [
+        "2099-03-01T13:00:00Z",
+        "2099-03-15T12:00:00Z",
+        "2099-03-15T14:00:00Z",
+    ]
+    status = client.get(queued.json["status_url"]).json
+    assert status["summary"]["failed"] == 1
+
+
+def test_single_plan_time_review_uses_selected_date_and_dst_occurrence(
+    app, auth_client, service_factory, monkeypatch
+):
+    client, owner = auth_client
+    _enable_pco_feature(app, owner)
+    _scheduled_service(app, owner, service_factory, 610, "2027-03-07", "08:00")
+    writes = []
+    monkeypatch.setattr(
+        "ordinarium.pco_plan_operations.create_plan",
+        lambda *_: {"data": {"id": "plan"}},
+    )
+    monkeypatch.setattr(
+        "ordinarium.pco_plan_operations.create_plan_time",
+        lambda *args: writes.append(args[-3:]),
+    )
+    path = "/service/610/pco/link"
+    form = dict(
+        mode="create",
+        pco_plan_title="Test",
+        pco_service_type_id="type",
+        pco_plan_time="02:30",
+        pco_plan_date="2027-03-14",
+        pco_plan_zone="Europe/London",
+        review_schedule="1",
+    )
+    assert "does not exist" in client.post(path, data=form).json["error"]
+    form.update(pco_plan_date="2027-11-07", pco_plan_time="01:30")
+    assert "occurs twice" in client.post(path, data=form).json["error"]
+    for fold, expected in [("0", 240), ("1", 300)]:
+        form["pco_plan_fold"] = fold
+        result = client.post(path, data=form).json
+        assert result["schedule"]["offset"] == expected
+    assert not writes
+    form.pop("review_schedule")
+    assert client.post(path, data=form).status_code == 409
+    form.pop("pco_plan_zone")
+    assert client.post(path, data=form).status_code == 409
+    assert not writes
+    form.update(schedule_stamp=result["stamp"], pco_plan_fold="0")
+    assert client.post(path, data=form).status_code == 409
+    form["pco_plan_fold"] = "1"
+    assert client.post(path, data=form).status_code == 302
+    assert writes == [("2027-11-07", "01:30", "300")]

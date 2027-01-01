@@ -1,0 +1,56 @@
+#page.planning-calendar h2 { margin: 0 auto 0 0; }
+#page.planning-calendar #calendar-date { margin: 0; color: var(--ink); }
+#page.planning-calendar .calendar-navigation a {
+	display: inline-flex;
+	justify-content: center;
+	align-items: center;
+	min-width: 44px;
+	min-height: 44px;
+	font-weight: 500;
+	text-decoration: none;
+}
+.planning-calendar .calendar-navigation a:hover { background: var(--rubric-tint-strong-color); }
+.planning-calendar [data-shift="12"] svg { transform: rotate(180deg); }
+.planning-calendar .calendar-shortcuts a { padding: 0 12px; }
+.day-season {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+.month-grid {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	border-block: 1px solid var(--rule);
+	gap: 1px;
+	background: var(--band);
+	font: 15px/1.4 var(--header-font-family);
+}
+.month-grid .weekday, .month-day {
+	background: var(--paper);
+	padding: 10px;
+	overflow-wrap: anywhere;
+}
+.month-grid .weekday { background: var(--band); }
+.month-day { min-height: 88px; }
+.month-day:has([aria-current="date"]) { box-shadow: inset 0 0 0 2px var(--wine); }
+.month-day a { display: block; padding-block: 6px; }
+#page.planning-calendar .day-number { text-decoration: none; }
+.day-number time { text-decoration: underline; text-underline-offset: .2em; }
+.month-day .day-number { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+.day-number time span, .day-season span { display: none; }
+.month-day .observance { font: 500 18px/1.22 var(--book); margin: 6px 0; }
+.month-day small { display: block; color: var(--muted); font-size: 14px; }
+#page.planning-calendar .month-day .service-planned { color: var(--ink); }
+.month-day .slot-needed { color: var(--wine); }
+@media (max-width: 900px) {
+	.month-grid { display: block; border: 0; }
+	.month-grid .weekday, .month-grid .quiet { display: none; }
+	.month-day { min-height: 0; border-bottom: 1px solid var(--rule); }
+	.day-number time span, .day-season span { display: inline; }
+	.month-day .day-number { flex-wrap: wrap; gap: 6px; }
+	.day-season { font: italic 17px/1.3 var(--book); color: var(--ink); }
+	.month-day a { padding-block: 10px; }
+}
+@media (max-width: 500px) {
+	#page.planning-calendar .calendar-stepper a { min-width: 36px; }
+}

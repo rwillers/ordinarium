@@ -112,6 +112,20 @@
 	{% endif %}
 
 	{% if user %}
+	{% if missing_services %}
+	<section>
+		<h2>My services to plan</h2>
+		{% for slot in missing_services %}
+		<p>
+			<a href="{{ url_for('main.schedule', day=slot.day.isoformat(), pattern=slot.pattern) }}">
+				{{ 'Review' if slot.check else 'Plan' }} {{ slot.day|full_date }} · {{ slot.time }}{% if slot.location %} · {{ slot.location }}{% endif %}
+			</a>
+			· {{ slot.name }}
+		</p>
+		{% endfor %}
+		<a href="{{ url_for('main.planning_calendar') }}">View my calendar</a>
+	</section>
+	{% endif %}
 	{% if looking_ahead %}
 	<section>
 		<h2>Looking ahead</h2>

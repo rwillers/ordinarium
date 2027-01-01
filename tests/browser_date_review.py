@@ -1,0 +1,167 @@
+"""Run explicitly with Playwright and CHROMIUM_PATH for the planning workflows."""
+
+import os
+from pathlib import Path
+from threading import Thread
+
+import pytest
+from playwright.sync_api import expect, sync_playwright
+from werkzeug.serving import make_server
+
+from test_planning_calendar import calendar_fixture
+
+
+@pytest.fixture
+def planner(app, auth_client):
+    client, _ = auth_client
+    with make_server(
+        "127.0.0.1", 0, app, threaded=True
+    ) as server, sync_playwright() as api:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}"
+            browser = api.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+            page = browser.new_page(
+                base_url=url, viewport={"width": 390, "height": 844}
+            )
+            page.set_default_timeout(7000)
+            key = app.config["SESSION_COOKIE_NAME"]
+            page.context.add_cookies(
+                [dict(name=key, value=client.get_cookie(key).value, url=url)]
+            )
+            page.route(
+                "**/*",
+                lambda route: (
+                    route.continue_()
+                    if route.request.url.startswith(url + "/")
+                    else route.abort()
+                ),
+            )
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            yield page
+            browser.close()
+            assert not errors
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def check_layout(page, name):
+    for width, suffix in [(390, "-phone"), (768, "-tablet"), (1260, "")]:
+        page.set_viewport_size({"width": width, "height": 850})
+        if folder := os.getenv("ORDINARIUM_SCREENSHOTS"):
+            page.screenshot(path=Path(folder) / f"{name}{suffix}.png")
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= window.innerWidth"
+        )
+
+
+def test_date_review(planner):
+    page = planner
+    page.goto("/services?add=1&date=2027-03-07")
+    expect(page.locator("[data-service-add-submit]")).to_have_text("Create service")
+    page.goto("/services?add=1&mode=multiple&date=2027-03-07")
+    page.locator("#service-multi-count").select_option("2")
+    page.locator("[data-service-multi-generate]").click()
+    page.locator("[data-service-add-submit]").click()
+    expect(page.get_by_role("heading", name="Review dates")).to_be_visible()
+    expect(page.locator("#total")).to_have_text("2 to create")
+    expect(page.locator("#date-0 time")).to_have_text("Sunday, March 7, 2027")
+    expect(page.get_by_role("navigation", name="Breadcrumb")).to_contain_text("→")
+    check_layout(page, "pr2")
+    page.locator("[data-action]").first.select_option("skip")
+    page.locator("#date-1").get_by_text("Edit this service").click()
+    page.locator("[name=location_1]").fill("Chapel")
+    page.locator('[name=refresh][value="1"]').click()
+    expect(page.locator("#date-1")).to_be_focused()
+    expect(page.locator("[name=location_1]")).to_have_value("Chapel")
+    expect(page.locator("[data-action]").first).to_have_value("skip")
+    expect(page.locator("#total")).to_have_text("1 to create")
+
+
+def test_seasonal_options(planner, auth_client, service_factory):
+    page = planner
+    client, owner = auth_client
+    for key, name, choice in [
+        (111, "Base service", "traditional"),
+        (112, "Lent service", "contemporary"),
+    ]:
+        service_factory(
+            owner,
+            key,
+            service_date="2099-01-04",
+            service_option_values={"lords_prayer.form": choice},
+        )
+        assert (
+            client.post(
+                "/services/templates", data=dict(name=name, source_id=key)
+            ).status_code
+            == 302
+        )
+    page.goto("/services/presets")
+    page.locator("input[name=name]").fill("Lenten prayers")
+    page.locator("select[name=season]").select_option("Lent")
+    page.locator("select[name=template_id]").select_option(
+        label="Lent service · Renewed Ancient Text"
+    )
+    page.locator("input[value=service_option_values]").check()
+    page.get_by_role("button", name="Save preset").click()
+    expect(page.get_by_text("Lenten prayers", exact=True)).to_be_visible()
+    page.goto("/services")
+    page.locator("#templates .template-row").filter(has_text="Base service").locator(
+        "[data-use-template]"
+    ).click()
+    page.locator("#service-date-input").fill("2027-03-07")
+    expect(page.locator("#date-summary")).to_contain_text("Lent")
+    page.locator("[data-service-add-submit]").click()
+    options = page.locator("select[name=preset_0]")
+    expect(options.locator("option:checked")).to_have_text("Lenten prayers")
+    page.locator("summary").filter(has_text="Lenten prayers").click()
+    expect(page.get_by_text("With preset")).to_be_visible()
+    check_layout(page, "pr3")
+    options.select_option("off")
+    page.locator("[name=refresh][value=all]").click()
+    expect(options).to_have_value("off")
+    expect(page.get_by_text("With preset")).to_have_count(0)
+
+
+def test_calendar(planner, app, auth_client, user_factory, service_factory):
+    page = planner
+    sunday = calendar_fixture(
+        app, auth_client[1], user_factory(email="other@example.com"), service_factory
+    )
+    page.goto(f"/services/calendar?month={sunday:%Y-%m}")
+    row = page.locator(f"[aria-labelledby=day-{sunday.day}]")
+    expect(row.locator(".service-planned")).to_contain_text("08:00")
+    expect(row.locator(".slot-needed")).to_contain_text("10:00")
+    expect(page.locator("#page")).not_to_contain_text("Private service")
+    check_layout(page, "pr4")
+    page.get_by_role("link", name="Next month").click()
+    page.get_by_role("link", name="Previous month").click()
+    expect(row.locator(".service-planned")).to_contain_text("Early service")
+    row.locator(".slot-needed").click()
+    expect(page.locator("input[name=day]")).to_have_value(sunday.isoformat())
+    expect(page.locator("input[name=time]").last).to_have_value("10:00")
+
+
+def test_schedule_range(planner):
+    page = planner
+    page.goto("/services/schedule?day=2027-03-07")
+    page.locator("select[name=span]").select_option("range")
+    page.locator("input[name=end]").fill("2027-03-14")
+    page.locator("input[name=time]").fill("08:00")
+    page.locator("select[name=zone]").select_option("America/New_York")
+    page.locator("#another").click()
+    expect(page.locator("input[name=time]").last).to_be_focused()
+    page.locator("input[name=time]").last.fill("10:00")
+    page.locator("input[name=name]").fill("Sunday pattern")
+    page.locator("input[name=active]").check()
+    page.locator("[name=save]").click()
+    expect(page.locator("[name=save]")).to_have_text("Update schedule")
+    page.evaluate("window.scrollTo(0,0)")
+    check_layout(page, "pr4-schedule")
+    page.get_by_role("button", name="Review dates").click()
+    expect(page.locator("#total")).to_have_text("4 to create")
+    expect(page.locator("#date-3 h3")).to_contain_text("Sunday, March 14, 2027")
