@@ -11,7 +11,7 @@
 	function choose(root, item) {
 		const modal = root.closest('.share-modal')
 		let field
-		if (root.dataset.library === 'custom') {
+		if (root.dataset.library === 'custom' || root.hasAttribute('data-prayers')) {
 			const form = modal.querySelector('form')
 			if (form.hasAttribute('aria-busy')) return
 			const {title, text} = form.elements
@@ -39,6 +39,132 @@
 		field.dispatchEvent(new Event('input', { bubbles: true }))
 		field.dispatchEvent(new Event('change', { bubbles: true }))
 		field.focus()
+	}
+
+	function prayerResult(root, item) {
+		const row = document.createElement('details')
+		const summary = document.createElement('summary')
+		const credit = [item.author, item.source].filter(Boolean).join(' · ')
+		const source = element('a', 'Read on Occasional Prayers')
+		source.href = item.url
+		source.setAttribute('aria-label', 'Read ' + item.title + ' on Occasional Prayers (opens in a new tab)')
+		source.target = '_blank'
+		source.rel = 'noopener noreferrer'
+		summary.append(element('span', item.title, 'library-title'),
+			element('small', credit, 'library-origin'),
+			element('small', item.text ? 'Editable copy' : 'Link only', 'prayer-access'))
+		row.append(summary)
+		const actions = element('div', '', 'library-tools')
+		if (item.text) {
+			const choices = element('div', '', 'library-tools')
+			const name = document.createElement('input')
+			const pronouns = document.createElement('select')
+			if (item.text.includes('*N.*')) {
+				const label = element('label', 'Name (optional)')
+				name.maxLength = 80
+				name.autocomplete = 'off'
+				label.append(name)
+				choices.append(label)
+			}
+			if (/\*(he|him|his)\*/.test(item.text)) {
+				const label = element('label', 'Pronouns')
+				pronouns.add(new Option('He / him', 'he'))
+				pronouns.add(new Option('She / her', 'she'))
+				label.append(pronouns)
+				choices.append(label)
+			}
+			const preview = element('p')
+			const use = element('button', 'Use this prayer', 'plan-submit primary-action')
+			use.type = 'button'
+			let body
+			function refresh() {
+				const forms = {he: 'she', him: 'her', his: 'her'}
+				const person = name.value.trim()
+				body = item.text.replace(/\*(he|him|his)\*/g, (_, word) => pronouns.value === 'she' ? forms[word] : word)
+					.replace(' \\[*N.*\\]', () => person ? ' ' + person : '')
+				preview.replaceChildren(body.replace(/\*\*Amen\.\*\*$/, ''), element('strong', 'Amen.'))
+			}
+			choices.addEventListener('input', refresh)
+			refresh()
+			use.addEventListener('click', () => {
+				const attribution = credit + ' · [Occasional Prayers](' + item.url + ')'
+				choose(root, {title: item.title, text: body + '\n\n' + attribution})
+			})
+			if (choices.childElementCount) row.append(choices)
+			row.append(preview)
+			actions.append(use)
+		}
+		actions.append(source)
+		row.append(actions)
+		return row
+	}
+
+	for (const root of document.querySelectorAll('[data-prayers]')) {
+		const query = root.querySelector('[data-query]')
+		const scope = root.querySelector('[data-scope]')
+		const status = root.querySelector('[data-count]')
+		const list = root.querySelector('[data-results]')
+		const more = root.querySelector('[data-more]')
+		const retry = root.querySelector('[data-retry]')
+		let catalog, loading = false
+		const normalize = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+		function search(append = false) {
+			if (!catalog || !root.open) return
+			const terms = normalize(query.value).trim().split(/\s+/)
+			const results = catalog.filter(item => {
+				if (scope.value === 'copy' && !item.text || scope.value === 'link' && item.text) return false
+				const text = normalize([item.title, item.author, item.topic, item.source, item.text].join(' '))
+				return terms.every(term => text.includes(term))
+			})
+			if (!append) {
+				list.replaceChildren()
+				list.scrollTop = 0
+			}
+			const offset = list.childElementCount
+			for (const item of results.slice(offset, offset + 5)) list.append(prayerResult(root, item))
+			more.hidden = list.childElementCount >= results.length
+			status.textContent = results.length ? results.length + (results.length === 1 ? ' prayer found' : ' prayers found') :
+				'No matching prayers. Try a different word or show all prayers.'
+			if (append) list.children[offset]?.querySelector('summary').focus()
+		}
+		async function load() {
+			if (!root.open || loading) return
+			if (catalog) return search()
+			loading = true
+			retry.hidden = true
+			status.textContent = 'Loading prayers…'
+			try {
+				const response = await fetch(root.dataset.prayers)
+				if (!response.ok) throw new Error()
+				const data = await response.json()
+				if (!Array.isArray(data.items) || !data.items.length) throw new Error()
+				catalog = data.items
+				search()
+			} catch {
+				catalog = undefined
+				status.textContent = 'Could not load Occasional Prayers. Your own text is still here.'
+				retry.hidden = false
+			} finally {
+				loading = false
+			}
+		}
+		root.addEventListener('toggle', load)
+		retry.addEventListener('click', load)
+		query.addEventListener('input', () => search())
+		scope.addEventListener('change', () => search())
+		more.addEventListener('click', () => search(true))
+		root.querySelector('[data-clear]').addEventListener('click', () => {
+			query.value = ''
+			scope.value = 'all'
+			search()
+			query.focus()
+		})
+		new MutationObserver(() => {
+			root.open = false
+			list.replaceChildren()
+			query.value = ''
+			scope.value = 'all'
+		}).observe(root.closest('.share-modal'), {attributes: true, attributeFilter: ['aria-hidden']})
 	}
 
 	const calendarDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' })

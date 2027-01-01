@@ -19,3 +19,26 @@
 	<div data-results></div>
 	<button type="button" class="plan-submit" data-more hidden>Search more services</button>
 </details>
+{% if library_kind == 'custom' %}
+<details class="text-library prayer-picker" data-prayers="{{ url_for('static', filename='occasional-prayers.json') }}">
+	<summary>Find a prayer from Occasional Prayers</summary>
+	<div class="library-tools">
+		<label>Show
+			<select data-scope>
+				<option value="all">All prayers</option>
+				<option value="copy">Editable copies</option>
+				<option value="link">Links only</option>
+			</select>
+		</label>
+		<label>Search prayers
+			<input type="search" data-query maxlength="150" placeholder="Title, author or topic">
+		</label>
+		<button class="plan-submit" type="button" data-clear>Clear</button>
+	</div>
+	<p class="template-hint">Choose a prayer to preview an editable copy or open the original on Occasional Prayers.</p>
+	<p role="status" class="template-hint" data-count></p>
+	<button type="button" class="plan-submit" data-retry hidden>Try again</button>
+	<div data-results></div>
+	<button type="button" class="plan-submit" data-more hidden>Show more prayers</button>
+</details>
+{% endif %}
