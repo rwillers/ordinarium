@@ -12,10 +12,10 @@
     <input type="hidden" name="stamp" value="{{ stamp }}">
     {% for item in issues %}
     <section class="service-finding" tabindex="-1" data-finding="{{ item.key }}">
-      <strong>{{ 'Correction needed' if item.kind == 'block' else 'For your information' if item.kind == 'info' else 'Confirmed' if item.accepted else 'Reference only' if item.fallback else 'Check this choice' }}</strong>
+      <strong>{{ 'Correction needed' if item.kind == 'block' else 'For your information' if item.kind == 'info' else 'Confirmed' if item.accepted else 'Reference only' if item.fallback else 'Local practice' if item.local else 'Check this choice' }}</strong>
       <p id="finding-{{ loop.index }}">{{ item.message }}</p>
       {% if item.kind == 'warning' %}
-      <label><input type="checkbox" aria-describedby="finding-{{ loop.index }}" name="accepted" value="{{ item.fingerprint }}" {% if item.accepted %}checked{% endif %}> {% if item.fallback %}Use only the reference {{ 'in this download' if destination in ('word','pdf') else 'on the shared page' if destination=='share' else 'in this view' }}{% else %}I intend to use this choice{% endif %}</label>
+      <label><input type="checkbox" aria-describedby="finding-{{ loop.index }}" name="accepted" value="{{ item.fingerprint }}" {% if item.accepted %}checked{% endif %}> {% if item.fallback %}Use only the reference {{ 'in this download' if destination in ('word','pdf') else 'on the shared page' if destination=='share' else 'in this view' }}{% elif item.local %}Keep this choice for this service{% else %}I intend to use this choice{% endif %}</label>
       {% endif %}
       <a href="{{ url_for('main.service', service_id=service_id, review_key=item.key, return_review=destination) }}">Check in Plan</a>
     </section>
