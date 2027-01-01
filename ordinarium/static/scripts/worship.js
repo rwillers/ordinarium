@@ -4,6 +4,7 @@
 	window.startWorship = function startWorship() {
 		const reader = document.querySelector('#text[data-reader-key]')
 		if (!reader || stop) return stop
+		window.setupReadingSize?.(reader)
 		const bar = reader.querySelector('.worship-bar')
 		const launch = reader.querySelector('[data-celebrate]')
 		const panel = reader.querySelector('[data-section-panel]')
@@ -48,6 +49,7 @@
 		now.textContent = ''
 		let position = {index: 0, paragraph: 0, fraction: 0}
 		let pending = false
+		let readingWidth = reader.clientWidth
 		function setPosition(index, paragraph, fraction) {
 			if (position.index !== index || !now.textContent) {
 				buttons[position.index]?.removeAttribute('aria-current')
@@ -57,7 +59,11 @@
 			position = {index, paragraph, fraction}
 		}
 		function measure() {
-			if (pending || signal.aborted) return
+			// A resize can dispatch scroll before ResizeObserver. Keep the old
+			// paragraph until the new layout has been positioned. A modal can
+			// also scroll its parent while moving focus between controls.
+			if (pending || signal.aborted || readingWidth !== reader.clientWidth ||
+				reader.querySelector('dialog[open]')) return
 			const top = bar.getBoundingClientRect().bottom + 12
 			for (const [i, section] of sections.entries()) {
 				for (const [j, node] of section.blocks.entries()) {
@@ -82,8 +88,9 @@
 			const block = section.blocks[paragraph]
 			const target = block?.offsetHeight ? block : section.blocks.find(node => node.offsetHeight) || rows[index - 1]
 			const rect = target.getBoundingClientRect()
-			reader.scrollTop += rect.top - bar.getBoundingClientRect().bottom - 12 +
-				(target === block ? fraction * rect.height : 0)
+			const scale = reader.getBoundingClientRect().width / reader.offsetWidth || 1
+			reader.scrollTop += (rect.top - bar.getBoundingClientRect().bottom - 12 +
+				(target === block ? fraction * rect.height : 0)) / scale
 			if (index === 0) reader.scrollTop = 0
 			if (focus) {
 				target.tabIndex = -1
@@ -124,6 +131,7 @@
 			})
 		})
 		function reposition() {
+			readingWidth = reader.clientWidth
 			reader.style.setProperty('--bar-height', bar.offsetHeight + 12 + 'px')
 			if (!pending) jump(position.index, position.paragraph, position.fraction)
 		}
@@ -131,6 +139,7 @@
 		resize.observe(reader)
 		resize.observe(bar)
 		on(reader, 'reader-resize', reposition)
+		for (const dialog of reader.querySelectorAll('dialog')) on(dialog, 'close', reposition)
 		document.fonts.ready.then(() => { if (!signal.aborted) reposition() })
 		on(window, 'pagehide', () => { measure(); save() })
 

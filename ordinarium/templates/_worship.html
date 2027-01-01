@@ -1,6 +1,7 @@
 <div class="worship-bar" hidden>
 	<button type="button" data-sections aria-haspopup="dialog">Sections <span aria-hidden="true">▾</span></button>
 	<span data-now></span>
+	<button type="button" data-appearance aria-label="Reading appearance" aria-haspopup="dialog">Aa</button>
 	<button type="button" data-exit>Exit</button>
 </div>
 <div class="worship-resume" hidden>
@@ -18,4 +19,42 @@
 	<div role="status" data-wake-status></div>
 	<div role="status" data-position-status></div>
 	<nav data-section-list aria-label="Jump to a section"></nav>
+</dialog>
+<dialog class="worship-panel" data-appearance-panel aria-labelledby="reader-appearance">
+	<div class="worship-panel-title">
+		<h2 id="reader-appearance">Appearance</h2>
+		<button type="button" data-close-appearance autofocus>Close</button>
+	</div>
+	<div class="worship-sample" aria-hidden="true">Let us pray.<br><strong>Amen.</strong></div>
+	<div class="worship-size">
+		<button type="button" data-smaller aria-label="Decrease text size">A−</button>
+		<output aria-label="Text size"></output>
+		<button type="button" data-larger aria-label="Increase text size">A+</button>
+	</div>
+	<label>Line spacing
+		<select name="leading">
+			<option value="compact">Compact</option>
+			<option value="normal">Standard</option>
+			<option value="open">Spacious</option>
+		</select>
+	</label>
+	<label>Margins
+		<select name="margins">
+			<option value="narrow">Narrow</option>
+			<option value="normal">Standard</option>
+			<option value="wide">Wide</option>
+		</select>
+	</label>
+	<label>Background
+		<select name="theme">
+			<option value="system">Device setting</option>
+			<option value="light">Paper</option>
+			<option value="warm">Warm</option>
+			<option value="dark">Dark</option>
+		</select>
+	</label>
+	<label><input type="checkbox" name="rubrics" checked> Show rubrics</label>
+	<label><input type="checkbox" name="directions" checked> Show celebrant directions</label>
+	<button type="button" data-reset-appearance>Reset appearance</button>
+	<div data-settings-status role="status"></div>
 </dialog>

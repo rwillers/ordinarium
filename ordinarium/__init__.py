@@ -137,7 +137,9 @@ def create_app():
     os.makedirs(app.instance_path, exist_ok=True)
 
     from .service_formatting import full_date
+    from .worship import reader_cues
 
+    app.jinja_env.filters["reader_cues"] = reader_cues
     app.jinja_env.filters["full_date"] = full_date
     configure_markdown_filters(app)
 

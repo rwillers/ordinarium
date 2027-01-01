@@ -111,3 +111,103 @@ def test_celebrate_view(planner, app, auth_client, service_factory):
     page.locator("[data-exit]").click()
     page.wait_for_function("window.released && !document.fullscreenElement")
     expect(page.get_by_role("button", name="Celebrate")).to_be_focused()
+
+
+def test_appearance(planner, auth_client, service_factory):
+    page = planner
+    client, owner = auth_client
+    service_factory(owner, 712, service_date="2027-03-07")
+    path = "/service/712"
+    assert client.post(
+        path + "/custom-element",
+        data=dict(title="Local prayer", text="*Silence may follow.*", autosave=1),
+    ).json["ok"]
+    page.goto(path + "/view")
+    page.get_by_role("button", name="Celebrate").click()
+    page.locator("[data-sections]").click()
+    page.get_by_role("button", name="First lesson", exact=True).click()
+    reader = page.locator("#text")
+    panel = page.locator("[data-appearance-panel]")
+    appearance = page.get_by_role("button", name="Reading appearance")
+    direction = reader.locator('[data-reader-cue="direction"]').first
+    rubric = reader.locator('[data-reader-cue="rubric"]').first
+    expect(direction).to_be_visible()
+    expect(rubric).to_be_visible()
+    appearance.press("Enter")
+    panel.get_by_label("Show rubrics").uncheck()
+    expect(rubric).to_be_hidden()
+    expect(direction).to_be_visible()
+    panel.get_by_label("Show celebrant directions").uncheck()
+    expect(direction).to_be_hidden()
+    expect(reader.locator(".text-element-custom em").first).to_be_visible()
+    expect(reader.locator("em:visible", has_text="People").first).to_be_visible()
+    panel.get_by_label("Line spacing").select_option("open")
+    panel.get_by_label("Margins").select_option("wide")
+    panel.get_by_label("Background").select_option("dark")
+    for i in range(5):
+        panel.locator("[data-larger]").click()
+    for width in (1280, 768, 390, 320):
+        page.set_viewport_size(dict(width=width, height=844))
+        assert panel.evaluate("n=>n.scrollWidth <= n.clientWidth")
+        panel.evaluate("n=>n.scrollTop=0")
+        capture(page, f"appearance-{width}")
+        page.keyboard.press("Escape")
+        expect(appearance).to_be_focused()
+        assert reader.evaluate("n=>n.scrollWidth <= n.clientWidth")
+        expect(
+            reader.locator('[data-reader-title="First lesson"] h3')
+        ).to_be_in_viewport()
+        expect(reader.locator("[data-now]")).to_have_text("First lesson")
+        capture(page, f"dark-{width}")
+        appearance.click()
+    page.reload()
+    page.get_by_role("button", name="Celebrate").click()
+    expect(reader).to_have_attribute("data-theme", "dark")
+    expect(direction).to_be_hidden()
+    appearance.click()
+    panel.get_by_label("Background").select_option("warm")
+    panel.get_by_label("Show rubrics").check()
+    panel.locator("[data-close-appearance]").click()
+    capture(page, "warm-phone")
+    appearance.click()
+    panel.locator("[data-reset-appearance]").click()
+    expect(reader).to_have_attribute("data-theme", "system")
+    expect(direction).to_be_visible()
+    expect(rubric).to_be_visible()
+    panel.locator("[data-close-appearance]").click()
+    page.locator("[data-exit]").click()
+    expect(page.locator(".reading-tools button").nth(1)).to_be_disabled()
+
+
+def test_reading_at_double_zoom_with_blocked_storage(planner):
+    page = planner
+    page.add_init_script(
+        """
+        Object.defineProperty(document, 'fullscreenEnabled', {value:false})
+        Object.defineProperty(window, 'localStorage', {get(){throw Error("disabled")}})
+    """
+    )
+    page.set_viewport_size(dict(width=768, height=940))
+    page.goto("/service/101/view")
+    page.evaluate("document.documentElement.style.zoom='2'")
+    page.locator("[data-celebrate]").click()
+    page.locator("[data-sections]").click()
+    expect(page.locator("[data-position-status]")).to_contain_text("remember")
+    page.locator("[data-section-list]").get_by_role(
+        "button", name="The Collect of the Day"
+    ).click()
+    page.locator("[data-appearance]").click()
+    panel = page.locator("[data-appearance-panel]")
+    panel.get_by_label("Background").select_option("warm")
+    panel.get_by_label("Line spacing").select_option("open")
+    expect(panel.get_by_role("status").last).to_contain_text("remember")
+    assert panel.evaluate("el=>el.scrollWidth <= el.clientWidth")
+    capture(page, "zoom-panel")
+    panel.locator("[data-close-appearance]").click()
+    expect(
+        page.get_by_role("heading", name="The Collect of the Day", exact=True)
+    ).to_be_in_viewport()
+    assert page.locator("#text").evaluate("el=>el.scrollWidth <= el.clientWidth")
+    capture(page, "warm-zoom")
+    page.keyboard.press("Escape")
+    expect(page.locator("[data-celebrate]")).to_be_focused()

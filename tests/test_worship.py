@@ -33,3 +33,38 @@ def test_celebrate_belongs_only_to_the_owner(auth_client, service_factory):
         assert response.status_code == 200
         assert "data-celebrate" not in response.text
         assert "data-reader-token=" not in response.text
+
+
+def test_cue_tags_are_conservative():
+    from ordinarium.worship import reader_cues
+
+    row = dict(reader_token="text:1#1", type="ordinarium")
+    html = (
+        "<p><em>The Celebrant prays the Collect.</em></p>"
+        "<p><em>Silence may follow.</em></p>"
+        '<p><em>People</em><span class="trailing-indent"><strong>Amen.</strong></span></p>'
+        "<p><em>The Celebrant says</em> The Lord be with you.</p>"
+        "<p><em>Text unavailable.</em></p>"
+    )
+    marked = reader_cues(html, row)
+    assert marked.count("data-reader-cue") == 3
+    assert '<p data-reader-cue="direction"><em>The Celebrant' in marked
+    assert '<p data-reader-cue="rubric"><em>Silence' in marked
+    assert '<p data-reader-cue="role"><em>People' in marked
+    assert "<p><em>The Celebrant says</em> The Lord be with you.</p>" in marked
+    for change in (
+        {"type": "custom"},
+        {"type": "reading"},
+        {"house_use_content": True},
+        {"reader_token": None},
+    ):
+        assert reader_cues(html, dict(row, **change)) == html
+
+
+def test_offline_reader_ignores_online_link_decoration():
+    context = dict(ordinaries=[dict(token="text:1", title="Lesson", text="John 3:16")])
+    version = prepare_reader(context)
+    context["ordinaries"][0][
+        "text"
+    ] = "[John 3:16](https://biblia.com/books/esv/Jn3.16)"
+    assert prepare_reader(context) == version
