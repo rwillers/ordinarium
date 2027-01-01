@@ -6,7 +6,6 @@ from .text_overrides import (
     resolve_text_override,
 )
 
-
 _SUPPORTING_FRAGMENT_TYPES = {
     "acclamation": "acclamation",
     "decalogue_text": "law_form",

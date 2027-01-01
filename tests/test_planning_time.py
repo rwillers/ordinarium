@@ -75,7 +75,9 @@ def test_schedule_and_template_origin_recovery(app, auth_client, service_factory
     assert "08:00 · Chapel" in client.get("/services").text
 
 
-def test_repeated_copies_preserve_custom_origins_only(app, auth_client, service_factory):
+def test_repeated_copies_preserve_custom_origins_only(
+    app, auth_client, service_factory
+):
     from ordinarium.db import get_database_gateway
 
     client, owner = auth_client

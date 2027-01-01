@@ -15,7 +15,6 @@ from scripts.cloudflare.production_migration.source_upgrade import (
 from scripts.cloudflare.reconcile_d1_export import reconcile_export
 from scripts.cloudflare.validate_d1_cutover_target import validate_export
 
-
 ROOT = Path(__file__).parents[1]
 MIGRATIONS = ROOT / "migrations" / "d1"
 SOURCE_MIGRATIONS = ROOT / "scripts" / "migrations"
@@ -69,13 +68,11 @@ def test_prepare_rejects_unfinished_pco_work(tmp_path):
     source = _build_source(tmp_path)
     connection = sqlite3.connect(source)
     try:
-        connection.execute(
-            """
+        connection.execute("""
             INSERT INTO pco_batch_sync_jobs (
               id, user_id, status, request_payload
             ) VALUES ('job-running', 1, 'running', '{}')
-            """
-        )
+            """)
         connection.commit()
     finally:
         connection.close()
@@ -103,13 +100,11 @@ def test_prepare_rejects_active_service_leases(tmp_path):
     source = _build_source(tmp_path)
     connection = sqlite3.connect(source)
     try:
-        connection.execute(
-            """
+        connection.execute("""
             INSERT INTO pco_service_sync_leases (
               service_id, claim_token, claim_expires_at
             ) VALUES (1, 'active-claim', 4102444800)
-            """
-        )
+            """)
         connection.commit()
     finally:
         connection.close()
@@ -152,8 +147,7 @@ def _add_representative_data(path: Path) -> None:
     connection = sqlite3.connect(path)
     try:
         connection.execute("PRAGMA foreign_keys = ON")
-        connection.executescript(
-            """
+        connection.executescript("""
             INSERT INTO pco_connections (
               user_id, access_token, refresh_token
             ) VALUES (1, 'access-token', 'refresh-token');
@@ -200,8 +194,7 @@ def _add_representative_data(path: Path) -> None:
             INSERT INTO password_reset_requests (
               id, user_id, token_hash, expires_at
             ) VALUES ('reset-1', 1, 'hash', '2099-01-01T00:00:00Z');
-            """
-        )
+            """)
         connection.commit()
     finally:
         connection.close()
@@ -225,16 +218,14 @@ def test_private_source_upgrade_applies_only_pending_linear_migrations(tmp_path)
     database = tmp_path / "legacy.sqlite3"
     connection = sqlite3.connect(database)
     try:
-        connection.executescript(
-            """
+        connection.executescript("""
             CREATE TABLE schema_migrations (
               id INTEGER PRIMARY KEY,
               filename TEXT UNIQUE NOT NULL
             );
             CREATE TABLE records (id INTEGER PRIMARY KEY);
             INSERT INTO schema_migrations (filename) VALUES ('001_initial.sql');
-            """
-        )
+            """)
         connection.commit()
     finally:
         connection.close()
@@ -263,15 +254,13 @@ def test_private_source_upgrade_rejects_non_linear_history(tmp_path):
     database = tmp_path / "invalid.sqlite3"
     connection = sqlite3.connect(database)
     try:
-        connection.executescript(
-            """
+        connection.executescript("""
             CREATE TABLE schema_migrations (
               id INTEGER PRIMARY KEY,
               filename TEXT UNIQUE NOT NULL
             );
             INSERT INTO schema_migrations (filename) VALUES ('002_second.sql');
-            """
-        )
+            """)
         connection.commit()
     finally:
         connection.close()

@@ -22,7 +22,9 @@ def format_services(services, *, long_date=False):
         except (TypeError, ValueError):
             pass
         schedule = read_metadata(dict(service).get("planning_metadata"))
-        when = " · ".join(filter(None, (schedule.get("time"), schedule.get("location"))))
+        when = " · ".join(
+            filter(None, (schedule.get("time"), schedule.get("location")))
+        )
         if when and display_date:
             display_date += " · " + when
         title = None
