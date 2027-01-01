@@ -44,6 +44,8 @@ def test_prepare_builds_private_reconciled_bundle(tmp_path):
     assert manifest["migrated_tables"]["service_custom_templates"]["rows"] == 1
     assert manifest["migrated_tables"]["user_text_overrides"]["rows"] == 1
     assert manifest["migrated_tables"]["service_templates"]["rows"] == 1
+    for table in ("service_links", "service_editions", "service_live_updates"):
+        assert manifest["migrated_tables"][table]["rows"] == 1
     assert manifest["excluded_tables"]["password_reset_requests"]["rows"] == 1
     assert "scripture_activation" in manifest["excluded_tables"]
     assert (first_output / "production-data.sql").read_text() == (
@@ -178,6 +180,12 @@ def _add_representative_data(path: Path) -> None:
             INSERT INTO service_shares (
               id, service_id, share_uuid
             ) VALUES (7, 1, 'share-1');
+            INSERT INTO service_editions (id,service_id,payload)
+            VALUES ('edition',1,'{}');
+            INSERT INTO service_links (id,service_id,share_uuid,edition_id)
+            VALUES ('link',1,'published-1','edition');
+            INSERT INTO service_live_updates (service_id,digest,updated_at)
+            VALUES (1,'content-1','2027-01-01 00:00:00');
             INSERT INTO service_custom_elements (
               id, service_id, user_id, title, text, stable_token
             ) VALUES (8, 1, 1, 'Prayer', 'Line 1\r\nLine 2', 'stable-1');
@@ -295,7 +303,7 @@ def test_remote_d1_export_reconciles_without_retaining_row_evidence(tmp_path):
     evidence = reconcile_export(output / "manifest.json", export_path)
 
     assert evidence["status"] == "passed"
-    assert evidence["migrated_table_count"] == 18
+    assert evidence["migrated_table_count"] == 21
     assert "tables" not in evidence
 
 

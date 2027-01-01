@@ -27,22 +27,26 @@ def digest(value):
     return sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def check_service(service_id, owner, destination, saved=None):
+def check_service(service_id, owner, destination, saved=None, *, resolved_rows=None):
     service, data = saved or load_service_for_text(service_id, owner)
     if not service or service["user_id"] != owner:
         return None
     service = dict(service)
     rows = (
-        build_rendered_ordinaries(
-            service_id,
-            service,
-            data,
-            user_id=owner,
-            reading_destination=destination,
-            stable_choices=True,
-            link_lesson_references=False,
+        resolved_rows
+        if resolved_rows is not None
+        else (
+            build_rendered_ordinaries(
+                service_id,
+                service,
+                data,
+                user_id=owner,
+                reading_destination=destination,
+                stable_choices=True,
+                link_lesson_references=False,
+            )
+            or []
         )
-        or []
     )
     issues = findings(service, data, rows, destination)
     issues.extend(exceptions(service_id, owner, service, data, rows))

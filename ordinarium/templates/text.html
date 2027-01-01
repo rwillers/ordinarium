@@ -21,9 +21,14 @@
 {% if service_id and allow_export %}
 {% include '_liturgy_nav.html' %}
 {% endif %}
+{% if publication %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/publication.css') }}">
+<p class="publication-status"><strong>{{ publication }}</strong> · Updated {{ generated_at_display }}</p>
+{% endif %}
 {% if reader_key %}<link rel="stylesheet" href="{{ url_for('static', filename='styles/worship.css') }}">{% endif %}
 <div id="text"{% if reader_key %} data-reader-key="{{ reader_key }}" data-reader-version="{{ reader_version }}"{% endif %}>
 	{% if reader_key %}{% include '_worship.html' %}{% endif %}
+
 
 	<div class="reading-tools" role="group" aria-label="Text size" hidden>
 		<button type="button" aria-label="Decrease text size">A−</button>

@@ -4,14 +4,14 @@ from io import BytesIO
 from flask import redirect, current_app, g, send_file
 
 from .auth_rate_limit import limiter
-from .service_review import check_service, needs_review, review_url
+from .service_review import needs_review, review_url
 from .auth_session import login_required
 from .document_service_client import render_document
 from .error_pages import render_error
 from .home import coming_sunday
 from .liturgical_calendar import resolve_season
 from .service_defaults import DEFAULT_RITE
-from .service_share_store import get_service_id_by_share_uuid
+from .publication_routes import display_share
 from .service_store import load_service_for_text
 from .text_rendering import render_text_page
 from .text_export import (
@@ -62,20 +62,7 @@ def register_text_routes(bp):
 
     @bp.route("/share/<share_uuid>")
     def shared_text(share_uuid):
-        service_id = get_service_id_by_share_uuid(share_uuid)
-        if not service_id:
-            return render_error("Share link not found.", 404)
-        saved_service, saved_data = load_service_for_text(service_id)
-        if not saved_service:
-            return render_error("Service not found.", 404)
-        check = check_service(
-            service_id, saved_service["user_id"], "share", (saved_service, saved_data)
-        )
-        if check["blocked"] or any(issue.get("fallback") for issue in check["pending"]):
-            return render_error(
-                "This service is being updated. Please try again later.", 409
-            )
-        return render_text_page(service_id, saved_service, saved_data)
+        return display_share(share_uuid)
 
 
 def _sample_service():

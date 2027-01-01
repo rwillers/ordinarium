@@ -26,7 +26,7 @@
     <button type="submit" class="plan-submit primary-action">{{ 'Download ' ~ destination_name if download else 'Save review' }}</button>
     {% endif %}
   </form>
-  {% if not pending and destination in ('share','pco') %}<p>Open Actions in Plan and choose {{ 'Share service link' if destination=='share' else 'Planning Center' }} to continue.</p>{% endif %}
+  {% if not pending and destination in ('share','pco') %}<p>Open Actions in Plan and choose {{ 'Share and publish' if destination=='share' else 'Planning Center' }} to continue.</p>{% endif %}
   <nav class="home-links" aria-label="Next steps">
     {% if not pending and destination in ('word','pdf') %}
     <a class="button primary-action" href="{{ url_for('main.service_export_' ~ ('docx' if destination=='word' else 'pdf'),service_id=service_id) }}">Download {{ destination_name }}</a>

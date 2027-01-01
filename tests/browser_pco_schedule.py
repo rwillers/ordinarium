@@ -62,6 +62,18 @@ def test_plan_schedule_in_browser(app, auth_client, service_factory, monkeypatch
 
     monkeypatch.setattr("requests.sessions.Session.request", offline)
     with local_page(app, client) as (page, url):
+        for method in ("button", "backdrop", "keyboard"):
+            page.goto(url + "/service/101?planning_center=1")
+            modal = page.locator("#pco-modal")
+            expect(modal).to_be_visible()
+            if method == "keyboard":
+                page.keyboard.press("Escape")
+            elif method == "backdrop":
+                modal.locator(".share-modal-backdrop").click(position={"x": 2, "y": 2})
+            else:
+                modal.locator("button[data-pco-close]").click()
+            expect(modal).to_be_hidden()
+            expect(page.get_by_role("button", name="Service actions")).to_be_enabled()
         page.goto(url + "/service/101?planning_center=1")
         page.locator('[data-pco-link-mode="create"]').click()
         form = page.locator('[data-pco-link-form="create"]')
