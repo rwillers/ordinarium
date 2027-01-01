@@ -3,6 +3,8 @@
 from datetime import timedelta
 
 from .liturgical_calendar import resolve_observance, resolve_season
+from .planning_calendar import schedules, missing_slots
+from .planning_time import read_metadata
 from .service_formatting import format_services
 from .service_planning import _resolve_collect_text
 
@@ -54,14 +56,34 @@ def planning_context(db, user_id, today, sunday):
     )
     services = format_services(rows, long_date=True)
     planned = db.fetch_all(
-        "select distinct service_date from services where user_id=? and service_date between ? and ?",
+        "select service_date,rite,planning_metadata from services where user_id=? and service_date between ? and ?",
         (user_id, today.isoformat(), (today + LOOKAHEAD).isoformat()),
     )
+    patterns = schedules(db, user_id)
+    missing = []
+    if patterns:
+        for offset in range(LOOKAHEAD.days + 1):
+            day = today + timedelta(days=offset)
+            existing = [r for r in planned if r["service_date"] == day.isoformat()]
+            for slot in missing_slots(day, existing, patterns):
+                missing.append(
+                    dict(
+                        slot,
+                        day=day,
+                        check=any(
+                            not read_metadata(r["planning_metadata"]).get("time")
+                            for r in existing
+                        ),
+                    )
+                )
+            if len(missing) >= 4:
+                break
     first_run = not services and not db.fetch_one(
         "select id from services where user_id=? limit 1", (user_id,)
     )
     return {
         "first_run": first_run,
+        "missing_services": missing[:4],
         "upcoming_services": services,
         "looking_ahead": _looking_ahead(
             today, sunday, {row["service_date"] for row in planned}

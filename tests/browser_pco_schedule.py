@@ -3,6 +3,7 @@
 Use the same Playwright setup as tests/browser_service_editor.py.
 """
 
+from contextlib import contextmanager
 import json
 import os
 from threading import Thread
@@ -13,6 +14,7 @@ from werkzeug.serving import make_server
 
 from ordinarium.db import get_db
 from test_pco_batch_sync import _enable_pco_feature
+from test_planning_calendar import calendar_fixture
 
 
 def test_plan_schedule_in_browser(app, auth_client, service_factory, monkeypatch):
@@ -59,6 +61,73 @@ def test_plan_schedule_in_browser(app, auth_client, service_factory, monkeypatch
         raise AssertionError("Unexpected external request")
 
     monkeypatch.setattr("requests.sessions.Session.request", offline)
+    with local_page(app, client) as (page, url):
+        page.goto(url + "/service/101?planning_center=1")
+        page.locator('[data-pco-link-mode="create"]').click()
+        form = page.locator('[data-pco-link-form="create"]')
+        expect(form.locator("[data-pco-service-type]")).to_have_value("early")
+        expect(form.locator("[data-pco-template-select]")).to_have_value("lent")
+        expect(form.locator("[name=pco_plan_time]")).to_have_value("08:00")
+        messages = []
+
+        def dismiss(prompt):
+            messages.append(prompt.message)
+            prompt.dismiss()
+
+        page.on("dialog", dismiss)
+        with page.expect_event("dialog"):
+            form.locator("[type=submit]").click()
+        assert "08:00 America/New_York (UTC-05:00)" in messages[0]
+        page.goto(url + "/services")
+        for sid in (101, 102):
+            page.locator(
+                f'#services-upcoming-table tr[data-service-id="{sid}"] input[type=checkbox]'
+            ).check()
+        page.locator("#services-pco-batch-toggle").click()
+        rows = page.locator("[data-service-pco-batch-row]")
+        expect(rows.first.locator("[data-batch-template]")).to_have_value("lent")
+        expect(rows.last.locator("[data-batch-service-type]")).to_have_value("")
+        rows.last.locator("[data-batch-service-type]").select_option("main")
+        expect(rows.last.locator("[data-batch-template]")).to_be_enabled()
+        expect(rows.last.locator("[data-batch-template]")).to_have_value("")
+        page.locator("#service-pco-batch-run").click()
+        review = page.locator("#batch-review")
+        expect(review).to_contain_text("08:00 America/New_York (UTC-05:00)")
+        expect(review).to_contain_text("10:00 America/New_York (UTC-04:00)")
+        rows.last.locator("[data-batch-time]").fill("11:30")
+        expect(review).not_to_be_visible()
+
+
+def test_planning_calendar_in_browser(app, auth_client, user_factory, service_factory):
+    client, owner = auth_client
+    sunday = calendar_fixture(
+        app, owner, user_factory(email="other@example.com"), service_factory
+    )
+    with local_page(app, client) as (page, url):
+        page.goto(url + f"/services/calendar?month={sunday:%Y-%m}")
+        slot = page.locator(f".month-day:has(time[datetime='{sunday.isoformat()}'])")
+        expect(slot).to_contain_text("Planned · 08:00")
+        expect(slot).to_contain_text("Missing · 10:00")
+        expect(page.locator(".month-grid .weekday").first).to_be_visible()
+        for width in [1280, 768, 390]:
+            page.set_viewport_size({"width": width, "height": 830})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            expect(slot.locator(".slot-needed")).to_be_visible()
+        expect(page.locator(".month-grid .weekday").first).not_to_be_visible()
+        page.get_by_role("link", name="Next month").click()
+        expect(page.locator(".planning-calendar h3")).not_to_have_text(
+            sunday.strftime("%B %Y")
+        )
+        page.get_by_role("link", name="Previous month").click()
+        expect(slot).to_be_visible()
+        slot.locator(".slot-needed").focus()
+        page.keyboard.press("Enter")
+        page.wait_for_url(lambda current: "pattern=Sunday" in current)
+        assert f"day={sunday.isoformat()}" in page.url and "pattern=Sunday" in page.url
+
+
+@contextmanager
+def local_page(app, client):
     with make_server("127.0.0.1", 0, app, threaded=True) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -91,42 +160,7 @@ def test_plan_schedule_in_browser(app, auth_client, service_factory, monkeypatch
                 page.on("pageerror", lambda error: errors.append(str(error)))
 
                 page.set_default_timeout(6000)
-                page.goto(url + "/service/101?planning_center=1")
-                page.locator('[data-pco-link-mode="create"]').click()
-                form = page.locator('[data-pco-link-form="create"]')
-                expect(form.locator("[data-pco-service-type]")).to_have_value("early")
-                expect(form.locator("[data-pco-template-select]")).to_have_value("lent")
-                expect(form.locator("[name=pco_plan_time]")).to_have_value("08:00")
-                messages = []
-
-                def dismiss(prompt):
-                    messages.append(prompt.message)
-                    prompt.dismiss()
-
-                page.on("dialog", dismiss)
-                with page.expect_event("dialog"):
-                    form.locator("[type=submit]").click()
-                assert "08:00 America/New_York (UTC-05:00)" in messages[0]
-                page.goto(url + "/services")
-                for sid in (101, 102):
-                    page.locator(
-                        f'#services-upcoming-table tr[data-service-id="{sid}"] input[type=checkbox]'
-                    ).check()
-                page.locator("#services-pco-batch-toggle").click()
-                rows = page.locator("[data-service-pco-batch-row]")
-                expect(rows.first.locator("[data-batch-template]")).to_have_value(
-                    "lent"
-                )
-                expect(rows.last.locator("[data-batch-service-type]")).to_have_value("")
-                rows.last.locator("[data-batch-service-type]").select_option("main")
-                expect(rows.last.locator("[data-batch-template]")).to_be_enabled()
-                expect(rows.last.locator("[data-batch-template]")).to_have_value("")
-                page.locator("#service-pco-batch-run").click()
-                review = page.locator("#batch-review")
-                expect(review).to_contain_text("08:00 America/New_York (UTC-05:00)")
-                expect(review).to_contain_text("10:00 America/New_York (UTC-04:00)")
-                rows.last.locator("[data-batch-time]").fill("11:30")
-                expect(review).not_to_be_visible()
+                yield page, url
                 assert not errors
                 browser.close()
         finally:

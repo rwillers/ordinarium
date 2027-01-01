@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% set page_layout = 'workspace' %}
+{% block title %}{{ first.strftime('%B %Y') }} · My services · Ordinarium{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/planning_calendar.css') }}">
+<div id="page" class="planning-calendar">
+	<div class="home-links">
+		<h2>My services</h2>
+		<a href="{{ url_for('main.services') }}">List</a>
+		<strong aria-current="page">Calendar</strong>
+	</div>
+	<div role="navigation" class="home-links" aria-label="Move between months">
+		<h3>{{ first.strftime('%B %Y') }}</h3>
+		{% if previous %}<a href="{{ url_for('main.planning_calendar', month=previous) }}">Previous month</a>{% endif %}
+		<a href="{{ url_for('main.planning_calendar') }}">This month</a>
+		{% if following %}<a href="{{ url_for('main.planning_calendar', month=following) }}">Next month</a>{% endif %}
+	</div>
+	<p>Missing times follow your saved schedules. Select a date to plan a service.</p>
+	<div class="month-grid">
+		{% for name in ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'] %}
+		<strong class="weekday" aria-hidden="true">{{ name }}</strong>
+		{% endfor %}
+		{% for day in days %}
+		<section class="month-day{% if not day.important %} quiet{% endif %}" {% if loop.first %}style="grid-column: {{ (first.weekday()+1)%7+1 }}"{% endif %} aria-labelledby="day-{{ day.date.day }}">
+			<a id="day-{{ day.date.day }}" class="day-number" href="{{ url_for('main.schedule', day=day.date.isoformat()) }}"
+				aria-label="Plan {{ day.date.strftime('%A, %B %-d') }}"{% if day.date == today %} aria-current="date"{% endif %}>
+				<time datetime="{{ day.date.isoformat() }}"><span>{{ day.date.strftime('%a, %b') }} </span>{{ day.date.day }}</time>
+			</a>
+			{% for name in day.names %}<div class="observance">{{ name }}</div>{% endfor %}
+			{% for service in day.planned %}
+			{% set meta = service.planning_metadata %}
+			<a class="service-planned" href="{{ url_for('main.service', service_id=service.id) }}">
+				Planned · {{ meta.time or 'Time unset' }}{% if meta.location %} · {{ meta.location }}{% endif %}
+				<small>{{ service.title or service.rite }}</small>
+			</a>
+			{% endfor %}
+			{% for slot in day.missing %}
+			<a class="slot-needed" href="{{ url_for('main.schedule', day=day.date.isoformat(), pattern=slot.pattern) }}">
+				{{ 'Review' if day.planned|rejectattr('planning_metadata.time')|list else 'Missing' }} · {{ slot.time }}{% if slot.location %} · {{ slot.location }}{% endif %}
+				<small>{{ slot.name }}</small>
+			</a>
+			{% endfor %}
+			{% if not day.planned and not day.missing and day.important %}<small>Unplanned</small>{% endif %}
+		</section>
+		{% endfor %}
+	</div>
+</div>
+{% endblock %}
