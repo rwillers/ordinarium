@@ -531,6 +531,10 @@
 			document.body.classList.remove('is-modal-open')
 		}
 
+		pcoModal?.querySelectorAll('[data-pco-close]').forEach(button => {
+			button.addEventListener('click', closePcoModal)
+		})
+
 			if (pcoManageButtons.length) {
 				pcoManageButtons.forEach((button) => {
 					button.addEventListener('click', () => {
