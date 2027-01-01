@@ -18,8 +18,10 @@
 						group='service-page'
 					) %}
 						<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_view', service_id=service_id) }}">View liturgy</a>
-						<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_export_pdf', service_id=service_id) }}">Export to PDF</a>
-						<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_export_docx', service_id=service_id) }}">Export to Word</a>
+						{% for ext in (['docx','pdf'] if planning_metadata.export_format == 'docx' else ['pdf','docx']) %}
+                        <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_export_' ~ ext, service_id=service_id) }}">Export to {{ 'Word' if ext=='docx' else 'PDF' }}</a>
+                        {% endfor %}
+                        <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_schedule', service_id=service_id) }}">Schedule and export preferences</a>
 						<button class="dropdown-menu-item" role="menuitem" type="button" data-share-url="{{ url_for('main.service_share', service_id=service_id) }}"{% if not can_share %} style="display: none;"{% endif %}>Share service link</button>
 						<button class="dropdown-menu-item" role="menuitem" type="button" data-service-copy-open{% if not copy_target_services %} disabled title="No eligible future services."{% endif %}>Copy elements to...</button>
 						{% if pco_connected %}

@@ -10,16 +10,31 @@
 		<div class="template-name">
 			<strong>{{ item.name }}</strong>
 			{% if item.is_default %}<span>Default</span>{% endif %}
-			<small>{{ item.rite }}</small>
+			<small>{{ item.rite }}{% if item.parish %} · {{ parish.name }}{% endif %}{% if item.settings.time %} · {{ item.settings.time }}{% endif %}</small>
 		</div>
 		<button class="plan-submit" type="button" data-use-template="{{ item.id }}" data-rite="{{ item.rite }}">Add services</button>
-		{% call dropdown_menu(variant='icon', toggle_aria_label='Manage ' ~ item.name, toggle_classes='plan-menu-toggle', layered=true) %}
-			<form method="post" action="{{ url_for('main.manage_service_template', template_id=item.id) }}">
+        {% if item.parish %}
+        {% if parish.owner_id==g.user.id %}
+        <form method="post" action="{{ url_for('main.parish_settings') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="parish_id" value="{{ parish.id }}">
+            <input type="hidden" name="template_id" value="{{ item.id }}">
+            <button class="plan-submit" name="action" value="withdraw">Withdraw</button>
+        </form>
+        {% endif %}
+        {% else %}
+        {% call dropdown_menu(variant='icon', toggle_aria_label='Manage ' ~ item.name, toggle_classes='plan-menu-toggle', layered=true) %}
+            <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.template_preferences',template_id=item.id) }}">Template preferences</a>
+            {% if parish and parish.owner_id==g.user.id %}
+            <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.publish_template',template_id=item.id) }}">Review parish default</a>
+            {% endif %}
+            <form method="post" action="{{ url_for('main.manage_service_template', template_id=item.id) }}">
 				<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 				<button class="dropdown-menu-item" role="menuitem" name="action" value="{{ 'clear' if item.is_default else 'default' }}">{{ 'Clear default' if item.is_default else 'Make default for this rite' }}</button>
 				<button class="dropdown-menu-item dropdown-menu-delete" role="menuitem" name="action" value="delete" data-delete-template>Delete template</button>
 			</form>
 		{% endcall %}
+        {% endif %}
 	</div>
 	{% endfor %}
 	{% elif copy_services %}
@@ -42,7 +57,12 @@
 		<label class="plan-field"><span>Template name</span>
 			<input type="text" name="name" required maxlength="80" placeholder="Sunday Eucharist in Lent">
 		</label>
-		<div class="plan-custom-actions">
+        <details>
+            <summary>Time, location and export preference</summary>
+            {% with values={},editing_template=true %}{% include '_schedule_fields.html' %}{% endwith %}
+            <p class="template-hint">After saving, open Template preferences to set Planning Center suggestions.</p>
+        </details>
+        <div class="plan-custom-actions">
 			<button class="plan-submit" type="button" data-dismiss-template>Cancel</button>
 			<button class="plan-submit" type="submit">Save template</button>
 		</div>
@@ -58,7 +78,7 @@
 		<p class="template-hint" data-selection-message></p>
 		<label class="plan-field"><span>Template</span>
 			<select name="template_id" required>
-				{% for item in service_templates %}<option value="{{ item.id }}" data-rite="{{ item.rite }}" data-default="{{ item.is_default }}">{{ item.name }}</option>{% endfor %}
+				{% for item in service_templates %}<option value="{{ item.id }}" data-rite="{{ item.rite }}" data-default="{{ item.is_default }}">{{ item.name }}{% if item.parish %} · {{ parish.name }}{% endif %}</option>{% endfor %}
 			</select>
 		</label>
 		<p class="template-hint" data-apply-hint>Each service keeps its date, lessons, propers and offertory sentence. You’ll review changes before saving.</p>

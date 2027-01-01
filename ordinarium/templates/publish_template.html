@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block content %}
+<div id="page">
+    <div class="copy-review">
+        <h2>Review parish default</h2>
+        <p>Members of <strong>{{ parish.name }}</strong> will be able to use <strong>{{ item.name }}</strong> for {{ item.rite }}. {% if old %}It replaces {{ old.name }} as the parish default.{% endif %} Existing services will stay unchanged.</p>
+        <p>The snapshot includes the order, visibility and liturgical options. Personal house-use texts, free-text options (including names in prayers), reading overrides, credentials and plan links stay private. Check all custom texts below for sensitive information before sharing.</p>
+        {% for key,label in [('time','Time'),('zone','Time zone'),('location','Location'),('export_format','Preferred export'),('pco_service_type_id','Planning Center service type ID'),('pco_plan_template_id','Planning Center template ID')] %}
+        {% if config.settings[key] %}<p><strong>{{ label }}</strong> · {{ config.settings[key] }}</p>{% endif %}
+        {% endfor %}
+        <h3>Included custom texts ({{ config.custom_rows|length }})</h3>
+        {% for row in config.custom_rows %}
+        <section><h4>{{ row.title }}</h4><p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ row.text }}</p></section>
+        {% else %}<p>No custom texts will be shared.</p>{% endfor %}
+        <form method="post" class="plan-custom-actions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="review" value="{{ review }}">
+            <a href="{{ url_for('main.services',_anchor='templates') }}">Cancel</a>
+            <button class="plan-submit primary-action">Publish parish default</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

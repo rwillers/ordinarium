@@ -1,0 +1,87 @@
+"""Run explicitly with Playwright and CHROMIUM_PATH, as for browser_service_editor."""
+
+import os
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+from werkzeug.serving import make_server
+
+
+def test_select_template_and_edit_schedule(app, auth_client, service_factory):
+    client, owner = auth_client
+    service_factory(owner, 101, service_date="2099-01-04")
+    assert (
+        client.post(
+            "/services/templates",
+            data={
+                "source_id": 101,
+                "name": "Early worship",
+                "zone": "America/New_York",
+                "time": "08:00",
+                "export_format": "docx",
+            },
+        ).status_code
+        == 302
+    )
+    with make_server("127.0.0.1", 0, app, threaded=True) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            origin = f"http://127.0.0.1:{server.server_port}"
+            cookie = app.config["SESSION_COOKIE_NAME"]
+            with sync_playwright() as api:
+                browser = api.chromium.launch(
+                    executable_path=os.getenv("CHROMIUM_PATH")
+                )
+                page = browser.new_page()
+                page.context.add_cookies(
+                    [
+                        dict(
+                            name=cookie,
+                            value=client.get_cookie(cookie).value,
+                            url=origin,
+                        )
+                    ]
+                )
+                page.route(
+                    "**/*",
+                    lambda route: (
+                        route.continue_()
+                        if route.request.url.startswith(origin + "/")
+                        else route.abort()
+                    ),
+                )
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                for width in (1280, 768, 390):
+                    page.set_viewport_size({"width": width, "height": 820})
+                    page.goto(origin + "/services")
+                    page.locator("[data-use-template]").press("Enter")
+                    dialog = page.locator("#service-add-modal")
+                    expect(dialog.locator("#schedule-summary")).to_contain_text("08:00")
+                    dialog.locator("#schedule-summary").click()
+                    clock = dialog.locator("[name=time]")
+                    clock.fill("09:00")
+                    dialog.locator("#schedule-reset").click()
+                    expect(clock).to_have_value("08:00")
+                    assert dialog.locator(".share-modal-card").evaluate(
+                        "node => node.scrollWidth <= node.clientWidth + 2"
+                    )
+                dialog.locator("#service-date-input").fill("2099-01-11")
+                dialog.locator("[data-service-add-submit]").click()
+                page.get_by_role("button", name="Service actions", exact=True).click()
+                menu = page.locator(".service-header-actions-menu")
+                expect(menu.get_by_role("menuitem").nth(1)).to_have_text(
+                    "Export to Word"
+                )
+                menu.get_by_text("Schedule and export preferences").click()
+                page.locator("[name=time]").fill("09:30")
+                page.get_by_role("button", name="Save changes").click()
+                expect(
+                    page.get_by_role("button", name="Service actions", exact=True)
+                ).to_be_visible()
+                assert not errors
+                browser.close()
+        finally:
+            server.shutdown()
+            thread.join()

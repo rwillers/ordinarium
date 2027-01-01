@@ -129,6 +129,7 @@
 	{% endif %}
 
 	{% include '_service_templates.html' %}
+    {% include '_zone_list.html' %}
 
 	<div class="table-toolbar">
 		<h3>Past services</h3>
@@ -309,12 +310,19 @@
 				<label class="plan-field" id="template-field"><span>Template</span>
 					<select name="template_id" disabled required>
 						{% for item in service_templates %}
-						<option value="{{ item.id }}" data-rite="{{ item.rite }}" data-default="{{ item.is_default }}">{{ item.name }}</option>
+						<option value="{{ item.id }}" data-rite="{{ item.rite }}" data-default="{{ item.is_default }}">{{ item.name }}{% if item.parish %} · {{ parish.name }}{% endif %}</option>
 						{% endfor %}
 					</select>
 				</label>
 				<p id="template-multi-help" class="template-hint" hidden>All dates will use this template. Readings and propers follow each date.</p>
-				<div id="service-copy-fields"{% if not copy_services %} style="display: none;"{% endif %}>
+				<input type="hidden" name="template_suggested" id="template-suggested" value="0">
+                <details id="new-schedule">
+                    <summary id="schedule-summary" aria-live="polite">Schedule and export preferences</summary>
+                    <p class="template-hint">Clear the time for a date-only service. A time requires a time zone.</p>
+                    {% with values={} %}{% include '_schedule_fields.html' %}{% endwith %}
+                    <button type="button" class="plan-submit" id="schedule-reset">Reset to defaults</button>
+                </details>
+                <div id="service-copy-fields"{% if not copy_services %} style="display: none;"{% endif %}>
 					<p>
 						<label class="plan-field">
 							<span>Service to copy</span>
@@ -498,6 +506,8 @@
 			serviceRiteSelect.value = button.dataset.rite
 			templateToggle.checked = true
 			templateSelect.value = button.dataset.useTemplate
+            suggested.value='0'
+            fillSchedule()
 			serviceAddToggle.click()
 		})
 	})
@@ -536,17 +546,45 @@
 			if (!confirm('Delete this template? Existing services will be kept.')) event.preventDefault()
 		})
 	})
-	const selectDefaultTemplate = () => {
+	const suggested = document.querySelector('#template-suggested')
+    const schedules = {{ planning_previews|tojson }}
+    const schedule = document.querySelector('#new-schedule')
+    const summary = document.querySelector('#schedule-summary')
+    function showSchedule() {
+        const val = name => schedule.querySelector('[name="'+name+'"]').value
+        summary.textContent = [val('time') || 'Date only', val('zone'), val('location'), val('export_format') === 'docx' ? 'Word first' : 'PDF first'].filter(Boolean).join(' · ')
+    }
+    function fillSchedule() {
+        const key = templateToggle.checked ? (suggested.value === '1' ? 'suggested' : templateSelect.value) : 'blank'
+        const preset = schedules[serviceRiteSelect.value]?.[key]
+        if (!preset) return
+        schedule.querySelectorAll('[name]').forEach(input => {
+            input.value = preset.values[input.name] || ''
+            const label = schedule.querySelector('[data-source="'+input.name+'"]')
+            if (label) label.textContent = preset.sources[input.name] || ''
+        })
+        showSchedule()
+    }
+    schedule.addEventListener('input', event => {
+        const label = schedule.querySelector('[data-source="'+event.target.name+'"]')
+        if (label) label.textContent = 'This service'
+        showSchedule()
+    })
+    document.querySelector('#schedule-reset').addEventListener('click', fillSchedule)
+    templateSelect.addEventListener('change', () => {suggested.value='0'; fillSchedule()})
+    const selectDefaultTemplate = () => {
 		const preferred = Array.from(templateSelect.options).find(option =>
 			option.dataset.rite === serviceRiteSelect.value && option.dataset.default === '1')
 		if (preferred && !serviceCopyToggle.checked) {
-			templateSelect.value = preferred.value
+			suggested.value='1'
+            templateSelect.value = preferred.value
 			templateToggle.checked = true
 		} else if (templateToggle.checked) {
 			document.querySelector('input[name="mode"][value="defaults"]').checked = true
 		}
 	}
 	selectDefaultTemplate()
+    fillSchedule()
 	serviceRiteSelect.addEventListener('change', selectDefaultTemplate)
 	const updateServiceCopyMode = () => {
 		const matches = Array.from(templateSelect.options).filter(option => {
@@ -1758,6 +1796,7 @@
 			} else if (url.searchParams.get('mode') === 'copy' && serviceCopySelect.options.length) {
 				if (!filterCopyOptions()) serviceRiteSelect.value = serviceCopySelect.options[0].dataset.rite
 				serviceCopyToggle.checked = true
+                fillSchedule()
 			}
 			for (const key of ['add', 'date', 'mode']) url.searchParams.delete(key)
 			history.replaceState(history.state, '', url)
@@ -1780,11 +1819,11 @@
 	})
 
 	serviceAddModes.forEach((mode) => {
-		mode.addEventListener('change', updateServiceCopyMode)
+		mode.addEventListener('change', () => {suggested.value='0'; updateServiceCopyMode(); fillSchedule()})
 	})
 
 	if (serviceRiteSelect) {
-		serviceRiteSelect.addEventListener('change', updateServiceCopyMode)
+		serviceRiteSelect.addEventListener('change', () => {updateServiceCopyMode(); fillSchedule()})
 	}
 
 	if (serviceDateInput) {

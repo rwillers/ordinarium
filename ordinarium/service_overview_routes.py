@@ -6,6 +6,16 @@ from datetime import date
 from flask import current_app, flash, g, redirect, render_template, request, url_for
 
 from .auth_session import login_required
+from .planning_defaults import (
+    active_parish,
+    personal_settings,
+    preview_choices,
+    template_choices,
+    resolve_request_defaults,
+    template_settings,
+)
+from .planning_time import validate_schedule
+from zoneinfo import available_timezones
 from .db import get_database_gateway
 from .error_pages import render_error
 from .liturgical_calendar import resolve_observance, resolve_season
@@ -111,6 +121,17 @@ def register_service_overview_routes(bp):
             return render_error(
                 "A template with this name already exists for this rite.", 409
             )
+        config = template_configuration(source)
+        try:
+            prefs = template_settings(request.form)
+        except ValueError as exc:
+            return render_error(str(exc), 400)
+        if any(k.startswith("pco_") for k in prefs):
+            return render_error(
+                "Set Planning Center suggestions through template preferences.", 400
+            )
+        if prefs:
+            config["settings"] = prefs
         db.execute(
             "insert into service_templates (id,user_id,name,rite,configuration) values (?,?,?,?,?)",
             (
@@ -118,7 +139,7 @@ def register_service_overview_routes(bp):
                 owner,
                 name,
                 rite,
-                json.dumps(template_configuration(source)),
+                json.dumps(config),
             ),
         )
         return redirect(url_for("main.services", _anchor="templates"))
@@ -249,16 +270,20 @@ def register_service_overview_routes(bp):
                     "label": status_label,
                 }
 
+        choices = template_choices(db, g.user["id"])
+        parish = active_parish(db, g.user["id"])
         return render_template(
             "services.html",
             deleted_services=deleted_services(db, g.user["id"]),
             current_services=formatted_current_services,
             past_services=format_services(past_services),
             copy_services=format_services(copy_services),
-            service_templates=db.fetch_all(
-                "select id,name,rite,is_default from service_templates where user_id=? order by rite,name",
-                (g.user["id"],),
+            service_templates=choices,
+            parish=parish,
+            planning_previews=preview_choices(
+                choices, personal_settings(db, g.user["id"]), parish, rite_options
             ),
+            zones=sorted(available_timezones()),
             default_rite=user_settings["default_rite"],
             default_service_time=user_settings["default_service_time"],
             rite_options=rite_options,
@@ -286,18 +311,15 @@ def register_service_overview_routes(bp):
         add_mode = request.form.get("add_mode", "single")
         rite = request.form.get("rite") or user_settings["default_rite"]
 
-        source_copy = None
         fields = REUSABLE
-        if mode == "template":
-            template = db.fetch_one(
-                "select configuration from service_templates where id=? and user_id=? and rite=?",
-                (request.form.get("template_id"), g.user["id"], rite),
-            )
-            if not template:
-                return render_error("Template not found for this rite.", 404)
-            source_copy = json.loads(template["configuration"])
-        elif mode not in ("defaults", "copy"):
+        if mode not in ("defaults", "copy", "template"):
             return render_error("Invalid service mode.", 400)
+        try:
+            source_copy, metadata = resolve_request_defaults(
+                db, g.user["id"], rite, request.form
+            )
+        except ValueError as exc:
+            return render_error(str(exc), 404 if "not found" in str(exc) else 400)
 
         if mode == "copy":
             fields = request.form.getlist("fields") or (
@@ -325,6 +347,11 @@ def register_service_overview_routes(bp):
                 parsed_date = date.fromisoformat(raw_date)
             except ValueError:
                 return None, "Invalid service date."
+            schedule = dict(metadata)
+            try:
+                validate_schedule(raw_date, schedule)
+            except ValueError as exc:
+                return None, str(exc)
             observance = resolve_observance(parsed_date, handle)
             title = None
             observance_handle = None
@@ -334,6 +361,7 @@ def register_service_overview_routes(bp):
             return (
                 {
                     "service_date": raw_date,
+                    "planning_metadata": schedule,
                     "season": resolve_season(parsed_date),
                     "observance_handle": observance_handle,
                     "title": title or None,
@@ -506,9 +534,13 @@ def register_service_overview_routes(bp):
 
         db = get_database_gateway()
         if template_id is not None:
-            template = db.fetch_one(
-                "select name, configuration from service_templates where id=? and user_id=?",
-                (template_id, g.user["id"]),
+            template = next(
+                (
+                    item
+                    for item in template_choices(db, g.user["id"])
+                    if item["id"] == template_id
+                ),
+                None,
             )
             if not template:
                 return render_error("Template not found.", 404)

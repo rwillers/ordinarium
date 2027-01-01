@@ -26,7 +26,10 @@
 				<span>Default service time</span>
 				<input type="time" name="default_service_time" value="{{ settings_values.default_service_time }}" required>
 			</label></p>
-		</section>
+            <p><label class="auth-toggle"><input type="checkbox" name="inherit_time" value="1" {% if preferences.inherit_time %}checked{% endif %}>Use the parish time when available</label></p>
+            <p><label class="plan-field"><span>Personal time zone</span><input name="personal_zone" list="zone-list" placeholder="America/New_York" value="{{ preferences.zone or '' }}"></label></p>
+            <small>Your active parish zone takes priority. Without either zone, new services are date-only.</small>
+        </section>
 
 		<section class="integration-card">
 			<h3>Text choices</h3>
@@ -59,6 +62,8 @@
 	<div class="auth-actions">
 		<button class="plan-submit" type="submit" form="settings-form">Save settings</button>
 	</div>
+    {% include '_parish_settings.html' %}
+    {% include '_zone_list.html' %}
 </div>
 
 {% endblock %}

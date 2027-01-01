@@ -1,0 +1,36 @@
+<div class="plan-inline-fields">
+    <label class="plan-field">Service time
+        <input type="time" name="time" value="{{ values.time or '' }}">
+        <small data-source="time"></small>
+    </label>
+    <label class="plan-field">Time zone
+        <input name="zone" list="zone-list" placeholder="America/New_York" value="{{ values.zone or '' }}">
+        <small data-source="zone"></small>
+    </label>
+</div>
+<div class="plan-inline-fields">
+    <label class="plan-field">Location or label
+        <input name="location" maxlength="100" value="{{ values.location or '' }}">
+        <small data-source="location"></small>
+    </label>
+    <label class="plan-field">Show first in exports
+        <select name="export_format">
+            {% if editing_template %}<option value="">Use defaults</option>{% endif %}
+            <option value="pdf" {% if values.export_format=='pdf' %}selected{% endif %}>PDF</option>
+            <option value="docx" {% if values.export_format=='docx' %}selected{% endif %}>Word</option>
+        </select>
+        <small data-source="export_format"></small>
+    </label>
+</div>
+{% if not editing_template %}
+<details {% if values.fold is defined or error %}open{% endif %}>
+    <summary>When clocks go back</summary>
+    <label class="plan-field">If the time occurs twice
+        <select name="fold">
+            <option value="">Ask me to choose</option>
+            <option value="0" {% if values.fold|string=='0' %}selected{% endif %}>First occurrence</option>
+            <option value="1" {% if values.fold|string=='1' %}selected{% endif %}>Second occurrence</option>
+        </select>
+    </label>
+</details>
+{% endif %}

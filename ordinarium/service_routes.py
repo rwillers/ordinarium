@@ -1,3 +1,4 @@
+from .planning_routes import register_planning_routes
 from .planning_time import register_schedule_context
 from .service_history import register_history_routes
 from .service_custom_routes import register_service_custom_routes
@@ -9,6 +10,7 @@ from .service_template_routes import register_service_template_routes
 
 def register_service_routes(bp):
     register_schedule_context(bp)
+    register_planning_routes(bp)
     register_history_routes(bp)
     register_service_overview_routes(bp)
     register_service_template_routes(bp)

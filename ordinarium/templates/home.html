@@ -30,8 +30,9 @@
 				<a href="{{ url_for('main.service', service_id=service.id) }}">Edit</a>
 				<a href="{{ url_for('main.service_view', service_id=service.id) }}"{% if service.service_date == today.isoformat() %} class="button primary-action"{% endif %}>View liturgy</a>
 				{% call dropdown_menu(variant='icon', toggle_aria_label='Export ' ~ service.title, group='exports') %}
-					<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_export_pdf', service_id=service.id) }}">Export to PDF</a>
-					<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_export_docx', service_id=service.id) }}">Export to Word</a>
+					{% for ext in (['docx','pdf'] if service.export_format == 'docx' else ['pdf','docx']) %}
+                        <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_export_' ~ ext, service_id=service.id) }}">Export to {{ 'Word' if ext=='docx' else 'PDF' }}</a>
+                        {% endfor %}
 				{% endcall %}
 			</div>
 		</article>

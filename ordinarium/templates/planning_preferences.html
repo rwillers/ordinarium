@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block content %}
+<div id="page">
+    {% set editing_template = item is defined %}
+    <h2>{{ 'Template preferences' if editing_template else 'Schedule and export preferences' }}</h2>
+    {% if error %}<p class="plan-error" role="alert">{{ error }}</p>{% endif %}
+    <form class="plan-custom-form" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if editing_template %}
+        <strong>{{ item.name }} · {{ item.rite }}</strong>
+        <p>Leave a field blank to inherit its default. Select this template explicitly to use its time instead of your personal time.</p>
+        {% else %}
+        <strong>{{ service.title or 'Service' }} · {{ service.service_date or 'Undated' }}</strong>
+        <p>Leave time blank for a date-only service. Schedule changes here never change a Planning Center plan.</p>
+        <input type="hidden" name="revision" value="{{ service.revision }}">
+        {% endif %}
+        {% include '_schedule_fields.html' %}
+        {% include '_zone_list.html' %}
+        {% if editing_template and types %}
+        <h3>Planning Center suggestions</h3>
+        <p>These choices are checked against your connection before use. No plan will be created or linked.</p>
+        <label class="plan-field">Service type
+            <select name="pco_service_type_id" id="planning-type">
+                <option value="">No suggestion</option>
+                {% for row in types %}<option value="{{ row.id }}" {% if row.id|string==values.pco_service_type_id %}selected{% endif %}>{{ row.attributes.name }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="plan-field">Plan template
+            <select name="pco_plan_template_id" id="planning-template">
+                <option value="">No suggestion</option>
+                {% for row in plans %}<option value="{{ row.id }}" {% if row.id|string==values.pco_plan_template_id %}selected{% endif %}>{{ row.attributes.name }}</option>{% endfor %}
+            </select>
+        </label>
+        <small role="status" id="planning-status"></small>
+        <script>
+            const type = document.getElementById('planning-type')
+            const plan = document.getElementById('planning-template')
+            const statusNode = document.getElementById('planning-status')
+            type.addEventListener('change', async () => {
+                const id = type.value
+                plan.replaceChildren(new Option('No suggestion', ''))
+                statusNode.textContent = ''
+                if (!id) return
+                statusNode.textContent = 'Loading templates…'
+                try {
+                    const response = await fetch('?options=1&pco_service_type_id=' + encodeURIComponent(id))
+                    const rows = await response.json()
+                    if (type.value !== id) return
+                    rows.forEach(row => plan.add(new Option(row.name, row.id)))
+                    statusNode.textContent = rows.length ? '' : 'No templates available.'
+                } catch {
+                    if (type.value === id) statusNode.textContent = 'Could not load templates. Try again.'
+                }
+            })
+        </script>
+        {% endif %}
+        <div class="plan-custom-actions">
+            <a class="button" href="{{ url_for('main.services',_anchor='templates') if editing_template else url_for('main.service',service_id=service_id) }}">Cancel</a>
+            <button type="submit" class="plan-submit primary-action">Save changes</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
