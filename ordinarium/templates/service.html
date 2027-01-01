@@ -105,7 +105,9 @@
 		</div>
 	</div>
 	{% if pco_connected %}
-	<div class="share-modal" id="pco-modal" aria-hidden="true">
+	<div class="share-modal" id="pco-modal" aria-hidden="true"
+		data-suggested-type="{{ (planning_metadata or {}).get('pco_service_type_id') or '' }}"
+		data-suggested-template="{{ (planning_metadata or {}).get('pco_plan_template_id') or '' }}">
 		<div class="share-modal-backdrop" data-pco-close></div>
 		<div class="share-modal-card" role="dialog" aria-modal="true" aria-labelledby="pco-modal-title">
 			<h3 id="pco-modal-title">Planning Center</h3>
@@ -1126,6 +1128,7 @@
 			templateSelect.disabled = true
 			const selectedId = select.value
 			if (!selectedId) {
+				select.form.querySelector('[type="submit"]').disabled = false
 				if (status) {
 					status.textContent = 'Choose a service type to load templates.'
 				}
@@ -1134,17 +1137,21 @@
 			if (status) {
 				status.textContent = 'Loading templates...'
 			}
+			const create = select.form.querySelector('[type="submit"]')
+			create.disabled = true
 			try {
 				const response = await fetch(`/service/${serviceId}/pco/templates?service_type_id=${encodeURIComponent(selectedId)}`)
 				const payload = await response.json()
 				if (!response.ok || !payload.ok) {
 					throw new Error(payload.error || 'Unable to load templates.')
 				}
+				if (select.value !== selectedId) return
 				const templates = Array.isArray(payload.templates) ? payload.templates : []
+				const suggested = selectedId === pcoModal.dataset.suggestedType && pcoModal.dataset.suggestedTemplate
 				if (!templates.length) {
 					templateSelect.innerHTML = '<option value="">No template found</option>'
 					if (status) {
-						status.textContent = ''
+						status.textContent = suggested ? 'The saved template is unavailable.' : ''
 					}
 					return
 				}
@@ -1155,13 +1162,19 @@
 					option.textContent = template.name || 'Untitled template'
 					templateSelect.appendChild(option)
 				})
-				if (status) {
+				if (suggested) {
+					const available = templates.some(item => String(item.id) === suggested)
+					if (available) templateSelect.value = suggested
+					status.textContent = available ? 'Suggested by this service. Change or clear the template as needed.' : 'The saved template is unavailable. Choose another or continue without one.'
+				} else if (status) {
 					status.textContent = 'Optional: import teams, needed positions, and notes from a template.'
 				}
 			} catch (error) {
-				if (status) {
+				if (status && select.value === selectedId) {
 					status.textContent = error?.message || 'Unable to load templates.'
 				}
+			} finally {
+				if (select.value === selectedId) create.disabled = false
 			}
 		}
 		select.addEventListener('change', () => {
@@ -1174,12 +1187,15 @@
 			refreshButton.addEventListener('click', updatePlans)
 		}
 		const nonEmptyOptions = Array.from(select.options).filter((option) => option.value)
-		if (nonEmptyOptions.length === 1) {
-			select.value = nonEmptyOptions[0].value
+		const preferred = pcoModal.dataset.suggestedType
+		const suggestion = nonEmptyOptions.find(option => option.value === preferred)
+		if (suggestion || (!preferred && nonEmptyOptions.length === 1)) {
+			select.value = suggestion?.value || nonEmptyOptions[0].value
 			updateHidden()
 			updatePlans()
 			updateTemplates()
 		} else {
+			if (preferred) select.options[0].textContent = 'Saved service type unavailable. Choose another.'
 			updateHidden()
 		}
 	})
