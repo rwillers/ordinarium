@@ -7,7 +7,7 @@ Open Plan, choose a lesson and compare its appointed and shorter portions. Choos
 | Source policy | Pinned public-domain XML, all-or-nothing verse coverage, 200-verse limit and mocked Crossway failures. No live Crossway calls or credentials. |
 | [Reading choices](screenshots/reading-picker-mobile.png) | Save, reload, copy and undo, long and short Zechariah, procession Gospel and additional Vigil pairs. Check repeated saves and keyboard focus. |
 | [Rendering](screenshots/reading-output.png) | Compared Psalm 23 and John 3:16 in the owner page, anonymous share, PDF and Word. Tested partial passages, Roman numeral book names and customized text. |
-| [Occasional Prayers](screenshots/occasional-prayers.png) | Checked import, search, attribution, preview, substitution, cancel, retry and insertion. [Catalog scope](occasional-prayers.md) includes ten editable US 1928 prayers. The 2019 and David Taylor entries are links. |
+| [Occasional Prayers](screenshots/occasional-prayers.png) | Checked import, search, attribution, preview, substitution, cancel, retry and insertion. [Catalog scope](occasional-prayers.md) covers all 2,992 entries in 19 collections. Verified every source link against a fresh companion build and tested insertion from ACNA 2019, David Taylor and Other prayers. |
 | [Edit liturgy](screenshots/edit-liturgy.png) | Checked owner access, repeated headings, failed saves, conflicts, undo, focus after omission and stable prefaces. |
 | [Guidance](screenshots/rubric-guide.png) | Checked both rites and confirmed planner guidance stays out of worship outputs. |
 | [Review service](screenshots/review-service.png) | Checked direct downloads, live link corrections, queued creation, stale confirmations and one-download reference fallback. |

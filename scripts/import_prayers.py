@@ -1,83 +1,135 @@
 """Build the local Occasional Prayers catalog. See docs/occasional-prayers.md."""
 
 import argparse
-from hashlib import sha256
+import ast
+from collections import Counter
 import json
 from pathlib import Path
 import re
 import subprocess
+import tarfile
 
 REVISION = "e5879685d92c2c1515f5e8fcc7a9d8e899622d87"
 OUTPUT = (
     Path(__file__).resolve().parents[1] / "ordinarium/static/occasional-prayers.json"
 )
-COLLECTIONS = {
-    "tec1928": "The Episcopal Church (US), Book of Common Prayer (1928)",
-    "acna2019": "Anglican Church in North America, Book of Common Prayer (2019)",
-    "davidtaylor": "Prayers for the Pilgrimage",
-}
-# Pin each reviewed file including metadata, not just the edition.
-APPROVED = {
-    "tec1928/6.md": "4cbb125ef7cb6a90d17bb0e9fca4cb28dddf1cff695651ae54eaede1be5686fd",
-    "tec1928/15.md": "4a6b14601a63528887c526f0f7a179b117d8691bdec36410ca67b6cc4f311669",
-    "tec1928/23.md": "00c1274cad9cc39b57d2c77dd15a4ea5c0ab07acd599d6dd846624461efced9d",
-    "tec1928/25.md": "c6c5bfcb82cf8f1228c7106eea79bdbcecb2854cc4526a9ff9ac2f7ac656fcb6",
-    "tec1928/27.md": "938bf3acd29b0f4f4d812270e3548012ecfb0dd42d9b20d787d6e5ed2c58f4ed",
-    "tec1928/28.md": "17beb44a24356aefb0c23bf82acbac57538a0187f6520a6f7062728b31f11bc5",
-    "tec1928/32.md": "ee142acefdfe76b323196fd2cbd2b52179bd1eaa5106405fbe2435885cfdcd9d",
-    "tec1928/33.md": "b038e60cdf6a2470fe653e353cd91ce572e1743b75b9b58f65fb53359717236b",
-    "tec1928/34.md": "ec46c514f85970f46b1cd53e73d32b933bf1c35b3ab9882bc6d37864ca26e906",
-    "tec1928/44.md": "b56d3cbe73bdc5e4cb479b11beca4c6c346ced532ba172e2f9d616e49b36379f",
+# Count the pinned source pages, excluding section indexes and topic pages.
+COUNTS = {
+    "acna2019": 167,
+    "acna2019collects": 132,
+    "coe1559": 28,
+    "coe1662": 19,
+    "coi2004": 39,
+    "davidtaylor": 10,
+    "other": 12,
+    "parish-devotional": 248,
+    "parish-intercessory": 423,
+    "parish-occasions": 265,
+    "parish-sacraments": 122,
+    "parish-supplementary": 99,
+    "parish-year": 641,
+    "potec": 148,
+    "tec1928": 53,
+    "tec1928collects": 107,
+    "tec1979": 163,
+    "tec1979collects-contemporary": 158,
+    "tec1979collects-traditional": 158,
 }
 
 
-def entry(path, raw):
-    collection, number = path[:-3].split("/")
-    if collection not in COLLECTIONS or not number.isdecimal():
-        raise ValueError(f"Unknown prayer: {path}")
-    # These pinned files use simple, single-line metadata and one topic.
+def metadata(raw):
+    # At this revision fields use single-line scalars and simple tag lists.
     header, body = raw.decode("utf-8").removeprefix("---\n").split("\n---\n", 1)
-    fields = dict(line.split(": ", 1) for line in header.splitlines() if ": " in line)
-    if fields["layout"] != "page":
+    fields = {}
+    for line in header.splitlines():
+        if line.startswith(" ") or ": " not in line:
+            continue
+        key, value = line.split(": ", 1)
+        if value.startswith('"'):
+            value = json.loads(value)
+        elif value.startswith("'") and value.endswith("'"):
+            value = value[1:-1].replace("''", "'")
+        fields[key] = value
+    return fields, body.strip()
+
+
+def entry(path, raw, collections):
+    collection = path.split("/")[0]
+    if collection not in COUNTS or not re.fullmatch(r"[a-z0-9-]+/[a-z0-9-]+\.md", path):
+        raise ValueError(f"Unknown prayer: {path}")
+    fields, body = metadata(raw)
+    if fields["layout"] != "page" or not body:
         raise ValueError(f"Not a prayer: {path}")
-    item = {
+    tags = fields["tags"]
+    topics = (
+        ast.literal_eval(tags) if tags[1:2] in ('"', "'") else tags[1:-1].split(", ")
+    )
+    if "collection_heading" in fields:
+        topics.append(fields["collection_heading"])
+    source = collections[collection]
+    if collection.startswith("parish-"):
+        source += " (1967), edited by Frank Colquhoun"
+    if collection == "potec":
+        source += " (1953), edited by J. Manning Potts"
+    if collection.startswith("tec1979collects-"):
+        source += ", transcribed by BCP Online"
+    if collection == "davidtaylor":
+        source = "Prayers for the Pilgrimage"
+    return {
         "title": fields["title"],
+        "collection": collection,
         "author": fields.get(
             "attribution", "W. David O. Taylor" if collection == "davidtaylor" else ""
         ),
-        "source": COLLECTIONS[collection],
-        "topic": fields["tags"].strip("[]'"),
+        "source": source,
+        "topic": " · ".join(dict.fromkeys(topics)),
         "url": "https://occasionalprayers.com/" + path[:-3] + ".html",
+        "text": re.sub(r"<br>\n?", "  \n", body),
     }
-    if path in APPROVED:
-        if sha256(raw).hexdigest() != APPROVED[path]:
-            raise ValueError(f"Source changed. Recheck the text and rights for {path}.")
-        item["text"] = body.strip()
-    return item
 
 
 def build(repo):
-    def git(*args):
-        return subprocess.check_output(["git", "-C", str(repo), *args])
-
-    paths = (
-        git("ls-tree", "-r", "--name-only", REVISION, "--", *COLLECTIONS)
-        .decode()
-        .splitlines()
-    )
-    selected = [
-        path
-        for path in paths
-        if path in APPROVED
-        or re.fullmatch(r"(?:acna2019|davidtaylor)/[0-9]+\.md", path)
-    ]
-    if APPROVED.keys() - set(selected):
-        raise ValueError("Missing approved prayers.")
-    items = [entry(path, git("show", f"{REVISION}:{path}")) for path in selected]
-    items.sort(
-        key=lambda row: ("text" not in row, row["title"].casefold(), row["source"])
-    )
-    return {"revision": REVISION, "items": items}
+    # Read the committed tree without checking it out or extracting files.
+    files = {}
+    with subprocess.Popen(
+        ["git", "-C", str(repo), "archive", REVISION, "--", *COUNTS],
+        stdout=subprocess.PIPE,
+    ) as proc:
+        with tarfile.open(fileobj=proc.stdout, mode="r|") as archive:
+            for member in archive:
+                if member.isfile() and member.name.endswith(".md"):
+                    files[member.name] = archive.extractfile(member).read()
+    if proc.returncode:
+        raise ValueError("Unable to read the pinned Occasional Prayers revision.")
+    collections = {
+        key: metadata(files.pop(f"{key}/index.md"))[0]["title"] for key in COUNTS
+    }
+    items = [entry(path, raw, collections) for path, raw in files.items()]
+    if Counter(i["collection"] for i in items) != COUNTS:
+        raise ValueError("Recheck the collection inventory before publishing.")
+    items.sort(key=lambda row: (row["title"].casefold(), row["source"], row["url"]))
+    labels = {
+        "acna2019": "ACNA 2019 prayers",
+        "acna2019collects": "ACNA 2019 collects",
+        "coe1559": "Church of England 1559",
+        "coe1662": "Church of England 1662",
+        "coi2004": "Church of Ireland 2004",
+        "davidtaylor": "W. David O. Taylor",
+        "other": "Other prayers",
+        "parish-year": "Parish I · Church year",
+        "parish-occasions": "Parish II · Occasions",
+        "parish-sacraments": "Parish III · Sacraments",
+        "parish-intercessory": "Parish IV · Intercessions",
+        "parish-devotional": "Parish V · Devotions",
+        "parish-supplementary": "Parish VI · Supplement",
+        "potec": "Prayers of the Early Church",
+        "tec1928": "US 1928 prayers",
+        "tec1928collects": "US 1928 collects",
+        "tec1979": "US 1979 prayers",
+        "tec1979collects-traditional": "US 1979 collects · Traditional",
+        "tec1979collects-contemporary": "US 1979 collects · Contemporary",
+    }
+    return {"revision": REVISION, "collections": labels, "items": items}
 
 
 if __name__ == "__main__":

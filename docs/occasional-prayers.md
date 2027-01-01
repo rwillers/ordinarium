@@ -1,25 +1,34 @@
 # Occasional Prayers
 
-In Plan, choose where to add a custom element, then open **Find a prayer from Occasional Prayers**. Search by title, topic or author. The search also checks the words of editable prayers. Read the edition label before choosing. **Use this prayer** puts a copy and its source in the editor. You can edit it before saving a new element. Changes to an existing element save automatically. Replacing an existing draft requires confirmation. A later catalog update leaves saved services unchanged.
+In Plan, add a custom element where the prayer should appear. Open **Find a prayer from Occasional Prayers**. Choose a collection or search across all 2,992 entries by title, author, topic or wording. Search runs locally. The catalog loads only when you open the picker. Following a source link opens the companion site in a new tab.
 
-## Edition and reuse audit
+Choose a result to check the full text, edition and credit. **Use this prayer** puts a copy with its source link in the editor. Save a new element when you are ready. Changes to an existing element save automatically. Replacing a draft requires confirmation. Later changes to the catalog leave saved services unchanged.
 
-The catalog comes from [Occasional Prayers](https://github.com/rwillers/occasional_prayers/tree/e5879685d92c2c1515f5e8fcc7a9d8e899622d87) at commit `e5879685d92c2c1515f5e8fcc7a9d8e899622d87`. The companion site’s Markdown is the transcription source. No names or searches go to that site. Opening a source link visits the site in a new tab.
+## Catalog coverage
 
-| Collection | Included | Reuse basis |
-| --- | --- | --- |
-| The Episcopal Church, US Book of Common Prayer, 1928 | 10 editable prayers, listed below | Historical US publication. The maximum 95-year US copyright term has elapsed for the 1928 text. See [US Copyright Office Circular 15A](https://www.copyright.gov/circs/circ15a.pdf). This assessment covers the original wording, not modern commentary or adaptations. |
-| Anglican Church in North America, Book of Common Prayer, 2019 | 167 titles and source links | No separate grant for editable copies and redistribution was verified. No prayer body is included. |
-| W. David O. Taylor | 10 titles and source links | The companion site notes permission for its collection. No permission to reproduce it in Ordinarium was verified. |
+The catalog uses the Markdown at [Occasional Prayers revision e5879685](https://github.com/rwillers/occasional_prayers/tree/e5879685d92c2c1515f5e8fcc7a9d8e899622d87). The project owner authorized exposing the full companion collection in this integration. Keep the original wording and attribution. Check any separate permission needed for adaptations or redistribution, particularly for modern texts. The companion site notes permission for the David Taylor collection. This integration makes no additional licensing claim.
 
-The selected [1928 entries](https://occasionalprayers.com/tec1928/index.html) cover the Church (6), rain (15), schools (23), children (25), Christian service (27), social justice (28), a sick person (32), a sick child (33), a person under affliction (34), and thanksgiving for the harvest (44). These historical texts permit local storage, search, adaptation, sharing, printing, export and offline copies in the US. The source credit remains part of the editable text. The picker expands the optional name in 32 and changes only the marked personal pronouns in 32–34. It preserves the emphasized Amen. Other editions are never substituted automatically.
+| Collection | Entries |
+| --- | ---: |
+| ACNA 2019 prayers and collects | 167 + 132 |
+| Church of England 1559 and 1662 | 28 + 19 |
+| Church of Ireland 2004 | 39 |
+| W. David O. Taylor | 10 |
+| Other prayers | 12 |
+| Parish Prayers, parts I through VI | 641 + 265 + 122 + 423 + 248 + 99 |
+| Prayers of the Early Church | 148 |
+| US 1928 prayers and collects | 53 + 107 |
+| US 1979 prayers and contemporary and traditional collects | 163 + 158 + 158 |
+| **Total across 19 collections** | **2,992** |
+
+The picker preserves each entry’s title, body, author or attribution where supplied, collection and source link. Credits for *Parish Prayers* expand the source’s trailing asterisk to “adapted or abbreviated”. The picker offers substitutions only for marked names and pronouns. It keeps repeated names together in the Vigil, permits separate names for two people, and does not add an Amen. Source line breaks become Markdown hard breaks.
 
 ## Refreshing the catalog
 
-Run the following from the Ordinarium repository with a checkout of the companion site beside it.
+With the companion checkout beside Ordinarium, verify the pinned catalog from this repository.
 
 ```sh
 python scripts/import_prayers.py ../occasional_prayers --check
 ```
 
-To refresh, review the upstream changes and update the pinned revision in `scripts/import_prayers.py`. The script reads the committed files at that revision. A changed editable file stops the import. Recheck each source, publication date, permission for all uses, wording, author and personalization markers before changing its SHA-256 entry in `APPROVED`. Keep other prayers as links. Run the command without `--check` to regenerate the static catalog. Inspect the diff and run `tests/test_prayers.py` and the opt-in Playwright test `tests/browser_prayers.py`.
+For a new edition review the source changes, permissions, collection inventory, credits and personalization markers. Update the revision, collection counts and labels in `scripts/import_prayers.py`. Run the command without `--check` to regenerate the catalog from the committed tree. Inspect the diff and run `tests/test_prayers.py` and the opt-in Chromium test `tests/browser_prayers.py`. Verify the links against a fresh Pelican build of the pinned revision.

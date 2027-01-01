@@ -44,7 +44,8 @@
 	function prayerResult(root, item) {
 		const row = document.createElement('details')
 		const summary = document.createElement('summary')
-		const credit = [item.author, item.source].filter(Boolean).join(' · ')
+		const author = item.collection.startsWith('parish-') ? item.author.replace(/\*$/, ' (adapted or abbreviated)') : item.author
+		const credit = [author, item.source].filter(Boolean).join(' · ')
 		const source = element('a', 'Read on Occasional Prayers')
 		source.href = item.url
 		source.setAttribute('aria-label', 'Read ' + item.title + ' on Occasional Prayers (opens in a new tab)')
@@ -52,48 +53,63 @@
 		source.rel = 'noopener noreferrer'
 		summary.append(element('span', item.title, 'library-title'),
 			element('small', credit, 'library-origin'),
-			element('small', item.text ? 'Editable copy' : 'Link only', 'prayer-access'))
+			element('small', item.topic, 'prayer-access'))
 		row.append(summary)
 		const actions = element('div', '', 'library-tools')
-		if (item.text) {
-			const choices = element('div', '', 'library-tools')
+		const choices = element('div', '', 'library-tools')
+		// Alternate singular and plural forms belong together in the editable copy.
+		const alternatives = item.text.includes('or *N.*, or *N.* and *N.*')
+		const slots = alternatives ? [] : item.text.match(/\*N\.\*/g) || []
+		// The Vigil's repeated responses all refer to the same person.
+		const repeatedName = item.url.endsWith('/tec1979/105.html')
+		const names = slots.slice(0, repeatedName ? 1 : slots.length).map((_, index) => {
 			const name = document.createElement('input')
-			const pronouns = document.createElement('select')
-			if (item.text.includes('*N.*')) {
-				const label = element('label', 'Name (optional)')
-				name.maxLength = 80
-				name.autocomplete = 'off'
-				label.append(name)
-				choices.append(label)
-			}
-			if (/\*(he|him|his)\*/.test(item.text)) {
-				const label = element('label', 'Pronouns')
-				pronouns.add(new Option('He / him', 'he'))
-				pronouns.add(new Option('She / her', 'she'))
-				label.append(pronouns)
-				choices.append(label)
-			}
-			const preview = element('p')
-			const use = element('button', 'Use this prayer', 'plan-submit primary-action')
-			use.type = 'button'
-			let body
-			function refresh() {
-				const forms = {he: 'she', him: 'her', his: 'her'}
-				const person = name.value.trim()
-				body = item.text.replace(/\*(he|him|his)\*/g, (_, word) => pronouns.value === 'she' ? forms[word] : word)
-					.replace(' \\[*N.*\\]', () => person ? ' ' + person : '')
-				preview.replaceChildren(body.replace(/\*\*Amen\.\*\*$/, ''), element('strong', 'Amen.'))
-			}
-			choices.addEventListener('input', refresh)
-			refresh()
-			use.addEventListener('click', () => {
-				const attribution = credit + ' · [Occasional Prayers](' + item.url + ')'
-				choose(root, {title: item.title, text: body + '\n\n' + attribution})
-			})
-			if (choices.childElementCount) row.append(choices)
-			row.append(preview)
-			actions.append(use)
+			const label = element('label', (slots.length > 1 && !repeatedName ? 'Name ' + (index + 1) : 'Name') + ' (optional)')
+			name.maxLength = 80
+			name.autocomplete = 'off'
+			label.append(name)
+			choices.append(label)
+			return name
+		})
+		const pronouns = document.createElement('select')
+		if (/\*(he|him|his|himself|brother|son)\*/.test(item.text)) {
+			const label = element('label', 'Pronouns')
+			pronouns.add(new Option('He / him', 'he'))
+			pronouns.add(new Option('She / her', 'she'))
+			label.append(pronouns)
+			choices.append(label)
 		}
+		const preview = element('p')
+		const use = element('button', 'Use this prayer', 'plan-submit primary-action')
+		use.type = 'button'
+		let body
+		function refresh() {
+			const forms = {he: 'she', him: 'her', his: 'her', himself: 'herself', brother: 'sister', son: 'daughter'}
+			let index = 0
+			body = item.text.replace(/\*(he|him|his|himself|brother|son)\*/g, (_, word) => pronouns.value === 'she' ? forms[word] : word)
+				.replace(/ \\\[(and )?\*N\.\*\\\]|\*N\.\*/g, (marker, prefix) => {
+					if (alternatives) return marker
+					const person = names[repeatedName ? 0 : index++].value.trim()
+					if (marker === '*N.*') return person || marker
+					return person ? ' ' + (prefix || '') + person : ''
+				})
+			// Show only source emphasis. Never interpret a prayer or name as HTML.
+			preview.replaceChildren()
+			for (const part of body.replace(/\\([\[\]])/g, '$1').split(/(\*\*[^\n]*?\*\*|\*[^*\n]+\*)/g)) {
+				if (part.startsWith('**') && part.endsWith('**')) preview.append(element('strong', part.slice(2,-2)))
+				else if (part.startsWith('*') && part.endsWith('*')) preview.append(element('em', part.slice(1,-1)))
+				else preview.append(part)
+			}
+		}
+		choices.addEventListener('input', refresh)
+		refresh()
+		use.addEventListener('click', () => {
+			const attribution = credit + ' · [Occasional Prayers](' + item.url + ')'
+			choose(root, {title: item.title, text: body + '\n\n' + attribution})
+		})
+		if (choices.childElementCount) row.append(choices)
+		row.append(preview)
+		actions.append(use)
 		actions.append(source)
 		row.append(actions)
 		return row
@@ -112,8 +128,8 @@
 			if (!catalog || !root.open) return
 			const terms = normalize(query.value).trim().split(/\s+/)
 			const results = catalog.filter(item => {
-				if (scope.value === 'copy' && !item.text || scope.value === 'link' && item.text) return false
-				const text = normalize([item.title, item.author, item.topic, item.source, item.text].join(' '))
+				if (scope.value !== 'all' && scope.value !== item.collection) return false
+				const text = item.search
 				return terms.every(term => text.includes(term))
 			})
 			if (!append) {
@@ -121,9 +137,9 @@
 				list.scrollTop = 0
 			}
 			const offset = list.childElementCount
-			for (const item of results.slice(offset, offset + 5)) list.append(prayerResult(root, item))
+			for (const item of results.slice(offset, offset + 12)) list.append(prayerResult(root, item))
 			more.hidden = list.childElementCount >= results.length
-			status.textContent = results.length ? results.length + (results.length === 1 ? ' prayer found' : ' prayers found') :
+			status.textContent = results.length ? results.length.toLocaleString('en-US') + (results.length === 1 ? ' prayer found' : ' prayers found') :
 				'No matching prayers. Try a different word or show all prayers.'
 			if (append) list.children[offset]?.querySelector('summary').focus()
 		}
@@ -131,6 +147,8 @@
 			if (!root.open || loading) return
 			if (catalog) return search()
 			loading = true
+			const retrying = document.activeElement === retry
+			if (retrying) query.focus()
 			retry.hidden = true
 			status.textContent = 'Loading prayers…'
 			try {
@@ -138,12 +156,19 @@
 				if (!response.ok) throw new Error()
 				const data = await response.json()
 				if (!Array.isArray(data.items) || !data.items.length) throw new Error()
-				catalog = data.items
+				catalog = data.items.map(item => ({
+					...item,
+					search: normalize([item.title, item.author, item.topic, item.source, data.collections[item.collection], item.text].join(' '))
+				}))
+				for (const [key, label] of Object.entries(data.collections)) {
+					scope.add(new Option(label, key))
+				}
 				search()
 			} catch {
 				catalog = undefined
 				status.textContent = 'Could not load Occasional Prayers. Your own text is still here.'
 				retry.hidden = false
+				if (retrying && document.activeElement === query && root.open) retry.focus()
 			} finally {
 				loading = false
 			}

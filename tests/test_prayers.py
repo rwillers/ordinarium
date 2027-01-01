@@ -1,43 +1,48 @@
 import json
+from collections import Counter
 import re
 from io import BytesIO
 from zipfile import ZipFile
 
 import pytest
 
-from scripts.import_prayers import APPROVED, OUTPUT, REVISION, entry
+from scripts.import_prayers import COUNTS, OUTPUT, REVISION, entry
 
 
-def test_edition_and_individual_clearance():
+def test_complete_edition_and_source_metadata():
     catalog = json.loads(OUTPUT.read_text())
     assert catalog["revision"] == REVISION
     items = catalog["items"]
-    assert len({item["url"] for item in items}) == len(items) == 187
-    included = set()
+    assert len({item["url"] for item in items}) == len(items) == 2992
+    assert len(catalog["collections"]) == 19
+    assert Counter(item["collection"] for item in items) == COUNTS
+    indexed = {}
     for item in items:
-        assert item["title"] and item["source"] and item["topic"]
+        assert item["title"] and item["source"] and item["text"].strip()
+        assert "<br>" not in item["text"]
         match = re.fullmatch(
-            r"https://occasionalprayers\.com/((?:tec1928|acna2019|davidtaylor)/\d+)\.html",
+            r"https://occasionalprayers\.com/([a-z0-9-]+)/([a-z0-9-]+)\.html",
             item["url"],
         )
-        key = match[1] + ".md"
-        if "text" in item:
-            included.add(key)
-            assert item["text"].endswith("**Amen.**")
-            assert key.startswith("tec1928/")
-        else:
-            assert key.startswith(("acna2019/", "davidtaylor/"))
-    assert included == set(APPROVED)
+        assert match[1] == item["collection"]
+        indexed[match[1] + "/" + match[2]] = item
+    assert indexed["other/altar-prayer"]["author"] == "Ryan Willers"
+    assert indexed["davidtaylor/12"]["author"] == "W. David O. Taylor"
+    assert indexed["acna2019/109"]["author"] == "Lancelot Andrewes"
+    assert indexed["acna2019/109"]["text"].endswith("**Amen.**")
+    assert indexed["parish-sacraments/960"]["text"].endswith("our Lord.")
+    assert "*N.* and *N.*" in indexed["parish-sacraments/960"]["text"]
+    assert "  \n" in indexed["other/donne-bring-us"]["text"]
+    assert "Adapted" in indexed["potec/11"]["text"]
+    assert any(item["author"].endswith("*") for item in items)
+    assert indexed["tec1928collects/1"]["title"] == "The First Sunday in Advent"
 
 
-def test_unapproved_body_never_in_catalog_even_after_a_source_change():
-    source = b"---\ntitle: Prayer\nlayout: page\ntags: [Worship]\n---\nPrivate text"
-    for key in ("acna2019/1.md", "davidtaylor/12.md", "tec1928/999.md"):
-        item = entry(key, source)
-        assert "Private text" not in json.dumps(item)
-        assert "text" not in item
-    with pytest.raises(ValueError, match="Source changed"):
-        entry("tec1928/32.md", source)
+def test_unlisted_collections_and_non_prayer_files_are_rejected():
+    with pytest.raises(ValueError, match="Unknown prayer"):
+        entry("private/1.md", b"", {})
+    with pytest.raises(ValueError, match="Not a prayer"):
+        entry("tec1928/index.md", b"---\nlayout: index\n---\n", {})
 
 
 def test_saved_copy_renders_independently_of_catalog(
