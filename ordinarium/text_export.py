@@ -178,7 +178,9 @@ body {
 """
 
 
-def build_text_export_context(service_id, saved_service, saved_data, user_id=None):
+def build_text_export_context(
+    service_id, saved_service, saved_data, user_id=None, *, destination="word"
+):
     payload = build_rendered_ordinaries(
         service_id,
         saved_service,
@@ -186,6 +188,7 @@ def build_text_export_context(service_id, saved_service, saved_data, user_id=Non
         user_id=user_id,
         include_metadata=True,
         link_lesson_references=False,
+        reading_destination=destination,
     )
     if not payload:
         return None

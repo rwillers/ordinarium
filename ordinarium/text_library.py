@@ -82,6 +82,7 @@ def _choices(owner, source, overrides):
         data,
         user_id=owner,
         link_lesson_references=False,
+        reading_destination="search",
         overrides_by_text_id=overrides,
         stable_choices=True,
         selected_fragments=parts,

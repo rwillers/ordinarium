@@ -89,6 +89,7 @@ def _render(side, overrides, context=None):
         data,
         user_id=owner,
         link_lesson_references=False,
+        reading_destination="comparison",
         overrides_by_text_id=overrides,
         stable_choices=True,
         prepared_items=rows,

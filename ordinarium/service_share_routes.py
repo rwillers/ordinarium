@@ -602,6 +602,7 @@ def register_service_share_routes(bp):
                 "owner_user_id": g.user["id"],
             },
             user_id=g.user["id"],
+            reading_destination="preview",
             overrides_by_text_id=overrides_by_text_id,
         )
         if not rendered_ordinaries:

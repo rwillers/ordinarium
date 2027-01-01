@@ -71,7 +71,7 @@ def _load_service_plan(service_id, user_id):
           services.offertory_sentence_id,
           services.proper_overrides,
           services.service_option_values,
-          users.greeting_response_form as owner_greeting_response_form
+          users.default_bible_translation as owner_translation, users.greeting_response_form as owner_greeting_response_form
         from services
         left join users on users.id=services.user_id
         where services.id=? and services.user_id=?
@@ -83,6 +83,7 @@ def _load_service_plan(service_id, user_id):
         return None, []
     saved_data = {
         "owner_user_id": saved["user_id"],
+        "default_bible_translation": saved["owner_translation"],
         "observance_handle": saved["observance_handle"],
         "lesson_overrides": parse_json_object(saved["lesson_overrides"]),
         "offertory_sentence_id": saved["offertory_sentence_id"],
@@ -96,6 +97,7 @@ def _load_service_plan(service_id, user_id):
         saved_data,
         user_id=user_id,
         link_lesson_references=False,
+        reading_destination="pco",
         stable_choices=True,
     )
     return saved, ordinaries or []

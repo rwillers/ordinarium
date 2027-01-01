@@ -82,7 +82,11 @@ def _sample_service():
 def _export_service(extension, service_id, saved_service, saved_data, user_id=None):
     try:
         context = build_text_export_context(
-            service_id, saved_service, saved_data, user_id=user_id
+            service_id,
+            saved_service,
+            saved_data,
+            user_id=user_id,
+            destination="pdf" if extension == "pdf" else "word",
         )
         if not context:
             return render_error("Service ID required to generate text.", 400)
