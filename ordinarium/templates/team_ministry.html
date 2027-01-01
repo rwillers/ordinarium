@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/ministry.css') }}">
+<div class="ministry-panel" id="instructions" data-access="{{ stamp }}">
+<nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → {% if coordinator %}<a href="{{ url_for('main.team_plan',service_id=service_id) }}">{{ parish }}</a>{% else %}{{ parish }}{% endif %} → {{ ministries[ministry] }} view</nav>
+{% if coordinator or notes %}
+<h2>Private instructions</h2>
+<p>Only the writer and the person named can see these notes. They stay out of print and downloads.</p>
+{% for note in notes %}
+<div class="ministry-row">
+<div><strong>{{ titles.get(note.occurrence_key,'Section removed or disabled') }} · {{ note.position }}</strong><p class="ministry-body">{{ note.body }}</p></div>
+{% if coordinator and note.author_id==g.user.id %}
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="note" value="{{ note.id }}"><button class="plan-submit" name="action" value="delete">Delete note</button></form>
+{% endif %}
+</div>
+{% endfor %}
+{% if roles %}
+<details><summary>Add a private note</summary>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="ministry-fields">
+<label>For<select required name="assignment">{% for item in roles %}<option value="{{ item.id }}">{{ item.name }} · {{ item.position }}</option>{% endfor %}</select></label>
+<label>Section<select required name="section">{% for key,title in titles.items() %}<option value="{{ key }}">{{ loop.index }}. {{ title }}</option>{% endfor %}</select></label>
+</div>
+<label>Instructions<textarea required name="body" maxlength="2000" rows="3"></textarea></label>
+<button class="plan-submit primary-action" name="action" value="add">Save private note</button>
+</form></details>
+{% elif coordinator %}<p>Wait for a participant to accept before adding a note.</p>{% endif %}
+{% endif %}
+</div>
+<div id="text">
+<div class="reading-tools" role="group" aria-label="Text size" hidden>
+<button type="button" aria-label="Decrease text size">A−</button><button type="button">Reset</button><button type="button" aria-label="Increase text size">A+</button>
+</div>
+{% include '_liturgy.html' %}
+</div>
+<script src="{{ url_for('static',filename='scripts/reading-size.js') }}"></script>
+<script src="{{ url_for('static',filename='scripts/ministry.js') }}"></script>
+{% endblock %}
