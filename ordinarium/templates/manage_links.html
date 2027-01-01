@@ -18,7 +18,7 @@
 {% set failed = error and request.form.generation == link.generation|string and request.form.token == link.share_uuid and request.form.id == link.id and request.form.action == 'update' %}
 <article id="link-{{ link.id }}" tabindex="-1">
 <h2>{{ link.label or ('Fixed version' if link.edition_id else 'Live link') }}</h2>
-<p>{{ 'Fixed version' if link.edition_id else 'Live · follows edits' }} · Created {{ publication_time(link.created_at,zone) }}</p>
+<p>{{ 'Fixed version' if link.edition_id else 'Live · follows edits' }}{% if link.edition_id %} · {{ audiences[link.audience] }}{% endif %} · Created {{ publication_time(link.created_at,zone) }}</p>
 <p>{{ 'Password required' if link.protected else 'Anyone with the link' }}{% if link.expires_at %} · {{ 'Expired' if link.expired else 'Expires' }} {{ publication_time(link.expires_at,zone) }}{% else %} · No expiry{% endif %}</p>
 {% if not link.expired %}
 {% set url=url_for('main.shared_text',share_uuid=link.share_uuid,_external=True) %}

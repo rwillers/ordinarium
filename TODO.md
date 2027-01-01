@@ -55,18 +55,20 @@ See the [planning workflows and regression coverage](docs/phase2-verification.md
 
 ## Phase 4 — Prepare for worship and distribution
 
+[Phase 4 checks and remaining device tests](docs/phase4-verification.md)
+
 ### Celebrant mode
 
-- [ ] Provide a read-only, full-screen worship view with section navigation, remembered reading position, and optional screen wake lock.
-- [ ] Extend text-size controls with line spacing, margins, dark and warm backgrounds, and optional rubrics and celebrant instructions.
+- [x] Provide a read-only, full-screen worship view with section navigation, remembered reading position, and optional screen wake lock.
+- [x] Extend text-size controls with line spacing, margins, dark and warm backgrounds, and optional rubrics and celebrant instructions.
 - [ ] Download a service for offline use, show the saved version and last update, and identify unavailable content. Verify that a tablet can reopen the service without a connection.
 
 ### Sharing and exports
 
-- [ ] Keep live links that follow edits and add published links tied to a chosen version. Show recipients when the version was last updated.
-- [ ] Allow link revocation, regeneration, optional expiration and passwords, and QR codes for congregational access.
-- [ ] Save PDF and Word preferences for parish branding, page size, typography, page breaks, headers, and footers.
-- [ ] Generate multiple editions from the same service.
+- [x] Keep live links that follow edits and add published links tied to a chosen version. Show recipients when the version was last updated.
+- [x] Allow link revocation, regeneration, optional expiration and passwords, and QR codes for congregational access.
+- [x] Save PDF and Word preferences for parish branding, page size, typography, page breaks, headers, and footers.
+- [x] Generate multiple editions from the same service.
   - **Celebrant** includes full text, readings, rubrics, and instructions.
   - **Congregational bulletin** includes responses, hymns, readings, and selected prayers.
   - **Order of service** gives an outline with references.

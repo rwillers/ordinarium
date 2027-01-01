@@ -79,7 +79,7 @@
 <section id="links"><h2>Shared links</h2>
 {% for link in links %}
 <article id="link-{{ link.id }}" tabindex="-1">
-<h3>{{ 'Fixed version' if link.edition_id else 'Live · follows edits' }}{% if link.label %} · {{ link.label }}{% endif %}</h3>
+<h3>{{ 'Fixed version' if link.edition_id else 'Live · follows edits' }}{% if link.edition_id %} · {{ audiences[link.audience] }}{% endif %}{% if link.label %} · {{ link.label }}{% endif %}</h3>
 <p>{{ publication_time(link.created_at,edition.zone) }}{% if link.protected %} · Password required{% endif %}{% if link.expired %} · Expired{% endif %}</p>
 <a href="{{ url_for('main.manage_links',service_id=service_id,_anchor='link-'~link.id) }}">Manage this link</a>
 {% if not link.expired %}

@@ -103,8 +103,13 @@ def test_frozen_document_and_public_agree(
     assert client.post(path, data=dict(values, **form(preview))).status_code == 302
     with app.app_context():
         link = get_database_gateway().fetch_one(
-            "select edition_id,share_uuid from service_links where service_id=756"
+            "select edition_id,share_uuid,label from service_links where service_id=756"
         )
+    assert link["label"] == "Current service"
+    assert (
+        "Fixed version · Congregational bulletin"
+        in client.get("/service/756/links").text
+    )
     client.post(
         endpoint,
         data=dict(custom_id=custom, title="Hymn", text="Second hymn", autosave=1),

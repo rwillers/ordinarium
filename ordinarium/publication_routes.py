@@ -33,12 +33,14 @@ def links_for(service_id, owner):
     return get_database_gateway().fetch_all(
         """
         select l.id,l.share_uuid,l.created_at,l.edition_id,l.label,l.expires_at,
+        coalesce(json_extract(e.payload,'$.audience'),'celebrant') as audience,
         l.generation,l.password_hash is not null as protected,
         coalesce(l.expires_at<=CURRENT_TIMESTAMP,0) as expired from service_links l
         join services s on l.service_id=s.id
+        left join service_editions e on e.id=l.edition_id and e.service_id=s.id
         where s.id=? and s.user_id=? and l.revoked_at is null
         union all
-        select 'legacy',l.share_uuid,l.created_at,null,'',null,0,0,0 from service_shares l
+        select 'legacy',l.share_uuid,l.created_at,null,'',null,'celebrant',0,0,0 from service_shares l
         join services s on l.service_id=s.id
         where s.id=? and s.user_id=?
         order by created_at desc""",
@@ -73,7 +75,7 @@ def publish(service_id, owner, edition, request_id):
                 (
                     link_id,
                     str(uuid.uuid4()),
-                    edition["label"] + " · " + AUDIENCES[edition["audience"]],
+                    edition["label"],
                     request_id,
                     edition_id,
                 ),
