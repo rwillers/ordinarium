@@ -45,6 +45,7 @@ def test_prepare_builds_private_reconciled_bundle(tmp_path):
     assert manifest["migrated_tables"]["user_text_overrides"]["rows"] == 1
     assert manifest["migrated_tables"]["service_templates"]["rows"] == 1
     assert manifest["excluded_tables"]["password_reset_requests"]["rows"] == 1
+    assert "scripture_activation" in manifest["excluded_tables"]
     assert (first_output / "production-data.sql").read_text() == (
         second_output / "production-data.sql"
     ).read_text()
