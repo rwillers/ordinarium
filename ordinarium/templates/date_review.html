@@ -3,11 +3,15 @@
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/date_review.css') }}">
 <div id="page" class="date-planning">
-<a href="{{ url_for('main.services') }}">Services</a> / Add service
+{% from '_planning_zones.html' import zone_select, zone_label %}
+<template id="review-zones">{{ zone_select('zone', '') }}</template>
+{% from '_planning_nav.html' import planning_nav %}
+{{ planning_nav('Add service') }}
 <h2>Review dates</h2>
-<p>Check each date before creation. Skip any dates you do not want to plan now.</p>
+<p>Check the dates and skip any services you want to plan later.</p>
 {% if message %}<p role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
-<p>{{ rows|length }} proposed · <strong aria-live="polite" id="total">{{ count }} to create</strong> · {{ rows|selectattr("existing")|list|length }} possible duplicates · Private until you share or publish</p>
+{% set duplicates = rows|selectattr("existing")|list|length %}
+<p class="review-count">{{ rows|length }} proposed · <strong aria-live="polite" id="total">{{ count }} to create</strong>{% if duplicates %} · {{ duplicates }} possible duplicate{{ 's' if duplicates != 1 }}{% endif %}</p>
 <form method="post" action="{{ url_for('main.review_dates') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="ticket" value="{{ ticket }}">
@@ -15,14 +19,16 @@
 {% set i=row.index %}
 <section id="date-{{ i }}" class="review-row" tabindex="-1">
 <div class="review-heading">
-<h3>{{ row.day.strftime('%a, %b %d, %Y') }}{% if row.meta.time %} · {{ row.meta.time }} {{ row.meta.zone }}{% endif %} {{ row.meta.location }}</h3>
+<h3><time datetime="{{ row.day.isoformat() }}">{{ row.day|full_date }}</time>
+{% if row.meta.time or row.meta.location %}<small>{% if row.meta.time %}{{ row.meta.time }} {{ zone_label(row.meta.zone) }}{% if row.meta.location %} · {% endif %}{% endif %}{{ row.meta.location }}</small>{% endif %}</h3>
 {% if row.done %}<a href="{{ url_for('main.service',service_id=row.done) }}">Created · View service</a>
 {% else %}
 <label>Action <select name="action_{{ i }}" data-action>{% if row.existing %}<option value="another">Add another</option>{% else %}<option value="create">Create</option>{% endif %}<option value="skip" {% if row.skip %}selected{% endif %}>Skip</option></select></label>
 {% endif %}
 </div>
 {% if not row.done %}
-<p>{{ row.payload.rite }} · {{ row.meta.template_name or (row.source.service.title if row.source else 'Rite defaults') }}</p>
+<p class="observance-name">{{ row.payload.title or 'No appointed observance' }}</p>
+<p class="service-source">{{ row.payload.rite }} · {{ row.meta.template_name or (row.source.service.title if row.source else 'Rite defaults') }}</p>
 {% for match in row.existing %}
 <p>Already planned · {{ match.clock or 'Date only' }} {{ match.location or '' }}
 {% if match.id %}<a href="{{ url_for('main.service',service_id=match.id) }}">View existing</a>{% else %}Earlier in this review{% endif %}</p>
@@ -51,7 +57,11 @@
 <details {% if row.errors %}open{% endif %}><summary>Edit this service</summary>
 <div class="review-fields">
 <label>Local time <input type="time" name="time_{{ i }}" value="{{ row.meta.time }}"></label>
-<label>Time zone <input name="zone_{{ i }}" value="{{ row.meta.zone }}" placeholder="America/New_York"></label>
+<label>Time zone
+    <select name="zone_{{ i }}" data-zone>
+        <option value="{{ row.meta.zone }}">{{ zone_label(row.meta.zone) or 'Choose a time zone' }}</option>
+    </select>
+</label>
 <label>Location or label <input name="location_{{ i }}" maxlength="100" value="{{ row.meta.location }}"></label>
 {% if 'fold' in row.meta or 'occurs twice' in row.errors|join %}
 <label>Repeated time <select name="fold_{{ i }}"><option value="">Select occurrence</option>{% for n in [0,1] %}<option value="{{ n }}" {% if row.meta.fold==n %}selected{% endif %}>{{ ['First','Second'][n] }} {{ row.meta.time }} {{ row.offsets[n] }}</option>{% endfor %}</select></label>
@@ -62,7 +72,8 @@
 {% endif %}
 </section>
 {% endfor %}
-<div class="review-heading">
+<p class="privacy-note">Services stay private until you share or publish them.</p>
+<div class="review-heading review-footer">
 <a href="{{ url_for('main.services') }}">Cancel</a>
 <button class="plan-submit" name="refresh" value="all">Refresh review</button>
 <button class="plan-submit primary-action" name="confirm" value="1">Create {{ count }} {{ 'service' if count==1 else 'services' }}</button>
@@ -71,6 +82,20 @@
 </div>
 <script>
 document.getElementById(location.hash.slice(1))?.focus()
+// A season can have 100 rows. Populate the full list only when editing.
+for (const select of document.querySelectorAll('[data-zone]')) {
+    const editor = select.closest('details')
+    function populate() {
+        if (!editor.open) return
+        const selected = select.value
+        const options = document.getElementById('review-zones').content.querySelector('select')
+        select.replaceChildren(...options.cloneNode(true).children)
+        select.value = selected
+        editor.removeEventListener('toggle', populate)
+    }
+    editor.addEventListener('toggle', populate)
+    populate()
+}
 const actions = [...document.querySelectorAll('[data-action]')]
 document.querySelector('.date-planning form').addEventListener('change', event => {
  const count = actions.filter(item => item.value !== 'skip').length

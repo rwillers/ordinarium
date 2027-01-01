@@ -285,8 +285,8 @@ def test_apply_template_reviews_multiple_services_before_updating(
     page = client.get("/services").text
     assert (
         page.index("Use rite defaults")
-        < page.index("Use saved template")
-        < page.index("Copy from existing service")
+        < page.index("Use a saved template")
+        < page.index("Copy an existing service")
     )
     assert "Apply template" in page
     path = "/services/apply-template"

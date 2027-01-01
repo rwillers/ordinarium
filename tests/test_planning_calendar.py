@@ -61,7 +61,7 @@ def test_calendar_and_home_respect_membership_and_saved_times(
         assert f"day={sunday.isoformat()}&amp;pattern=Sunday" in content
         assert "Private pattern" not in content and "Inactive pattern" not in content
         assert "Private service" not in content
-    assert f"Plan {sunday.strftime('%a, %b %-d')} · 10:00" in home
-    assert f"Plan {sunday.strftime('%a, %b %-d')} · 08:00" not in home
+    assert f"Plan {sunday.strftime('%A, %B %-d, %Y')} · 10:00" in home
+    assert f"Plan {sunday.strftime('%A, %B %-d, %Y')} · 08:00" not in home
     assert "Christmas" in client.get("/services/calendar?month=2027-12").text
     assert "month=2028-01" in client.get("/services/calendar?month=2027-12").text

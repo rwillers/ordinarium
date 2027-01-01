@@ -101,7 +101,7 @@ def test_saved_schedule_retry_and_collisions(
 def test_cross_year_long_and_dst(auth_client):
     client, _ = auth_client
     assert (
-        "Jan 02, 2028"
+        "Sunday, January 2, 2028"
         in client.post(PATH, data=pattern(day="2027-12-26", span="season")).text
     )
     assert "26 proposed" in client.post(PATH, data=pattern(end="2027-05-30")).text

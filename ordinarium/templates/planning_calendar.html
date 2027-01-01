@@ -1,21 +1,57 @@
 {% extends 'base.html' %}
 {% set page_layout = 'workspace' %}
 {% block title %}{{ first.strftime('%B %Y') }} · My services · Ordinarium{% endblock %}
+{% from '_seasons.html' import season_icon %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static',filename='styles/planning_calendar.css') }}">
 <div id="page" class="planning-calendar">
 	<div class="home-links">
 		<h2>My services</h2>
-		<a href="{{ url_for('main.services') }}">List</a>
-		<strong aria-current="page">Calendar</strong>
+		<nav class="home-links" aria-label="My services">
+			<a href="{{ url_for('main.services') }}">List</a>
+			<strong aria-current="page">Calendar</strong>
+			<a href="{{ url_for('main.schedule') }}">Plan a schedule</a>
+		</nav>
 	</div>
-	<div role="navigation" class="home-links" aria-label="Move between months">
-		<h3>{{ first.strftime('%B %Y') }}</h3>
-		{% if previous %}<a href="{{ url_for('main.planning_calendar', month=previous) }}">Previous month</a>{% endif %}
-		<a href="{{ url_for('main.planning_calendar') }}">This month</a>
-		{% if following %}<a href="{{ url_for('main.planning_calendar', month=following) }}">Next month</a>{% endif %}
+	<p>Select a date to plan a service. Missing times follow your saved schedules.</p>
+	{% macro shift(month, step, label) %}
+	{% if month %}
+	<a href="{{ url_for('main.planning_calendar', month=month) }}" data-shift="{{ step }}" aria-label="{{ label }}" title="{{ label }}">
+		<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+			<path d="{{ 'M11 6l-6 6 6 6M19 6l-6 6 6 6' if step|abs == 12 else 'M15 6l-6 6 6 6' }}"/>
+		</svg>
+	</a>
+	{% endif %}
+	{% endmacro %}
+	<div class="calendar-navigation" role="navigation" aria-label="Move between months">
+		<div class="calendar-stepper">
+			{{ shift(previous_year, -12, 'Previous year') }}
+			{{ shift(previous, -1, 'Previous month') }}
+			<h3 id="calendar-date">{{ first.strftime('%B %Y') }}</h3>
+			{{ shift(following, 1, 'Next month') }}
+			{{ shift(following_year, 12, 'Next year') }}
+		</div>
+		<div class="calendar-shortcuts">
+			<a href="{{ url_for('main.planning_calendar') }}">This month</a>
+			<button type="button" id="calendar-choose" aria-controls="calendar-form" aria-expanded="false">
+				<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+					<rect x="3" y="5" width="18" height="16" rx="2"/>
+					<path d="M7 3v4m10-4v4M3 10h18"/>
+				</svg>
+				Choose month
+			</button>
+		</div>
+		<form id="calendar-form" hidden>
+			<label for="plan-month">Month</label>
+			<input id="plan-month" type="month" name="month" value="{{ first.isoformat()[:7] }}" placeholder="YYYY-MM" min="0001-01" max="9999-12" required>
+			<button type="submit" class="plan-submit">Show month</button>
+		</form>
 	</div>
-	<p>Missing times follow your saved schedules. Select a date to plan a service.</p>
+	<div class="propers-search-summary">
+		{% for season in days|map(attribute='season')|unique %}
+		<strong>{{ season_icon(season) }}{{ season }}</strong>
+		{% endfor %}
+	</div>
 	<div class="month-grid">
 		{% for name in ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'] %}
 		<strong class="weekday" aria-hidden="true">{{ name }}</strong>
@@ -23,21 +59,22 @@
 		{% for day in days %}
 		<section class="month-day{% if not day.important %} quiet{% endif %}" {% if loop.first %}style="grid-column: {{ (first.weekday()+1)%7+1 }}"{% endif %} aria-labelledby="day-{{ day.date.day }}">
 			<a id="day-{{ day.date.day }}" class="day-number" href="{{ url_for('main.schedule', day=day.date.isoformat()) }}"
-				aria-label="Plan {{ day.date.strftime('%A, %B %-d') }}"{% if day.date == today %} aria-current="date"{% endif %}>
-				<time datetime="{{ day.date.isoformat() }}"><span>{{ day.date.strftime('%a, %b') }} </span>{{ day.date.day }}</time>
+				aria-label="Plan {{ day.date|full_date }} · {{ day.season }}"{% if day.date == today %} aria-current="date"{% endif %}>
+				<time datetime="{{ day.date.isoformat() }}"><span>{{ day.date.strftime('%A, %B') }} </span>{{ day.date.day }}</time>
+				{% if day.important %}<span class="day-season" title="{{ day.season }}">{{ season_icon(day.season) }}<span>{{ day.season }}</span></span>{% endif %}
 			</a>
 			{% for name in day.names %}<div class="observance">{{ name }}</div>{% endfor %}
 			{% for service in day.planned %}
 			{% set meta = service.planning_metadata %}
 			<a class="service-planned" href="{{ url_for('main.service', service_id=service.id) }}">
-				Planned · {{ meta.time or 'Time unset' }}{% if meta.location %} · {{ meta.location }}{% endif %}
-				<small>{{ service.title or service.rite }}</small>
+				Planned · {{ meta.time or 'Time unset' }}
+				<small>{% if meta.location %}{{ meta.location }} · {% endif %}{{ service.title or service.rite }}</small>
 			</a>
 			{% endfor %}
 			{% for slot in day.missing %}
 			<a class="slot-needed" href="{{ url_for('main.schedule', day=day.date.isoformat(), pattern=slot.pattern) }}">
-				{{ 'Review' if day.planned|rejectattr('planning_metadata.time')|list else 'Missing' }} · {{ slot.time }}{% if slot.location %} · {{ slot.location }}{% endif %}
-				<small>{{ slot.name }}</small>
+				{{ 'Review' if day.planned|rejectattr('planning_metadata.time')|list else 'Missing' }} · {{ slot.time }}
+				<small>{% if slot.location %}{{ slot.location }} · {% endif %}{{ slot.name }}</small>
 			</a>
 			{% endfor %}
 			{% if not day.planned and not day.missing and day.important %}<small>Unplanned</small>{% endif %}
@@ -45,4 +82,21 @@
 		{% endfor %}
 	</div>
 </div>
+<script>
+	(() => {
+		const choose = document.getElementById('calendar-choose')
+		const form = document.getElementById('calendar-form')
+		choose.addEventListener('click', () => {
+			form.hidden = !form.hidden
+			choose.setAttribute('aria-expanded', String(!form.hidden))
+			if (!form.hidden) form.elements.month.focus()
+		})
+		form.addEventListener('keydown', event => {
+			if (event.key === 'Escape') {
+				choose.click()
+				choose.focus()
+			}
+		})
+	})()
+</script>
 {% endblock %}

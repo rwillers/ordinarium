@@ -1,0 +1,14 @@
+{% macro zone_label(value) -%}
+    {{ planning_zone_name(value) if value else '' }}
+{%- endmacro %}
+
+{% macro zone_select(name, value, required=false, empty='Choose a time zone') -%}
+<select name="{{ name }}"{% if required %} required{% endif %}>
+    <option value="">{{ empty }}</option>
+    {% for group, options in planning_zone_groups() %}
+    <optgroup label="{{ group }}">
+        {% for key, label in options %}<option value="{{ key }}"{% if value==key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </optgroup>
+    {% endfor %}
+</select>
+{%- endmacro %}

@@ -118,7 +118,7 @@
 		{% for slot in missing_services %}
 		<p>
 			<a href="{{ url_for('main.schedule', day=slot.day.isoformat(), pattern=slot.pattern) }}">
-				{{ 'Review' if slot.check else 'Plan' }} {{ slot.day.strftime('%a, %b %-d') }} · {{ slot.time }}{% if slot.location %} · {{ slot.location }}{% endif %}
+				{{ 'Review' if slot.check else 'Plan' }} {{ slot.day|full_date }} · {{ slot.time }}{% if slot.location %} · {{ slot.location }}{% endif %}
 			</a>
 			· {{ slot.name }}
 		</p>
