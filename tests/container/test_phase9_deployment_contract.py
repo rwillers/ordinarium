@@ -492,6 +492,7 @@ def test_production_workflow_is_manual_gated_and_exact_release_only():
     assert "pull_request:" not in workflow and "push:" not in workflow
     assert "ENABLE_CLOUDFLARE_PRODUCTION_DEPLOY == 'true'" in workflow
     assert "name: cloudflare-production" in workflow
+    assert workflow.count("ref: ${{ github.sha }}") == 2
     assert workflow.index("&require-current-main") < workflow.index(
         "deployment_manifest.py validate"
     )

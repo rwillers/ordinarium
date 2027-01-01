@@ -72,7 +72,7 @@ jobs:
       - name: Check out the matching release
         uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.commit_sha }}
+          ref: ${{ github.sha }}
 
       - name: Validate release manifest
         id: release
@@ -116,7 +116,7 @@ jobs:
       - name: Check out the staging-tested commit
         uses: actions/checkout@v5
         with:
-          ref: ${{ needs.verify.outputs.commit_sha }}
+          ref: ${{ github.sha }}
 
       - name: Download verified release manifest
         uses: actions/download-artifact@v4
