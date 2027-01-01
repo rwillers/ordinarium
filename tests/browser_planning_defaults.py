@@ -74,6 +74,7 @@ def test_select_template_and_edit_schedule(app, auth_client, service_factory):
                         "node => node.scrollWidth <= node.clientWidth + 2"
                     )
                 dialog.locator("#service-date-input").fill("2099-01-11")
+                expect(dialog.locator("[data-service-add-submit]")).to_have_text("Create service")
                 dialog.locator("[data-service-add-submit]").click()
                 page.get_by_role("button", name="Service actions", exact=True).click()
                 menu = page.locator(".service-header-actions-menu")

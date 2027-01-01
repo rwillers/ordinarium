@@ -616,7 +616,7 @@
         if (label) label.textContent = 'This service'
         showSchedule()
     })
-    document.querySelector('#schedule-reset').addEventListener('click', fillSchedule)
+    document.querySelector('#schedule-reset').addEventListener('click', () => {fillSchedule(); previewDate()})
     templateSelect.addEventListener('change', () => {suggested.value='0'; fillSchedule()})
     const selectDefaultTemplate = () => {
 		const preferred = Array.from(templateSelect.options).find(option =>
