@@ -188,24 +188,32 @@ def test_only_unfinished_legacy_setups_resume(
         assert plan_id == expected
 
 
-def test_uncertain_creation_waits_for_visibility(
-    app, user_factory, service_factory, monkeypatch
+@pytest.mark.parametrize("post_status", [503, 429])
+def test_creation_outcome_survives_failed_reconciliation_reads(
+    app, user_factory, service_factory, monkeypatch, post_status
 ):
     owner = user_factory()
     service_id = service_factory(user_id=owner, service_id=914)
     creates = []
     visible = []
+    reads = []
 
-    def timeout(*args):
+    def create(*args):
         creates.append("create")
-        raise pco_plan_operations.PcoApiError(
-            "temporarily unavailable", status_code=503
-        )
+        if len(creates) == 1:
+            raise pco_plan_operations.PcoApiError(
+                "temporarily unavailable", status_code=post_status
+            )
+        return {"data": {"id": "second"}}
 
-    monkeypatch.setattr(
-        pco_plan_operations, "list_plans_by_title", lambda *_: list(visible)
-    )
-    monkeypatch.setattr(pco_plan_operations, "create_plan", timeout)
+    def list_plans(*args):
+        reads.append("read")
+        if len(reads) == 2:
+            raise pco_plan_operations.PcoApiError("rate limited", status_code=429)
+        return list(visible)
+
+    monkeypatch.setattr(pco_plan_operations, "list_plans_by_title", list_plans)
+    monkeypatch.setattr(pco_plan_operations, "create_plan", create)
     monkeypatch.setattr(pco_plan_operations, "list_plan_times", lambda *_: [])
     monkeypatch.setattr(pco_plan_operations, "create_plan_time", lambda *_: {})
     with app.app_context():
@@ -228,8 +236,19 @@ def test_uncertain_creation_waits_for_visibility(
 
         with pytest.raises(pco_sync.PcoSyncError, match="Check Planning Center"):
             submit()
-        with pytest.raises(pco_sync.PcoSyncError, match="uncertain result"):
+        with pytest.raises(pco_sync.PcoSyncError, match="rate limited"):
             submit()
-        visible.append({"id": "first"})
-        assert submit()[0] == "first"
-    assert len(creates) == 1
+        if post_status == 503:
+            with pytest.raises(pco_sync.PcoSyncError, match="uncertain result"):
+                submit()
+            visible.append({"id": "first"})
+            assert submit()[0] == "first"
+            assert len(creates) == 1
+        else:
+            visible.append({"id": "someone-else"})
+            with pytest.raises(pco_sync.PcoSyncError, match="manual resolution"):
+                submit()
+            assert len(creates) == 1
+            visible.clear()
+            assert submit()[0] == "second"
+            assert len(creates) == 2

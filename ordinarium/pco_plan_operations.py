@@ -90,13 +90,14 @@ def _complete_claimed_operation(db, operation, claim, token, base_url, values):
             reconciled = None
         else:
             reconciled = _reconcile_created_plan(operation, token, base_url, values)
-            # A timeout can precede visibility in the provider's plan list.
-            # Only a definite rejection makes it safe to repeat the POST.
-            if not reconciled and operation.get("error_category") not in (
-                "auth",
-                "rate_limit",
-                "validation",
-            ):
+            # A later failed GET must not change what we know about the POST.
+            rejected = operation.get("step") == "create_rejected"
+            if reconciled and rejected:
+                raise PcoSyncError(
+                    "Planning Center rejected creation and another matching plan appeared. "
+                    "Its ownership requires manual resolution."
+                )
+            if not reconciled and not rejected:
                 raise PcoSyncError(
                     "Plan creation has an uncertain result. No matching plan is visible yet."
                 )
@@ -105,14 +106,20 @@ def _complete_claimed_operation(db, operation, claim, token, base_url, values):
             plan_title = (reconciled.get("attributes") or {}).get("title") or plan_title
         else:
             _renew_operation(db, operation["id"], claim)
-            created = create_plan(
-                base_url,
-                token,
-                values["service_type_id"],
-                values["plan_title"],
-                values["plan_date"],
-                values.get("series_title"),
-            )
+            _advance_operation(db, operation["id"], claim, "creating")
+            try:
+                created = create_plan(
+                    base_url,
+                    token,
+                    values["service_type_id"],
+                    values["plan_title"],
+                    values["plan_date"],
+                    values.get("series_title"),
+                )
+            except PcoApiError as exc:
+                if exc.status_code in {400, 401, 403, 404, 422, 429}:
+                    _advance_operation(db, operation["id"], claim, "create_rejected")
+                raise
             data = (created or {}).get("data") or {}
             plan_id = str(data.get("id") or "")
             plan_title = (data.get("attributes") or {}).get("title") or plan_title
