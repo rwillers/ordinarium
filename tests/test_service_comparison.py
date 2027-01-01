@@ -116,3 +116,80 @@ def test_template_snapshot_and_repeated_titles(
     assert "Updated" in current.text
     assert "Uncertain match" not in current.text
     assert client.get(URL + "?service_id=701&against=template:xyz").status_code == 404
+
+
+def test_compare_after_reviewing_a_schedule_and_reusing_a_prayer(
+    app, auth_client, service_factory
+):
+    """Use a real scheduled template baseline and an owned past service."""
+    import re
+
+    client, owner = auth_client
+    service_factory(owner, 801, service_date="2024-12-01")
+    assert (
+        client.post(
+            "/services/templates", data={"name": "Early", "source_id": 801}
+        ).status_code
+        == 302
+    )
+    with app.app_context():
+        key = (
+            get_db()
+            .execute("select id from service_templates where user_id=?", (owner,))
+            .fetchone()[0]
+        )
+    page = client.post(
+        "/services/schedule",
+        data=dict(
+            span="range",
+            day="2027-03-07",
+            end="2027-03-14",
+            weekday=6,
+            zone="America/New_York",
+            time="08:00",
+            location="Chapel",
+            base=key,
+        ),
+    )
+
+    def token(review):
+        return re.search('name="ticket" value="([^"]+)"', review.text)[1]
+
+    changed = client.post(
+        "/services/review-dates",
+        data=dict(ticket=token(page), location_1="Nave", refresh="1"),
+    )
+    assert "Nave" in changed.text and "Chapel" in changed.text
+    assert (
+        client.post(
+            "/services/review-dates", data=dict(ticket=token(changed), confirm="1")
+        ).status_code
+        == 302
+    )
+    with app.app_context():
+        service_id = (
+            get_db()
+            .execute(
+                "select id from services where user_id=? and service_date='2027-03-14'",
+                (owner,),
+            )
+            .fetchone()[0]
+        )
+    path = f"{URL}?service_id={service_id}"
+    original = client.get(path)
+    assert (
+        "Original template · Early" in original.text
+        and "No differences" in original.text
+    )
+    choices = client.get(
+        "/services/text-library", query_string={"q": "Almighty God", "kind": "custom"}
+    ).json["items"]
+    prayer = next(
+        r for r in choices if r["kind"] == "prayer" and r["service_id"] == 801
+    )
+    assert client.post(
+        f"/service/{service_id}/custom-element",
+        data=dict(title=prayer["title"], text=prayer["text"], autosave="1"),
+    ).json["ok"]
+    comparison = client.get(path)
+    assert "Almighty God" in comparison.text and "No differences" not in comparison.text
