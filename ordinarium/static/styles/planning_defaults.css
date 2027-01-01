@@ -77,3 +77,14 @@
 	#page .parish-review { gap: 4px; }
 	#page .parish-review dd { margin-bottom: 10px; }
 }
+
+/* Keep the date preview in the same reading order and type as the other disclosures. */
+#date-summary:empty { display: none; }
+#date-summary summary {
+    cursor: pointer;
+    color: var(--wine);
+    font: 500 16px/1.45 var(--header-font-family);
+}
+#date-summary dl { margin: 1rem 0 0; }
+#date-summary dt { font: 600 15px/1.4 var(--header-font-family); }
+#date-summary dd { margin: .25rem 0 1rem; font: 18px/1.45 var(--book); white-space: pre-line; overflow-wrap: anywhere; }

@@ -3082,3 +3082,9 @@ button.history-action:is(:hover, :focus-visible):enabled { background: var(--ban
     margin: .2rem 0 .65rem;
     font: .875rem/1.4 var(--header-font-family);
 }
+
+.home-dates .short-day { display: none; }
+@media (max-width: 48rem) {
+    .home-dates .full-day { display: none; }
+    .home-dates .short-day { display: inline; }
+}
