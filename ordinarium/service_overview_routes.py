@@ -353,6 +353,8 @@ def register_service_overview_routes(bp):
             except ValueError as exc:
                 return None, str(exc)
             observance = resolve_observance(parsed_date, handle)
+            if handle and (not observance or observance.handle != handle):
+                return None, "Choose an available observance for the service date."
             title = None
             observance_handle = None
             if observance:

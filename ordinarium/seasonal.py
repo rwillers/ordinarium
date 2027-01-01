@@ -9,7 +9,7 @@ from flask import g, redirect, render_template, request, url_for
 from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
-from .planning_defaults import template_choices
+from .planning_defaults import active_parish, template_choices
 from .service_option_registry import SERVICE_OPTION_DEFINITIONS
 from .service_copy import REUSABLE, COPY_FIELDS, _merge_tokens
 
@@ -33,7 +33,17 @@ def presets(db, owner):
     return [
         dict(json.loads(row["data"]), key=row["key"])
         for row in db.fetch_all(
-            "select key,data from planning_library where user_id=? and kind='season' order by key",
+            """select key,data from planning_library
+            where user_id=? and kind='season' and (
+                json_extract(data,'$.parish_id') is null or exists (
+                    select 1 from parish_memberships m
+                    join parishes p on p.id=m.parish_id
+                    join users u on u.id=p.owner_id and u.deleted_at is null
+                    where m.user_id=planning_library.user_id
+                      and m.parish_id=json_extract(planning_library.data,'$.parish_id')
+                      and m.status='active'
+                )
+            ) order by key""",
             (owner,),
         )
     ]
@@ -168,6 +178,9 @@ def register_seasonal(bp):
                         "Name the preset and choose a season, template and fields.", 400
                     )
                 rule = dict(
+                    parish_id=(
+                        active_parish(db, owner)["id"] if template["parish"] else None
+                    ),
                     name=name,
                     rite=template["rite"],
                     season=season,
