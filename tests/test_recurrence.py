@@ -105,3 +105,11 @@ def test_cross_year_long_and_dst(auth_client):
     assert "UTC-4" in fold.text and "UTC-5" in fold.text
     gap = client.post(PATH, data=pattern(time=["02:15", "08:00"]))
     assert "does not exist" in gap.text
+
+
+def test_ordinary_time_includes_weeks_around_named_sundays():
+    from ordinarium.recurrence import days_for
+
+    days = days_for({"day": "2027-06-07", "span": "season"}, 0)
+    assert str(days[0]) == "2027-05-17"
+    assert str(days[-1]) == "2027-11-22"

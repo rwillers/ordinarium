@@ -41,7 +41,13 @@ def days_for(form, weekday):
                 if resolve_season(candidate) == season:
                     day = candidate
                 elif (
-                    resolve_season(candidate) in ("Ascension", "Maundy Thursday")
+                    resolve_season(candidate)
+                    in (
+                        "Ascension",
+                        "Maundy Thursday",
+                        "Trinity Sunday",
+                        "Christ the King",
+                    )
                     and resolve_season(candidate + direction) == season
                 ):
                     day = candidate + direction
@@ -163,7 +169,7 @@ def register_recurrence(bp):
             day = date.fromisoformat(
                 request.args.get("day") or date.today().isoformat()
             )
-            rite = dict(g.user).get("default_rite") or DEFAULT_RITE
+            rite = g.user.get("default_rite") or DEFAULT_RITE
             _, meta = resolve_defaults(db, owner, rite)
             default = dict(
                 rite=rite,

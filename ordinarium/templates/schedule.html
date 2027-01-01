@@ -74,7 +74,7 @@ span.onchange=()=>{
  const end=document.querySelector('[name=end]')
  end.required=span.value==='range'
  end.parentElement.hidden=!end.required
- document.querySelector('[name=weekday]').parentElement.hidden=span.value==='day'
+ document.querySelector('[name=weekday]').parentElement.firstChild.nodeValue = span.value==='day' ? 'Weekday for saved schedule ' : 'Repeat on '
 }
 span.onchange()
 </script>
