@@ -136,7 +136,7 @@
 				<tbody>
 				{% for day, name in looking_ahead %}
 					<tr>
-						<td><time datetime="{{ day.isoformat() }}">{{ day.strftime('%b %-d') }}</time></td>
+						<td><time datetime="{{ day.isoformat() }}"><span class="full-day">{{ day|full_date }}</span><span class="short-day">{{ day.strftime('%b %-d') }}</span></time></td>
 						<td>{{ name }}</td>
 						<td><a href="{{ url_for('main.services', add=1, date=day.isoformat()) }}" aria-label="Add service for {{ name }}">Add service</a></td>
 					</tr>
