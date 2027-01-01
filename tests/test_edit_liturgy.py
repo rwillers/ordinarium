@@ -35,3 +35,35 @@ def test_owner_refresh_keeps_the_same_preface(auth_client, service_factory):
         return response.text.split('class="text-footer"')[0]
 
     assert fragment() == fragment()
+
+
+def test_guidance_quotes_each_rite_and_stays_out_of_outputs(
+    app, auth_client, service_factory
+):
+    from ordinarium.plan_context import build_plan_context
+    from ordinarium.service_defaults import OFFERTORY_DEFAULT_PREFIX
+    from ordinarium.service_store import load_service_for_text
+    from ordinarium.text_export import build_text_export_context
+
+    client, owner = auth_client
+    for sid, rite in enumerate(("Renewed Ancient Text", "Anglican Standard Text"), 950):
+        service_factory(owner, sid, service_date="2027-03-07", rite=rite)
+        with app.test_request_context():
+            items = build_plan_context(sid, rite, owner, OFFERTORY_DEFAULT_PREFIX)[
+                "ordinaries"
+            ]
+            guides = [row for row in items if row["guidance"]]
+            assert len(guides) >= 17
+            for row in guides:
+                assert "*" + row["guidance"]["rubric"] + "*" in row["text"]
+            saved, data = load_service_for_text(sid, owner)
+            assert "Read the rubric" not in str(
+                build_text_export_context(sid, saved, data, owner)
+            )
+        plan = client.get(f"/service/{sid}").text
+        assert "Read the rubric" in plan
+        assert "In Lent, Alleluia is omitted" in plan
+        assert f"Book of Common Prayer (2019) · {rite}" in plan
+        assert "Read the rubric" not in client.get(f"/service/{sid}/view").text
+        share = client.post(f"/service/{sid}/share").json["share_url"]
+        assert "Read the rubric" not in client.get(share).text

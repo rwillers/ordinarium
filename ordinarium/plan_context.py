@@ -14,7 +14,7 @@ from .plan_offertory import (
     _offertory_default_row,
 )
 from .plan_propers import _load_collect_options, _load_proper_preface_options
-from .service_rubric_hints import resolve_service_rubric_hints
+from .service_rubric_hints import resolve_service_rubric_hints, rubric_guidance
 from .service_option_registry import get_service_option_definitions_for_rite
 from .plan_tokens import parse_plan_tokens, parse_json_object
 
@@ -59,6 +59,8 @@ def build_plan_context(
         disabled_tokens,
         user_id=user_id,
     )
+    for item in ordinaries:
+        item["guidance"] = rubric_guidance(item)
     observance_title = saved_plan["title"] if saved_plan and saved_plan["title"] else ""
     observance_handle = saved_plan["observance_handle"] if saved_plan else None
     lesson_defaults = {}
