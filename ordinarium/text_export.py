@@ -230,6 +230,7 @@ def format_document(payload, service_id):
         ordinaries.append(
             {
                 "type": ordinary.get("type"),
+                "reader_lesson": bool(ordinary.get("reader_lesson")),
                 "house_use_applied": bool(ordinary.get("house_use_applied")),
                 "house_use_embedded": bool(ordinary.get("house_use_embedded")),
                 "house_use_content": bool(ordinary.get("house_use_content")),
@@ -263,6 +264,7 @@ def build_docx_render_context(context):
     document_context["ordinaries"] = [
         {
             "type": ordinary.get("type"),
+            "reader_lesson": bool(ordinary.get("reader_lesson")),
             "house_use_applied": bool(ordinary.get("house_use_applied")),
             "house_use_embedded": bool(ordinary.get("house_use_embedded")),
             "house_use_content": bool(ordinary.get("house_use_content")),
@@ -284,6 +286,8 @@ def build_export_filename(context, extension):
     if service_title:
         base_parts.append(service_title)
     base = " ".join(base_parts).strip() or f"service-{context.get('service_id', '')}"
+    if context.get("audience"):
+        base += " " + context["audience"]
     slug = re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")
     if not slug:
         slug = f"service-{context.get('service_id', '')}"

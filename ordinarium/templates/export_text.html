@@ -18,6 +18,9 @@
         body, #text code {font-family:"{{ layout.font }}",{% if layout.font=='Arial' %}"Liberation Sans","DejaVu Sans",sans-serif{% else %}"Liberation Serif","DejaVu Serif",serif{% endif %}; font-size:{{ layout.size }}pt; overflow-wrap:anywhere}
         #text h1,#text h2 {break-after:avoid}
         #text p {orphans:3;widows:3}
+        .reader-lesson {break-inside: avoid}
+        .reader-lesson p:first-of-type {break-after: avoid}
+        .reader-lesson p:last-of-type {break-before: avoid}
         {% if layout.breaks == 'sections' %}.text-element ~ .text-element:has(h3) {break-before:page}{% endif %}
         @media screen {body {padding:1em}.doc-header,.doc-footer {text-align:center;font-size:9pt}}
         {% endif %}
@@ -42,7 +45,7 @@
 			{% endif %}
 
 			{% for ordinary in ordinaries %}
-				<div class="text-element{% if ordinary.type == 'custom' %} text-element-custom{% endif %}">
+				<div class="text-element{% if ordinary.reader_lesson %} reader-lesson{% endif %}{% if ordinary.type == 'custom' %} text-element-custom{% endif %}">
 					{% if ordinary.show_title and ordinary.title_inline_html %}
 						<h3>{{ ordinary.title_inline_html | safe }}</h3>
 					{% endif %}

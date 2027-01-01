@@ -1,6 +1,7 @@
 """Resolve one reviewed service for a particular audience and destination."""
 
 import json
+from .document_editions import filter_edition
 from .db import get_database_gateway
 from .plan_items import build_plan_items
 from .plan_tokens import parse_json_object, parse_plan_tokens
@@ -19,6 +20,7 @@ def resolve_edition(
     version=None,
     *,
     audience="celebrant",
+    selected=None,
     layout=None
 ):
     """Use named inputs in memory, never restore one into the owner's draft."""
@@ -67,6 +69,7 @@ def resolve_edition(
         data,
         user_id=owner,
         include_metadata=True,
+        document_details=audience != "celebrant",
         stable_choices=True,
         prepared_items=prepared,
         reading_destination=destination,
@@ -74,19 +77,40 @@ def resolve_edition(
     )
     if not context:
         return None
+    originals = context["ordinaries"]
+    context, choices, included = filter_edition(context, audience, selected)
+    tokens = {row["token"] for row in context["ordinaries"]}
+    # Review each selected row before reducing it to a heading or music cue.
+    review_rows = [row for row in originals if row["token"] in tokens]
+    if audience != "celebrant":
+        # A reader who selected just one lesson should review only that reading.
+        lessons = data["lesson_overrides"]
+        data = dict(
+            data,
+            lesson_overrides={
+                **{key: value for key, value in lessons.items() if key in included},
+                "_readings": {
+                    key: value
+                    for key, value in selections(lessons).items()
+                    if key in included
+                },
+            },
+        )
     review = check_service(
         service_id,
         owner,
         destination,
         (saved, data),
-        resolved_rows=context["ordinaries"],
+        resolved_rows=review_rows,
     )
     # This clock belongs to the reader, not the content fingerprint.
-    context.pop("generated_at_display", None)
+    generated = context.pop("generated_at_display", None)
     # Rendered wording already includes the options. Exclude unused private text.
     context.pop("service_option_values", None)
     sources = []
     for key, choice in selections(data["lesson_overrides"]).items():
+        if audience != "celebrant" and key not in included:
+            continue
         if not isinstance(choice, dict) or choice.get("mode") == "omit":
             continue
         source, citation = choice.get("source"), choice.get("citation")
@@ -95,6 +119,8 @@ def resolve_edition(
         full = choice.get("display") == "full" and bool(
             resolve_passage(citation, source, "full", destination).text
         )
+        if audience in {"order", "musician"}:
+            full = False
         sources.append(
             dict(
                 key=key,
@@ -115,8 +141,16 @@ def resolve_edition(
         layout=layout or {},
     )
     edition["stamp"] = digest([review["stamp"], version, edition])
+    edition["generated_at_display"] = generated
+    edition["choices"] = choices
     for key in ("issues", "pending", "blocked"):
         edition[key] = review[key]
+    if not context["ordinaries"] and audience != "celebrant":
+        edition["blocked"] = True
+        # Preserve the existing empty-liturgy block's fingerprint on resubmit.
+        for finding in edition["pending"]:
+            if finding["kind"] == "block" and finding["key"] == "date":
+                finding["message"] = "Select at least one section to include."
     return edition
 
 

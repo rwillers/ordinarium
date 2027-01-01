@@ -11,9 +11,11 @@ from .auth_session import login_required
 from .db import get_database_gateway
 from .planning_defaults import active_parish
 from .planning_time import read_metadata
-from .service_review import check_service, digest, review_url
+from .service_review import review_url
+from .document_editions import AUDIENCES, requested
+from .editions import resolve_edition, owner_fixed_edition
 from .service_store import load_service_for_text
-from .text_export import build_text_export_context, render_text_export_html
+from .text_export import format_document, render_text_export_html
 
 OPTIONS = {
     "paper": ("Paper size", {"letter": "US Letter", "a4": "A4"}),
@@ -169,6 +171,30 @@ def register_documents(bp):
             error=error,
         ), (400 if error else 200)
 
+    @bp.get("/service/<int:service_id>/documents/<edition_id>.<extension>")
+    @login_required
+    def fixed_document(service_id, edition_id, extension):
+        from .publication_routes import timestamp
+        from .text_routes import send_document
+
+        if extension not in {"pdf", "docx"}:
+            abort(404)
+        edition = owner_fixed_edition(
+            service_id,
+            g.user["id"],
+            edition_id,
+            "word" if extension == "docx" else "pdf",
+        )
+        if not edition:
+            abort(404)
+        context = format_document(edition["context"], service_id)
+        context["generated_at_display"] = timestamp(
+            edition["created_at"], edition.get("zone")
+        )
+        context["layout"] = edition["layout"]
+        context["audience"] = edition["audience"]
+        return send_document(context, extension)
+
     @bp.route("/service/<int:service_id>/documents", methods=["GET", "POST"])
     @login_required
     def prepare_documents(service_id):
@@ -189,14 +215,17 @@ def register_documents(bp):
                 values = _parse(defaults, export=True)
             except ValueError as exc:
                 error = str(exc)
-        review = check_service(service_id, owner, dest, (service, data))
-        context = build_text_export_context(
-            service_id, service, data, owner, destination=dest
+        audience, selected = requested(request.form)
+        review = resolve_edition(
+            service_id, owner, dest, audience=audience, selected=selected, layout=values
         )
-        if not context:
+        if not review:
             return redirect(review_url(service_id, dest))
+        context = format_document(review["context"], service_id)
+        context["generated_at_display"] = review["generated_at_display"]
         context["layout"] = values
-        stamp = digest([review["stamp"], values, ext, context["ordinaries"]])
+        context["audience"] = audience
+        stamp = review["stamp"]
         if not error and request.form.get("action") == "download":
             if request.form.get("stamp") != stamp:
                 error = "The service or document choices changed. Check this preview before downloading."
@@ -230,6 +259,9 @@ def register_documents(bp):
                 ext=ext,
                 stamp=stamp,
                 review=review,
+                edition=review,
+                audiences=AUDIENCES,
+                destination=dest,
                 preview=render_text_export_html(context),
             ),
             200,

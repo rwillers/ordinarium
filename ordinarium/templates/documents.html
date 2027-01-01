@@ -12,7 +12,7 @@
 <h1>{{ label }}</h1>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if service_id %}
-<p>{{ day }} · Changes here apply only to this download. <a href="{{ url_for('main.document_defaults') }}">Edit defaults</a></p>
+<p>{{ day }} · These choices won’t change your defaults. <a href="{{ url_for('main.document_defaults') }}">Edit defaults</a></p>
 {% else %}
 <p>These choices apply to future PDF and Word downloads. Leave a field blank to use its usual setting. Template choices take priority over personal choices, then parish defaults.</p>
 {% if scope.startswith('parish:') %}<p>These defaults and your logo are shared with active parish members.</p>{% endif %}
@@ -22,8 +22,10 @@
 {% if service_id %}
 <input type="hidden" name="stamp" value="{{ stamp }}">
 <div class="doc-fields">
+{% include "_document_audience.html" %}
 <label>File type<select name="format"><option value="pdf">PDF</option><option value="docx" {% if ext=='docx' %}selected{% endif %}>Word</option></select></label>
 </div>
+{% include "_document_content.html" %}
 <details><summary>Page layout · {{ options.paper[1][values.paper] }} · {{ values.size }} pt</summary>
 {% endif %}
 <div class="doc-fields">
@@ -47,12 +49,14 @@
 {% if finding.kind=='block' %}<p role="alert">{{ finding.message }}</p>
 {% else %}<label class="doc-check"><input type="checkbox" name="accepted" value="{{ finding.fingerprint }}"><span>{{ finding.message }} <strong>{{ 'Use only the reference' if finding.fallback else 'Keep this choice' }} for this download.</strong></span></label>{% endif %}
 {% else %}<p>Ready to download.</p>{% endfor %}
-{% if review.pending %}<a href="{{ url_for('main.review_service', service_id=service_id, destination=review.destination) }}">Review service</a>{% endif %}
+{% if review.pending %}<a href="{{ url_for('main.review_service', service_id=service_id, destination=destination) }}">Review service</a>{% endif %}
 </section>
 <div class="doc-actions">
 <button class="plan-submit" name="action" value="preview">Update preview</button>
 <button class="plan-submit primary-action" name="action" value="download" {% if review.blocked %}disabled{% endif %}>Download {{ 'Word' if ext=='docx' else 'PDF' }}</button>
 </div>
+<input type="hidden" name="layout_override" value="1">
+<button class="plan-submit" formaction="{{ url_for('main.publish_service',service_id=service_id) }}" name="action" value="preview">Prepare a fixed link for this edition</button>
 <h2>Preview</h2>
 <p>Check the text and type size below. Page breaks, headers and footers may look different in the file.</p>
 <iframe title="Document preview" sandbox srcdoc="{{ preview|forceescape }}"></iframe>

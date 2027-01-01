@@ -7,6 +7,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 from .auth_session import login_required
+from .document_editions import AUDIENCES, requested
+from .documents import layout_for, _parse, BASE
 from .db import get_database_gateway
 from .editions import frozen_payload, owner_fixed_edition, resolve_edition
 from .error_pages import render_error
@@ -31,12 +33,14 @@ def links_for(service_id, owner):
     return get_database_gateway().fetch_all(
         """
         select l.id,l.share_uuid,l.created_at,l.edition_id,l.label,l.expires_at,
+        coalesce(json_extract(e.payload,'$.audience'),'celebrant') as audience,
         l.generation,l.password_hash is not null as protected,
         coalesce(l.expires_at<=CURRENT_TIMESTAMP,0) as expired from service_links l
         join services s on l.service_id=s.id
+        left join service_editions e on e.id=l.edition_id and e.service_id=s.id
         where s.id=? and s.user_id=? and l.revoked_at is null
         union all
-        select 'legacy',l.share_uuid,l.created_at,null,'',null,0,0,0 from service_shares l
+        select 'legacy',l.share_uuid,l.created_at,null,'',null,'celebrant',0,0,0 from service_shares l
         join services s on l.service_id=s.id
         where s.id=? and s.user_id=?
         order by created_at desc""",
@@ -68,7 +72,13 @@ def publish(service_id, owner, edition, request_id):
             SQL(
                 """insert into service_links(id,service_id,edition_id,share_uuid,label,request_id)
             select ?,service_id,id,?,?,? from service_editions where id=?""",
-                (link_id, str(uuid.uuid4()), edition["label"], request_id, edition_id),
+                (
+                    link_id,
+                    str(uuid.uuid4()),
+                    edition["label"],
+                    request_id,
+                    edition_id,
+                ),
             ),
         ]
     )
@@ -87,15 +97,29 @@ def register_publication(bp):
         owner = g.user["id"]
         values = request.form if request.method == "POST" else request.args
         version = values.get("version") or None
-        edition = resolve_edition(service_id, owner, version=version)
+        audience, selected = requested(values)
+        layout = layout_for(get_database_gateway(), owner, service_id)
+        if request.method == "POST" and values.get("layout_override"):
+            try:
+                layout = _parse({**BASE, **layout}, export=True)
+            except ValueError:
+                abort(400)
+        edition = resolve_edition(
+            service_id,
+            owner,
+            version=version,
+            audience=audience,
+            selected=selected,
+            layout=layout,
+        )
         if not edition:
             abort(404)
         db = get_database_gateway()
         message = None
-        if request.method == "POST":
+        if request.method == "POST" and values.get("action") != "preview":
             action = values.get("action")
             if action == "live":
-                if version:
+                if version or audience != "celebrant":
                     abort(400)
                 if edition["pending"]:
                     return redirect(review_url(service_id, "share"))
@@ -145,6 +169,7 @@ def register_publication(bp):
             "publication.html",
             service_id=service_id,
             edition=edition,
+            audiences=AUDIENCES,
             versions=versions,
             version=version,
             links=links,
@@ -222,8 +247,8 @@ def display_share(share_uuid):
         "text.html",
         service_id=sid,
         allow_export=False,
-        publication=label,
         live_change=not row["edition_id"],
+        publication=label + " · " + AUDIENCES.get(edition["audience"], "Celebrant"),
         generated_at_display=timestamp(updated, edition.get("zone")),
         **edition["context"],
     )

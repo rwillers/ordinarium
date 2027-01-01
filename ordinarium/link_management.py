@@ -21,6 +21,7 @@ from .db import get_database_gateway
 from .infrastructure import DatabaseStatement as SQL
 from .password_security import hash_password
 from .planning_time import read_metadata, validate_schedule
+from .document_editions import AUDIENCES
 from .publication_routes import links_for
 
 
@@ -210,6 +211,7 @@ def register_links(bp):
                 "manage_links.html",
                 service_id=service_id,
                 links=rows,
+                audiences=AUDIENCES,
                 zone=zone,
                 service=saved,
                 error=error,

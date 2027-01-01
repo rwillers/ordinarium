@@ -2,6 +2,7 @@
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static',filename='styles/publication.css') }}">
 <script defer src="{{ url_for('static',filename='scripts/publication.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/documents.css') }}">
 <div class="publication" id="page">
 <nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → <a href="{{ url_for('main.service',service_id=service_id) }}">Plan</a> → Share and publish</nav>
 <h1>Share and publish</h1>
@@ -13,16 +14,32 @@
 <p>Anyone with the link can read this copy. Later edits won’t change it.</p>
 {% if versions %}
 <form method="get" class="pub-tools">
+<input type="hidden" name="audience" value="{{ edition.audience }}">
 <label>Service version
 <select name="version">
 <option value="">Current service</option>
 {% for v in versions %}<option value="{{ v.id }}" {% if version==v.id|string %}selected{% endif %}>{{ v.label }} · {{ publication_time(v.created_at,edition.zone) }}</option>{% endfor %}
 </select></label>
 <button class="plan-submit">Load version</button>
-<small role="status" data-load-version hidden>Load the selected version before publishing.</small>
+<small role="status" data-load-version hidden>Load the selected version and review its content choices before publishing.</small>
 </form>
 {% endif %}
 {% if version %}<p>Using today’s house texts and preferences with this saved version. Your working service stays unchanged.</p>{% endif %}
+<form method="post" class="documents" id="publication-edition">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="version" value="{{ version or '' }}">
+{% macro layout_inputs() %}
+{% if edition.layout %}<input type="hidden" name="layout_override" value="1">
+{% for field in ['paper','size','font','breaks','numbers','name','header','footer'] %}<input type="hidden" name="{{ field }}" value="{{ edition.layout.get(field,'') }}">{% endfor %}
+{% if not edition.layout.logo %}<input type="hidden" name="remove_logo" value="1">{% endif %}
+{% endif %}
+{% endmacro %}
+{{ layout_inputs() }}
+{% include "_document_audience.html" %}
+{% include "_document_content.html" %}
+<button class="plan-submit" name="action" value="preview">Update preview</button>
+<p hidden data-edition-changed role="status">Update the preview before publishing these changes.</p>
+</form>
 <details>
 <summary>Preview · {{ edition.label }}</summary>
 <div id="text">
@@ -33,6 +50,10 @@
 </details>
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{{ layout_inputs() }}
+<input type="hidden" name="audience" value="{{ edition.audience }}">
+<input type="hidden" name="for_audience" value="{{ edition.audience }}">
+{% for item in edition.choices if item.checked %}<input type="hidden" name="section" value="{{ item.token }}">{% endfor %}
 <input type="hidden" name="request_id" value="{{ request_id }}">
 <input type="hidden" name="version" value="{{ version or '' }}">
 <input type="hidden" name="stamp" value="{{ edition.stamp }}">
@@ -47,7 +68,7 @@
 {% if not version and not links|rejectattr('edition_id')|list %}
 <section>
 <h2>Live link</h2>
-<p>Anyone with the link sees your latest saved edits. Use this for a working copy.</p>
+<p>Anyone with the link sees the complete celebrant edition, including local text and future edits.</p>
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <button class="plan-submit" name="action" value="live">Create live link</button>
@@ -58,7 +79,7 @@
 <section id="links"><h2>Shared links</h2>
 {% for link in links %}
 <article id="link-{{ link.id }}" tabindex="-1">
-<h3>{{ 'Fixed version' if link.edition_id else 'Live · follows edits' }}{% if link.label %} · {{ link.label }}{% endif %}</h3>
+<h3>{{ 'Fixed version' if link.edition_id else 'Live · follows edits' }}{% if link.edition_id %} · {{ audiences[link.audience] }}{% endif %}{% if link.label %} · {{ link.label }}{% endif %}</h3>
 <p>{{ publication_time(link.created_at,edition.zone) }}{% if link.protected %} · Password required{% endif %}{% if link.expired %} · Expired{% endif %}</p>
 <a href="{{ url_for('main.manage_links',service_id=service_id,_anchor='link-'~link.id) }}">Manage this link</a>
 {% if not link.expired %}
@@ -67,6 +88,7 @@
 <button type="button" class="plan-submit" data-copy-link>Copy link</button>
 <a href="{{ url }}">Open link</a></div>
 <small role="status"></small>{% endif %}
+{% if link.edition_id %}<p>Download this fixed version · {% for ext in ['pdf','docx'] %}<a href="{{ url_for('main.fixed_document',service_id=service_id,edition_id=link.edition_id,extension=ext) }}">{{ 'PDF' if ext=='pdf' else 'Word' }}</a>{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
 </article>
 {% endfor %}
 </section>

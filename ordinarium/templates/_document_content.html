@@ -1,0 +1,10 @@
+<p><strong>{{ audiences[edition.audience] }}</strong> · {{ edition.context.ordinaries|length }} {{ "section" if edition.context.ordinaries|length == 1 else "sections" }}</p>
+{% if edition.choices %}
+<details {% if edition.audience=='reader' %}open{% endif %}><summary>Choose content</summary>
+<p>Check local wording before including it. Only the headings appear in the order of service.</p>
+{% for item in edition.choices %}
+<label class="doc-check"><input type="checkbox" name="section" value="{{ item.token }}" {% if item.checked %}checked{% endif %}><span>{{ item.title }}{% if item.local %} · Local text{% endif %}</span></label>
+{% if item.local %}<details><summary>Read {{ item.title }}</summary><p class="doc-sample">{{ item.sample }}</p></details>{% endif %}
+{% endfor %}
+</details>
+{% endif %}
