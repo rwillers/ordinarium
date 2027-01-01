@@ -94,3 +94,42 @@
 }
 .review-fields > div { min-width: 0; flex: 1 1 18rem; }
 .date-planning [hidden] { display: none !important; }
+
+.saved-schedules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.25rem;
+    margin: 1rem 0 1.5rem;
+}
+.saved-schedules [aria-current] { color: var(--ink); text-decoration: none; font-weight: 600; }
+#page.date-planning form > h3, #page.date-planning .reuse-schedule h3 { margin: 0 0 .5rem; }
+.date-planning .range-fields, .date-planning .slot-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    padding-block: 1.25rem;
+}
+.date-planning .range-fields {
+    border-block: 1px solid var(--rule);
+    margin: 1.5rem 0 2rem;
+}
+.date-planning .slot-fields {
+    grid-template-columns: minmax(8rem, .7fr) 1.35fr 1fr 1.5fr;
+    margin: 0;
+}
+.slot-fields [data-remove] { grid-column: 1 / -1; justify-self: end; }
+.date-planning .reuse-schedule {
+    border-top: 1px solid var(--rule);
+    margin-top: 2rem;
+    padding-top: 1.75rem;
+}
+.reuse-schedule .review-fields { align-items: end; }
+.reuse-schedule .auth-toggle { font-weight: 400; }
+.reuse-schedule input[type=checkbox] { accent-color: var(--wine); margin: 0 .25rem 0 0; }
+@media (max-width: 58rem) {
+    .date-planning .slot-fields, .date-planning .range-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 36rem) {
+    .date-planning .slot-fields, .date-planning .range-fields { grid-template-columns: minmax(0, 1fr); }
+    .planning-nav .calendar-shortcut { margin-left: 0; flex-basis: 100%; }
+    .date-planning #slots + .review-heading > button { flex: 1 1 auto; }
+}

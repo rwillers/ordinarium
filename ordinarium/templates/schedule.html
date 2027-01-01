@@ -3,11 +3,12 @@
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static',filename='styles/date_review.css') }}">
 <div id="page" class="date-planning">
-<nav class="home-links"><a href="{{ url_for('main.planning_calendar') }}">My calendar</a></nav>
-<a href="{{ url_for('main.services') }}">Services</a> / Multiple services
+{% from '_planning_nav.html' import planning_nav %}
+{% from '_planning_zones.html' import zone_select %}
+{{ planning_nav('Multiple services', calendar=true) }}
 <h2>Plan a schedule</h2>
 {% if patterns %}
-<nav class="home-links" aria-label="My schedules">
+<nav class="saved-schedules" aria-label="My schedules">
 <a href="{{ url_for('main.schedule') }}">New schedule</a>
 {% for id,p in patterns.items() %}<a href="{{ url_for('main.schedule',pattern=id,day=day.isoformat(),span=span) }}" {% if id==key %}aria-current="page"{% endif %}>{{ p.name }}</a>{% endfor %}
 </nav>
@@ -15,25 +16,25 @@
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="pattern" value="{{ key }}">
-<div class="review-fields">
-<label>Plan for <select name="span">{% for id,label in [('day','One date'),('month','Entire month'),('season','Liturgical season containing this date'),('range','Date range')] %}<option value="{{ id }}" {% if id==span %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-<label>Date <input name="day" type="date" value="{{ day }}" required></label>
-<label>Through <input name="end" type="date" value="{{ request.args.get('end','') }}"></label>
-<label>Repeat on <select name="weekday">{% for dayname in weekdays %}<option value="{{ loop.index0 }}" {% if loop.index0==pattern.weekday %}selected{% endif %}>{{ dayname }}</option>{% endfor %}</select></label>
+<div class="review-fields range-fields">
+<label>Plan for <select name="span">{% for id,label in [('day','One date'),('month','Entire month'),('season','Liturgical season'),('range','Date range')] %}<option value="{{ id }}" {% if id==span %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label><span id="date-label">Date</span><input name="day" type="date" value="{{ day }}" required></label>
+<label>End date <input name="end" type="date" value="{{ request.args.get('end','') }}"></label>
+<label><span id="weekday-label">Repeat on</span><select name="weekday">{% for dayname in weekdays %}<option value="{{ loop.index0 }}" {% if loop.index0==pattern.weekday %}selected{% endif %}>{{ dayname }}</option>{% endfor %}</select></label>
 </div>
 <h3>Service times</h3>
-<p>Enter local times for each service. These times take precedence over templates. You can review up to 100 services at once.</p>
-{% include '_zone_list.html' %}
+<p>Choose a local time and a template or rite for each service. The times here replace any times saved in your templates.</p>
+
 <div id="slots">
 {% for slot in pattern.slots %}
-<div class="review-fields review-row">
+<div class="review-fields review-row slot-fields">
 <label>Time <input type="time" name="time" value="{{ slot.time }}" required></label>
-<label>Time zone <input name="zone" list="zone-list" value="{{ slot.zone }}" placeholder="America/New_York" required></label>
-<label>Location or label <input name="location" value="{{ slot.location }}" maxlength="100"></label>
+<label>Time zone {{ zone_select('zone', slot.zone, required=true) }}</label>
+<label>Location (optional) <input name="location" value="{{ slot.location }}" maxlength="100"></label>
 <label>Template or rite <select name="base" required>
 {% if slot.template_id and slot.template_id not in choices|map(attribute='id')|list %}<option value="" selected>Choose a replacement template</option>{% endif %}
 {% for t in choices %}<option value="{{ t.id }}" {% if t.id==slot.template_id %}selected{% endif %}>{{ t.name }} · {{ t.rite }}{{ ' · Parish' if t.parish }}</option>{% endfor %}
-{% for rite in rites %}<option value="{{ rite }}" {% if not slot.template_id and slot.rite==rite %}selected{% endif %}>{{ rite }} · Defaults</option>{% endfor %}
+{% for rite in rites %}<option value="{{ rite }}" {% if not slot.template_id and slot.rite==rite %}selected{% endif %}>{{ rite }} · Standard order</option>{% endfor %}
 </select></label>
 <button type="button" class="plan-submit" data-remove>Remove time</button>
 </div>
@@ -43,14 +44,16 @@
 <button type="button" class="plan-submit" id="another">Add another time</button>
 <button class="plan-submit primary-action">Review dates</button>
 </div>
+<section class="reuse-schedule">
 <h3>Reuse this schedule</h3>
-<p>Save the weekday and service times for later. Saving creates no services and never changes existing plans.</p>
+<p>Save the weekday, times and templates for another week. Saving a schedule won’t create or change any services.</p>
 <div class="review-fields">
-<label>Name <input name="name" value="{{ pattern.name }}" maxlength="80"></label>
-<label class="auth-toggle"><span><input type="checkbox" name="active" {% if pattern.active %}checked{% endif %}> Show missing times on Home and Calendar each week</span></label>
+<label>Schedule name <input name="name" value="{{ pattern.name }}" maxlength="80"></label>
+<label class="auth-toggle"><span><input type="checkbox" name="active" {% if pattern.active %}checked{% endif %}> Show missing services on Home and Calendar each week</span></label>
 <button class="plan-submit" name="save" value="1">{{ 'Update schedule' if key else 'Save schedule' }}</button>
 {% if key %}<button class="plan-submit" name="remove" value="1" formnovalidate>Delete schedule</button>{% endif %}
 </div>
+</section>
 </form>
 </div>
 <script>
@@ -62,7 +65,9 @@ function updateTimes(){
 addTime.onclick=()=>{
  const row=slots.lastElementChild.cloneNode(true)
  slots.append(row)
- row.querySelector('select').value= row.previousElementSibling.querySelector('select').value
+ for (const select of row.querySelectorAll('select')) {
+   select.value = row.previousElementSibling.querySelector('[name=' + select.name + ']').value
+ }
  const input=row.querySelector('[name=time]')
  input.value=''
  updateTimes()
@@ -75,7 +80,8 @@ span.onchange=()=>{
  const end=document.querySelector('[name=end]')
  end.required=span.value==='range'
  end.parentElement.hidden=!end.required
- document.querySelector('[name=weekday]').parentElement.firstChild.nodeValue = span.value==='day' ? 'Weekday for saved schedule ' : 'Repeat on '
+ document.querySelector('#date-label').textContent = {range:'Start date',month:'Date in the month',season:'Date in the season',day:'Date'}[span.value]
+ document.querySelector('#weekday-label').textContent = span.value==='day' ? 'Saved schedule weekday' : 'Repeat on'
 }
 span.onchange()
 </script>

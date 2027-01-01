@@ -1,7 +1,7 @@
 {% for preview in previews %}
 <section class="sync-review">
 	<h3>{{ preview.action }}</h3>
-	<strong>{{ preview.date }}{% if preview.schedule %} · {{ preview.schedule.label }}{% endif %} · {{ preview.plan }}</strong>
+	<strong>{{ preview.date|full_date }}{% if preview.schedule %} · {{ preview.schedule.label }}{% endif %} · {{ preview.plan }}</strong>
 	<p class="template-hint">{{ preview.service_type }}</p>
 	{% if preview.template %}<p>Planning Center will copy template {{ preview.template }} into the new plan. Only teams, needed positions and notes are copied from the template.</p>{% endif %}
 	{% if preview.switches %}<p>The previous plan will be disconnected. Its contents will stay in Planning Center.</p>{% endif %}
