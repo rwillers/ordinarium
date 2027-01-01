@@ -1,3 +1,4 @@
+import base64
 import io
 
 from .docx_blocks import extract_blocks, extract_inline_tokens
@@ -21,10 +22,17 @@ def render_docx_bytes(context):
     section.left_margin = Inches(1)
     section.right_margin = Inches(1)
 
+    layout = context.get("layout") or {}
+    size = int(layout.get("size", 11))
+    if layout.get("paper") == "a4":
+        from docx.shared import Mm
+
+        section.page_width = Mm(210)
+        section.page_height = Mm(297)
     styles = document.styles
     normal_style = styles["Normal"]
-    normal_style.font.name = "Georgia"
-    normal_style.font.size = Pt(11)
+    normal_style.font.name = layout.get("font", "Georgia")
+    normal_style.font.size = Pt(size)
     normal_style.paragraph_format.space_before = Pt(0)
     normal_style.paragraph_format.space_after = Pt(10)
 
@@ -61,7 +69,7 @@ def render_docx_bytes(context):
     section_style.paragraph_format.keep_with_next = True
 
     body_style = ensure_style("LiturgyBody")
-    body_style.font.size = Pt(11)
+    body_style.font.size = Pt(size)
     body_style.paragraph_format.space_before = Pt(0)
     body_style.paragraph_format.space_after = Pt(10)
 
@@ -101,6 +109,38 @@ def render_docx_bytes(context):
             if token["rubric"]:
                 run.font.color.rgb = rubric_color
 
+    if layout:
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+
+        for area, field in [(section.header, "header"), (section.footer, "footer")]:
+            line = area.paragraphs[0]
+            line.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            line.add_run(layout.get(field, "")).font.size = Pt(9)
+        if layout.get("numbers") == "on":
+            number = OxmlElement("w:fldSimple")
+            number.set(qn("w:instr"), "PAGE")
+            line.add_run("   ")
+            line._p.append(number)
+        if layout.get("logo") or layout.get("name"):
+            brand = document.add_paragraph()
+            brand.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            brand.paragraph_format.keep_with_next = True
+            if layout.get("logo"):
+                logo = brand.add_run().add_picture(
+                    io.BytesIO(base64.b64decode(layout["logo"])), width=Inches(1.5)
+                )
+                if logo.height > Inches(0.7):
+                    logo.width = int(logo.width * Inches(0.7) / logo.height)
+                    logo.height = Inches(0.7)
+                brand.add_run().add_break()
+            brand.add_run(layout.get("name", ""))
+        body_style.paragraph_format.widow_control = True
+        title_style.paragraph_format.keep_with_next = True
+        subtitle_style.paragraph_format.keep_with_next = True
+        title_style.font.size = Pt(size + 4)
+        section_style.font.size = Pt(size - 1)
+        scripture_style.font.size = Pt(size - 2)
     title_paragraph = document.add_paragraph(style=title_style)
     title_paragraph.add_run(context.get("title", ""))
     title_paragraph.add_run().add_break()
@@ -112,9 +152,11 @@ def render_docx_bytes(context):
     if context.get("service_title"):
         document.add_paragraph(context["service_title"], style=subtitle_style)
 
-    for ordinary in context["ordinaries"]:
+    for index, ordinary in enumerate(context["ordinaries"]):
         if ordinary.get("show_title") and ordinary.get("title_inline_html"):
             paragraph = document.add_paragraph(style=section_style)
+            if index and layout.get("breaks") == "sections":
+                paragraph.paragraph_format.page_break_before = True
             add_inline_tokens(
                 paragraph, extract_inline_tokens(ordinary["title_inline_html"])
             )

@@ -3,9 +3,35 @@
 	<head>
 		<meta charset="utf-8">
 		<title>{{ title }}{% if service_title %} - {{ service_title }}{% endif %}</title>
-		<style>{{ export_css }}</style>
+		<style>{{ export_css }}
+        {% if layout %}
+        @page {
+            size: {{ 'A4' if layout.paper == 'a4' else 'Letter' }};
+            @top-center {content: element(docHeader); font-size: 9pt;}
+            @bottom-center {content: element(docFooter); font-size: 9pt;}
+            {% if layout.numbers == 'on' %}@bottom-right {content: counter(page); font-size:9pt;}{% endif %}
+        }
+        .doc-header {position: running(docHeader)}
+        .doc-footer {position: running(docFooter)}
+        .branding {text-align:center; break-after:avoid}
+        .branding img {max-width:1.5in;max-height:.7in}
+        body, #text code {font-family:"{{ layout.font }}",{% if layout.font=='Arial' %}"Liberation Sans","DejaVu Sans",sans-serif{% else %}"Liberation Serif","DejaVu Serif",serif{% endif %}; font-size:{{ layout.size }}pt; overflow-wrap:anywhere}
+        #text h1,#text h2 {break-after:avoid}
+        #text p {orphans:3;widows:3}
+        {% if layout.breaks == 'sections' %}.text-element ~ .text-element:has(h3) {break-before:page}{% endif %}
+        @media screen {body {padding:1em}.doc-header,.doc-footer {text-align:center;font-size:9pt}}
+        {% endif %}
+        </style>
 	</head>
 	<body>
+        {% if layout %}
+        <div class="doc-header">{{ layout.header }}</div>
+        <div class="doc-footer">{{ layout.footer }}</div>
+        {% if layout.logo or layout.name %}<div class="branding">
+            {% if layout.logo %}<img alt="" src="data:image/png;base64,{{ layout.logo }}"><br>{% endif %}
+            {{ layout.name }}
+        </div>{% endif %}
+        {% endif %}
 		<div id="text">
 			<h1>
 				{{ title }}<br>

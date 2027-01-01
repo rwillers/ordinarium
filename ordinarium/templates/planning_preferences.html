@@ -13,6 +13,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% if editing_template %}
         <h3>{{ item.name }} · {{ item.rite }}</h3>
+        <p><a href="{{ url_for('main.document_defaults',scope='template:'+item.id) }}">Document defaults for this template</a></p>
         <p>Leave fields blank to use your usual settings. A saved time applies when you choose this template yourself. If Ordinarium suggests the template, it keeps your usual time.</p>
         {% else %}
         <h3>{{ service_day }}</h3>

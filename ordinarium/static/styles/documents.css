@@ -1,0 +1,19 @@
+#page.documents {max-width: 780px; margin: 20px auto 60px; overflow-wrap:anywhere; line-height:1.5}
+.documents h1 {font-size: clamp(1.8rem,4vw,2.4rem); line-height:1.2; margin:24px 0 12px}
+.documents h2 {font-size:1.35rem!important; margin:20px 0 10px}
+.documents :is(p,label,summary,select,input,button,nav) {font: 1rem/1.5 Arial,sans-serif}
+.documents p {margin:8px 0 16px}
+.documents label {display:grid; gap:6px; min-width:0}
+.documents :is(select,input:not([type=checkbox])) {box-sizing:border-box; min-height:44px; padding:8px; width:100%; min-width:0; max-width:100%; border:1px solid #978c81; border-radius:6px; background:#fff; color:inherit}
+.documents :is(.doc-check, .doc-actions) {display:flex; align-items:center; gap:12px; min-height:44px}
+.documents .doc-check {cursor:pointer; padding:6px 0}
+.documents .doc-check input {width:20px; height:20px; flex-shrink:0}
+.documents .doc-actions {flex-wrap:wrap; margin:18px 0 28px}
+.documents .doc-fields {display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:16px; margin:20px 0}
+.documents summary {cursor:pointer; color:var(--wine); padding:12px 0}
+.documents details {border-block:1px solid var(--rule); margin:12px 0}
+.documents details[open] {padding-bottom:16px}
+.documents button {min-height:44px}
+.documents .primary-action {background:var(--wine); color:white}
+.documents iframe {width:100%; height:70vh; border:1px solid var(--rule); background:white}
+.documents [role=alert] {border-left:4px solid var(--wine);padding:8px 12px; background:#f4e8e6}
