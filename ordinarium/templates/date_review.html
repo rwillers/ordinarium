@@ -12,7 +12,7 @@
 <input type="hidden" name="ticket" value="{{ ticket }}">
 {% for row in rows %}
 {% set i=row.index %}
-<section id="date-{{ i }}" class="review-row">
+<section id="date-{{ i }}" class="review-row" tabindex="-1">
 <div class="review-heading">
 <h3>{{ row.day.strftime('%a, %b %d, %Y') }}{% if row.meta.time %} · {{ row.meta.time }} {{ row.meta.zone }}{% endif %} {{ row.meta.location }}</h3>
 {% if row.done %}<a href="{{ url_for('main.service',service_id=row.done) }}">Created · View service</a>
@@ -53,6 +53,7 @@
 </form>
 </div>
 <script>
+document.getElementById(location.hash.slice(1))?.focus()
 const actions = [...document.querySelectorAll('[data-action]')]
 document.querySelector('.date-planning form').addEventListener('change', event => {
  const count = actions.filter(item => item.value !== 'skip').length
