@@ -23,6 +23,10 @@ def _enable_pco_feature(app, user_id):
 @pytest.fixture(autouse=True)
 def mock_plan_reads(monkeypatch):
     monkeypatch.setattr("ordinarium.pco_sync.list_plan_items", lambda *_: [])
+    monkeypatch.setattr(
+        "ordinarium.pco_plan_operations.list_plans_by_title", lambda *_: []
+    )
+    monkeypatch.setattr("ordinarium.pco_plan_operations.list_plan_times", lambda *_: [])
 
 
 def _post_batch_sync_and_wait(client, payload):
@@ -255,9 +259,9 @@ def test_services_pco_batch_sync_handles_mixed_modes(
         sync_calls.append((service_id, service_type_id, plan_id, sync_mode))
         return {"synced_at": "2099-01-01T10:00:00", "item_count": 1}
 
-    monkeypatch.setattr("ordinarium.service_pco_routes.create_plan", fake_create_plan)
+    monkeypatch.setattr("ordinarium.pco_plan_operations.create_plan", fake_create_plan)
     monkeypatch.setattr(
-        "ordinarium.service_pco_routes.create_plan_time", fake_create_plan_time
+        "ordinarium.pco_plan_operations.create_plan_time", fake_create_plan_time
     )
     monkeypatch.setattr("ordinarium.service_pco_routes.fetch_plan", fake_fetch_plan)
     monkeypatch.setattr(
@@ -424,12 +428,12 @@ def test_services_pco_batch_sync_create_new_imports_selected_template(
         )
         return {"synced_at": "2099-04-01T10:00:00", "item_count": 1}
 
-    monkeypatch.setattr("ordinarium.service_pco_routes.create_plan", fake_create_plan)
+    monkeypatch.setattr("ordinarium.pco_plan_operations.create_plan", fake_create_plan)
     monkeypatch.setattr(
-        "ordinarium.service_pco_routes.create_plan_time", fake_create_plan_time
+        "ordinarium.pco_plan_operations.create_plan_time", fake_create_plan_time
     )
     monkeypatch.setattr(
-        "ordinarium.service_pco_routes.import_plan_template",
+        "ordinarium.pco_plan_operations.import_plan_template",
         fake_import_plan_template,
     )
     monkeypatch.setattr(
@@ -483,7 +487,7 @@ def test_services_pco_batch_sync_template_import_failure_does_not_link(
     sync_calls = []
 
     monkeypatch.setattr(
-        "ordinarium.service_pco_routes.create_plan",
+        "ordinarium.pco_plan_operations.create_plan",
         lambda *_args: {
             "data": {
                 "id": "created-template-failure",
@@ -492,7 +496,7 @@ def test_services_pco_batch_sync_template_import_failure_does_not_link(
         },
     )
     monkeypatch.setattr(
-        "ordinarium.service_pco_routes.create_plan_time",
+        "ordinarium.pco_plan_operations.create_plan_time",
         lambda *_args: None,
     )
 
@@ -500,7 +504,7 @@ def test_services_pco_batch_sync_template_import_failure_does_not_link(
         raise PcoApiError("Template import failed.", status_code=400)
 
     monkeypatch.setattr(
-        "ordinarium.service_pco_routes.import_plan_template",
+        "ordinarium.pco_plan_operations.import_plan_template",
         fake_import_plan_template,
     )
     monkeypatch.setattr(

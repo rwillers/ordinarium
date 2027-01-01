@@ -52,10 +52,7 @@ from .queue_publisher import (
 from .pco_preview import preview_row, receipt, read_receipt
 from .pco_sync import (
     PcoSyncError,
-    create_plan,
-    create_plan_time,
     fetch_plan,
-    import_plan_template,
     list_plans_for_date,
     list_plan_templates,
     sync_service_plan,
@@ -428,6 +425,10 @@ def _execute_pco_batch_row(
         return dict(
             result, status="failed", error="This action has been retired. Review again."
         )
+    if mode == "create_new" and not row.get("review_revision"):
+        return dict(
+            result, status="failed", error="Review the plan before creating it."
+        )
     reviewed = {}
     if row.get("review_revision"):
         try:
@@ -444,7 +445,11 @@ def _execute_pco_batch_row(
             return dict(
                 result,
                 status="failed",
-                error="Service or plan changed after review. Review again.",
+                error=(
+                    "Plan setup may have finished. Check Planning Center before creating a plan. Review again."
+                    if mode == "create_new"
+                    else "Service or plan changed after review. Review again."
+                ),
             )
     if mode == "sync_linked":
         return _execute_pco_linked_batch_row(
@@ -480,42 +485,30 @@ def _execute_pco_batch_row(
             result["error"] = error
             return result
     if mode == "create_new":
-        if durable_plan_context is not None:
-            values = {
-                "service_type_id": service_type_id,
-                "service_type_name": service_type_name,
-                "plan_title": service_title or f"Service {service['service_date']}",
-                "plan_date": service["service_date"],
-                "plan_time": default_plan_time,
-                "timezone_offset": tz_offset,
-                "template_id": row["pco_plan_template_id"] or None,
-                "series_title": _to_text(service.get("season")) or None,
-            }
+        try:
             plan_id, plan_title, operation_id = complete_pco_plan_operation(
                 db=db,
                 user_id=user_id,
                 service_id=service_id,
                 access_token=access_token,
                 base_url=base_url,
-                values=values,
+                values={
+                    "service_type_id": service_type_id,
+                    "service_type_name": service_type_name,
+                    "plan_title": service_title or f"Service {service['service_date']}",
+                    "plan_date": service["service_date"],
+                    "plan_time": default_plan_time,
+                    "timezone_offset": tz_offset,
+                    "template_id": row["pco_plan_template_id"] or None,
+                    "series_title": _to_text(service.get("season")) or None,
+                },
             )
+        except (PcoApiError, PcoSyncError) as exc:
+            if propagate_retryable:
+                raise
+            return dict(result, status="failed", error=str(exc))
+        if durable_plan_context is not None:
             durable_plan_context["plan_operation_id"] = operation_id
-        else:
-            plan_id, plan_title, error = _create_pco_plan_for_batch_row(
-                base_url,
-                access_token,
-                service_type_id,
-                service_title,
-                service,
-                default_plan_time,
-                tz_offset,
-                row["pco_plan_template_id"],
-                propagate_retryable=propagate_retryable,
-            )
-            if error:
-                result["status"] = "failed"
-                result["error"] = error
-                return result
     upsert_service_pco_link(
         service_id,
         service_type_id,
@@ -620,74 +613,6 @@ def _resolve_existing_pco_plan(
     if not plan_data:
         return None, None, "PCO plan not found."
     return plan_id, (plan_data.get("attributes") or {}).get("title"), None
-
-
-def _create_pco_plan_for_batch_row(
-    base_url,
-    access_token,
-    service_type_id,
-    service_title,
-    service,
-    default_plan_time,
-    tz_offset,
-    plan_template_id=None,
-    *,
-    propagate_retryable=False,
-):
-    create_title = service_title or f"Service {service['service_date']}"
-    create_date = service["service_date"]
-    series_title = _to_text(service.get("season")) or None
-    try:
-        created = create_plan(
-            base_url,
-            access_token,
-            service_type_id,
-            create_title,
-            create_date,
-            series_title,
-        )
-    except PcoApiError as exc:
-        if propagate_retryable:
-            raise_if_retryable_pco_error(exc)
-            raise_if_terminal_pco_auth(exc)
-        return None, None, str(exc)
-    plan_data = created.get("data") if created else None
-    if not plan_data:
-        return None, None, "PCO plan creation failed."
-    plan_id = _to_text(plan_data.get("id"))
-    plan_title = (plan_data.get("attributes") or {}).get("title")
-    if not plan_id:
-        return None, None, "PCO plan creation failed."
-    try:
-        create_plan_time(
-            base_url,
-            access_token,
-            service_type_id,
-            plan_id,
-            create_date,
-            default_plan_time,
-            tz_offset,
-        )
-    except (PcoApiError, PcoSyncError) as exc:
-        if propagate_retryable:
-            raise_if_retryable_pco_error(exc)
-            raise_if_terminal_pco_auth(exc)
-        return None, None, str(exc)
-    if plan_template_id:
-        try:
-            import_plan_template(
-                base_url,
-                access_token,
-                service_type_id,
-                plan_id,
-                plan_template_id,
-            )
-        except PcoApiError as exc:
-            if propagate_retryable:
-                raise_if_retryable_pco_error(exc)
-                raise_if_terminal_pco_auth(exc)
-            return None, None, str(exc)
-    return plan_id, plan_title, None
 
 
 def _start_pco_batch_sync_worker(app, job_id, user_id):
@@ -831,46 +756,32 @@ def register_service_pco_routes(bp):
                 return render_error("Plan date is required.", 400)
             if not plan_time:
                 return render_error("Plan time is required.", 400)
-            try:
-                created = create_plan(
-                    base_url,
-                    connection["access_token"],
-                    service_type_id,
-                    plan_title,
-                    plan_date,
-                    series_title,
+            if _load_batch_links(db, [service_id]):
+                return render_error(
+                    "This service is already linked. Reload the service to review the plan.",
+                    409,
                 )
-            except PcoApiError as exc:
-                return render_error(str(exc), 400)
-            plan_data = created.get("data") if created else None
-            if not plan_data:
-                return render_error("PCO plan creation failed.", 400)
-            plan_id = plan_data.get("id")
-            plan_title = (plan_data.get("attributes") or {}).get("title")
             service_type_name = request.form.get("pco_service_type_name")
             try:
-                create_plan_time(
-                    base_url,
-                    connection["access_token"],
-                    service_type_id,
-                    plan_id,
-                    plan_date,
-                    plan_time,
-                    tz_offset,
+                plan_id, plan_title, _ = complete_pco_plan_operation(
+                    db=db,
+                    user_id=g.user["id"],
+                    service_id=service_id,
+                    access_token=connection["access_token"],
+                    base_url=base_url,
+                    values={
+                        "service_type_id": service_type_id,
+                        "service_type_name": service_type_name,
+                        "plan_title": plan_title,
+                        "plan_date": plan_date,
+                        "plan_time": plan_time,
+                        "timezone_offset": tz_offset,
+                        "template_id": plan_template_id or None,
+                        "series_title": series_title or None,
+                    },
                 )
             except (PcoApiError, PcoSyncError) as exc:
                 return render_error(str(exc), 400)
-            if plan_template_id:
-                try:
-                    import_plan_template(
-                        base_url,
-                        connection["access_token"],
-                        service_type_id,
-                        plan_id,
-                        plan_template_id,
-                    )
-                except PcoApiError as exc:
-                    return render_error(str(exc), 400)
         else:
             plan_id = request.form.get("pco_plan_id")
             if not plan_id:

@@ -19,7 +19,6 @@ from .service_history import (
     checkpoint,
     deleted_services,
     history_context,
-    run_guarded,
 )
 from .service_copy import (
     create_service_from_copy,
@@ -37,6 +36,53 @@ from .pco_store import get_service_pco_link
 from .pco_sync import list_service_types
 from .infrastructure import DatabaseStatement
 from .user_settings import resolve_user_settings
+
+
+def render_copy_interruption(
+    completed, batch, targets, current, fields, service_id, template_id, source_name
+):
+    rows = {row["id"]: row for row in current or []}
+    statuses = {}
+    retry = []
+    for target in batch:
+        row = rows.get(target["id"])
+        previous = target["payload"]
+        if current is None:
+            status = "Unconfirmed"
+        elif (
+            not row
+            or (row["rite"] or DEFAULT_RITE) != (previous["rite"] or DEFAULT_RITE)
+            or not row["service_date"]
+            or row["service_date"] < date.today().isoformat()
+        ):
+            status = "No longer eligible"
+        else:
+            status = (
+                "Changed elsewhere"
+                if row["revision"] != previous["revision"]
+                else "Not applied"
+            )
+            retry.append(target)
+        statuses.setdefault(status, []).append(target)
+    pending = targets[len(completed) + len(batch) :]
+    if pending:
+        statuses["Not attempted"] = pending
+        retry.extend(pending)
+    return render_template(
+        "copy_interrupted.html",
+        completed=completed,
+        total=len(targets),
+        statuses=statuses,
+        retry=retry,
+        fields=fields,
+        service_id=service_id,
+        template_id=template_id,
+        source_name=source_name,
+    ), (
+        409
+        if "Changed elsewhere" in statuses or "No longer eligible" in statuses
+        else 503
+    )
 
 
 def register_service_overview_routes(bp):
@@ -544,27 +590,71 @@ def register_service_overview_routes(bp):
                 changed=bool(confirmed),
                 source=source_copy,
             )
-        # Keep each destination atomic and stay within the D1 bridge's
-        # 50-statement limit even for a season of services.
+        # Allocate IDs before the first write so preparation failures cannot
+        # strand a partially applied selection. Never split one destination.
+        batches = []
         statements = []
-        revisions = {}
+        batch = []
+        owner = g.user["id"]
+        # The undo checkpoint doubles as a receipt when a bridge response is
+        # lost. A revision bump alone could equally be another planner's edit.
+        label = (
+            ("Before template" if template_id else "Before copy")
+            + " "
+            + uuid.uuid4().hex
+        )
         for target in targets:
-            version = target["payload"]["revision"]
             changes = checkpoint(
-                g.user["id"],
-                target["id"],
-                version,
-                "Before template" if template_id else "Before copy",
+                owner, target["id"], target["payload"]["revision"], label
             ) + configuration_statements(
-                db, g.user["id"], source_copy, target["id"], target["payload"], fields
+                db, owner, source_copy, target["id"], target["payload"], fields
             )
-            if statements and len(statements) + len(changes) > 50:
-                run_guarded(db, statements, revisions, g.user["id"])
-                statements = []
-                revisions = {}
-            revisions[target["id"]] = version
+            if len(changes) > 50:
+                return render_error("Too many custom elements to copy at once.", 400)
+            if len(statements) + len(changes) > 50:
+                batches.append((batch, statements))
+                batch, statements = [], []
+            batch.append(target)
             statements.extend(changes)
-        run_guarded(db, statements, revisions, g.user["id"])
+        batches.append((batch, statements))
+
+        completed = []
+        for batch, statements in batches:
+            try:
+                db.batch(statements)
+            except Exception:
+                current_app.logger.warning("Service copy interrupted", exc_info=True)
+                try:
+                    ids = [t["id"] for t in batch]
+                    slots = ",".join("?" for _ in ids)
+                    receipt = db.fetch_one(
+                        f"select 1 from service_history where user_id=? and kind='undo' and label=? and service_id in ({slots}) limit 1",
+                        (owner, label, *ids),
+                    )
+                    if receipt:
+                        # D1 and SQLite commit every statement in a batch together.
+                        completed.extend(batch)
+                        continue
+                    current = db.fetch_all(
+                        f"select id,revision,rite,service_date from services where user_id=? and id in ({slots})",
+                        (owner, *ids),
+                    )
+                except Exception:
+                    current_app.logger.warning(
+                        "Could not verify service copy", exc_info=True
+                    )
+                    current = None
+                return render_copy_interruption(
+                    completed,
+                    batch,
+                    targets,
+                    current,
+                    fields,
+                    service_id,
+                    template_id,
+                    source_name,
+                )
+            completed.extend(batch)
         if template_id:
             count = len(targets)
             flash(

@@ -108,6 +108,8 @@ To apply a saved template to existing services, select upcoming services of the 
 
 To copy from another service, open **Copy elements to...** in the source service. Choose the fields and destinations, then **Review changes**. Copies preserve the destination’s Planning Center publication records. Review any resulting plan changes when publishing. Check the listed removals before applying changes.
 
+If a copy or template update stops midway, the results show which services were updated and which still need attention. Review the remaining services to see a fresh preview before applying again. Check any unconfirmed services individually. Use **Undo** in each updated service to reverse its changes.
+
 ## Recovering a service
 
 Use **Undo** or **Redo** in the service editor. The last 50 edits are available across sessions, including changes made by copying or applying a template. A new edit clears redo. **Versions** saves a named snapshot that can be restored later. Restoring a version changes the local service and can be undone. It does not reverse changes in Planning Center.

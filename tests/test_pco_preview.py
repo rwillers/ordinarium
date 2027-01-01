@@ -1,4 +1,7 @@
 import pytest
+
+from ordinarium import pco_plan_operations as ops
+from ordinarium.pco_client import PcoApiError
 from ordinarium.db import get_db
 
 
@@ -137,3 +140,43 @@ def test_publishing_and_disconnect_respect_worker_lock(plan, app):
         client.post(path, headers=headers, data=form).json["sync_status"] == "success"
     )
     assert len(calls) == 1
+
+
+def test_single_plan_retry(plan, monkeypatch):
+    client, _, calls = plan
+
+    def create(*args):
+        calls.append("created")
+        return {"data": {"id": str(len(calls)), "attributes": {"title": "Sunday"}}}
+
+    time_calls = []
+
+    def time(*args):
+        time_calls.append(args[3])
+        if len(time_calls) == 1:
+            raise PcoApiError("Temporary outage", status_code=503)
+
+    monkeypatch.setattr(ops, "list_plans_by_title", lambda *_: [])
+    monkeypatch.setattr(ops, "list_plan_times", lambda *_: [])
+    monkeypatch.setattr(ops, "create_plan", create)
+    monkeypatch.setattr(ops, "create_plan_time", time)
+    data = dict(
+        mode="create",
+        pco_service_type_id="type",
+        pco_plan_title="Sunday",
+        pco_plan_date="2099-01-04",
+        pco_plan_time="10:00",
+        pco_plan_tz_offset="0",
+    )
+    assert client.post("/service/501/pco/unlink").status_code == 302
+    failed = client.post("/service/501/pco/link", data=data)
+    assert failed.status_code == 400
+    assert "Check Planning Center before retrying" in failed.text
+    assert "Link existing plan" in failed.text
+    assert client.post("/service/501/pco/link", data=data).status_code == 302
+    assert time_calls == ["1", "1"]
+    assert len(calls) == 1
+    assert client.post("/service/501/pco/link", data=data).status_code == 409
+    assert client.post("/service/501/pco/unlink").status_code == 302
+    assert client.post("/service/501/pco/link", data=data).status_code == 302
+    assert time_calls == ["1", "1", "2"]
