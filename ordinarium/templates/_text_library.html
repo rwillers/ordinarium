@@ -23,11 +23,9 @@
 <details class="text-library prayer-picker" data-prayers="{{ url_for('static', filename='occasional-prayers.json') }}">
 	<summary>Find a prayer from Occasional Prayers</summary>
 	<div class="library-tools">
-		<label>Show
+		<label>Collection
 			<select data-scope>
-				<option value="all">All prayers</option>
-				<option value="copy">Editable copies</option>
-				<option value="link">Links only</option>
+				<option value="all">All collections</option>
 			</select>
 		</label>
 		<label>Search prayers
@@ -35,7 +33,7 @@
 		</label>
 		<button class="plan-submit" type="button" data-clear>Clear</button>
 	</div>
-	<p class="template-hint">Choose a prayer to preview an editable copy or open the original on Occasional Prayers.</p>
+	<p class="template-hint">Preview a prayer and add it with its source credit. Keep the original wording unless you have permission to adapt it.</p>
 	<p role="status" class="template-hint" data-count></p>
 	<button type="button" class="plan-submit" data-retry hidden>Try again</button>
 	<div data-results></div>

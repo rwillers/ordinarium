@@ -22,25 +22,68 @@ def test_prayer_picker(planner):
     query = root.get_by_role("searchbox")
     query.fill("xwz123")
     expect(root.get_by_role("status")).to_contain_text("No matching")
-    for source in ["David Taylor", "Andrewes 2019"]:
-        query.fill(source)
+    scope = root.locator("[data-scope]")
+    expect(scope.locator("option")).to_have_count(20)
+    root.get_by_role("button", name="Clear").click()
+    expect(root.get_by_role("status")).to_contain_text("2,992 prayers")
+    for source, credit in [
+        ("davidtaylor", "W. David O. Taylor"),
+        ("acna2019", "Anglican Church in North America"),
+        ("other", "Ryan Willers"),
+    ]:
+        scope.select_option(source)
+        query.fill(
+            "Altar Prayer"
+            if source == "other"
+            else "Andrewes" if source == "acna2019" else "Hard Meetings"
+        )
         root.locator("[data-results] summary").first.click()
         expect(root.locator("[data-results] details[open] a")).to_be_visible()
-        expect(root.get_by_role("button", name="Use this prayer")).to_have_count(0)
-    query.fill("thanksgiving 1928")
-    expect(root.locator("[data-results] summary")).to_contain_text(
+        expect(root.locator("[data-results] details[open]")).to_contain_text(credit)
+        if source == "acna2019" and (folder := os.getenv("ORDINARIUM_SCREENSHOTS")):
+            root.locator(":scope > summary").evaluate(
+                "el => el.scrollIntoView({block:'start'})"
+            )
+            page.screenshot(path=Path(folder) / "catalog-acna.png")
+            page.set_viewport_size(dict(width=768, height=1040))
+            root.locator(":scope > summary").evaluate(
+                "el => el.scrollIntoView({block:'start'})"
+            )
+            page.screenshot(path=Path(folder) / "catalog-prayer.png")
+        root.get_by_role("button", name="Use this prayer").click()
+        saved = editor.locator("textarea").input_value()
+        assert credit in saved and f"https://occasionalprayers.com/{source}/" in saved
+        editor.locator("textarea").fill("")
+        editor.locator("input[name=title]").fill("")
+        root.locator(":scope > summary").click()
+    scope.select_option("parish-sacraments")
+    query.fill("Preparation for Marriage (4)")
+    root.locator(
+        "[data-results] summary", has_text="Preparation for Marriage (4)"
+    ).click()
+    root.get_by_label("Name 1 (optional)").fill("Grace")
+    root.get_by_label("Name 2 (optional)").fill("Peter")
+    expect(root.locator("[data-results] details[open] p")).to_contain_text(
+        "Grace and Peter"
+    )
+    expect(root.locator("[data-results] details[open] strong")).to_have_count(0)
+    scope.select_option("tec1928")
+    query.fill("Merciful Providence")
+    expect(root.locator("[data-results] summary").first).to_contain_text(
         "Merciful Providence"
     )
     for width in (1280, 768, 390, 320):
         page.set_viewport_size({"width": width, "height": 844})
         assert editor.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     query.fill("sick person 1928")
-    root.locator("[data-results] summary").press("Enter")
-    preview = root.locator("[data-results] p")
+    root.locator("[data-results] summary", has_text="For a Sick Person").first.press(
+        "Enter"
+    )
+    preview = root.locator("[data-results] details[open] p")
     expect(preview).to_contain_text("servant for whom")
     expect(preview.locator("strong")).to_have_text("Amen.")
     root.get_by_label("Name (optional)").fill("Mary")
-    root.get_by_label("Pronouns").select_option("she")
+    root.locator("details[open]").get_by_label("Pronouns").select_option("she")
     expect(preview).to_contain_text("servant Mary for whom")
     expect(preview).to_contain_text("upon her")
     expect(preview).to_contain_text("she may dwell")
@@ -55,7 +98,7 @@ def test_prayer_picker(planner):
             "el => el.scrollWidth <= el.clientWidth + 1"
         )
         if folder := os.getenv("ORDINARIUM_SCREENSHOTS"):
-            page.screenshot(path=Path(folder) / f"prayers-after-{width}.png")
+            page.screenshot(path=Path(folder) / f"catalog-after-{width}.png")
     editor.locator("textarea").fill("Unfinished draft")
     page.once("dialog", lambda dialog: dialog.dismiss())
     root.get_by_role("button", name="Use this prayer").press("Enter")
