@@ -159,3 +159,19 @@ def test_compare_actual_payload_and_position_without_network(
         assert findings(owner)["pco"]["fingerprint"] != reordered["fingerprint"]
         update_service_pco_sync_status(202, "failed")
         assert "failed" in findings(owner)["pco"]["message"]
+
+
+def test_linked_but_never_published_without_items(
+    app, auth_client, service_factory, monkeypatch
+):
+    _, owner = auth_client
+    service_factory(owner, 202, service_date="2027-03-07")
+    monkeypatch.setattr(
+        "ordinarium.review_exceptions._load_service_plan",
+        lambda sid, uid: ({"id": sid}, []),
+    )
+    with app.test_request_context():
+        upsert_service_pco_link(202, "type", "plan")
+        assert "hasn’t been published" in findings(owner)["pco"]["message"]
+        update_service_pco_sync_status(202, "success")
+        assert not findings(owner)

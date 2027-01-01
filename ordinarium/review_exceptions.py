@@ -96,12 +96,12 @@ def _published(db, service_id, owner_id):
     ]
     if link["last_sync_status"] == "failed":
         message = "The last Planning Center publication failed. Review the plan before trying again."
-    elif previous == outgoing:
-        return None
     elif not previous and not link["last_sync_status"]:
         message = (
             "This service is linked to Planning Center but hasn’t been published yet."
         )
+    elif previous == outgoing:
+        return None
     else:
         message = "The liturgy has unpublished changes. Review the items and their order before publishing to Planning Center."
     return _finding(
