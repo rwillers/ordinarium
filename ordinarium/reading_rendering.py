@@ -58,7 +58,7 @@ def add_extra_readings(rows, resolved, positions):
             type="reading",
             title=reading_label(key),
             detailed_title=reading_label(key),
-            text=f"**{ref}**" + ("\n\n" + body if body else ""),
+            text=f"###### {ref}" + ("\n\n" + body if body else ""),
         )
 
     insertions = {}
