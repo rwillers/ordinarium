@@ -73,3 +73,39 @@ def test_schedule_and_template_origin_recovery(app, auth_client, service_factory
         )
     assert data == dict(settings, origins={f"custom:{custom}": f"custom:{original}"})
     assert "08:00 · Chapel" in client.get("/services").text
+
+
+def test_repeated_copies_preserve_custom_origins_only(app, auth_client, service_factory):
+    from ordinarium.db import get_database_gateway
+
+    client, owner = auth_client
+    service_factory(owner, 102, service_date="2099-01-04")
+    for text in ("First", "Second"):
+        client.post(
+            "/service/102/custom-element",
+            data={"title": "Prayer", "text": text, "autosave": "1"},
+        )
+    with app.app_context():
+        gateway = get_database_gateway()
+        source = load_service_copy_source(gateway, 102, owner)
+        original = {row["text"]: f"custom:{row['id']}" for row in source["custom_rows"]}
+        assert len(original) == 2
+        for day, metadata in [("11", {"location": "Chapel"}), ("18", {})]:
+            sid = create_service_from_copy(
+                gateway,
+                owner,
+                source,
+                {"service_date": f"2099-01-{day}", "planning_metadata": metadata},
+                REUSABLE,
+            )
+            source = load_service_copy_source(gateway, sid, owner)
+            saved = gateway.fetch_one(
+                "select planning_metadata from services where id=?", (sid,)
+            )
+            expected = {
+                f"custom:{row['id']}": original[row["text"]]
+                for row in source["custom_rows"]
+            }
+            assert json.loads(saved["planning_metadata"]) == dict(
+                metadata, origins=expected
+            )
