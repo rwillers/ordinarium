@@ -78,3 +78,25 @@ def test_no_appointment_needs_explicit_consent(auth_client):
     data = dict(ticket=ticket(first), confirm="1")
     assert client.post(PATH, data=data).status_code == 200
     assert client.post(PATH, data=dict(data, accept_0="1")).status_code == 302
+
+
+def test_review_honors_calendar_transfer_and_alternate(app, auth_client, monkeypatch):
+    from ordinarium import liturgical_calendar
+
+    # Simulate a calendar edition moving a feast to an existing Sunday.
+    with app.app_context():
+        holidays = list(liturgical_calendar._load_holidays())
+    moved = dict(next(r for r in holidays if r["handle"] == "Annunciation"), date="4/4")
+    monkeypatch.setattr(
+        liturgical_calendar,
+        "_load_holidays",
+        lambda: [r for r in holidays if r["handle"] != "Annunciation"] + [moved],
+    )
+    client, _ = auth_client
+    page = client.post(
+        PATH, data=dict(service_date="2027-04-04", observance_handle="Annunciation")
+    )
+    assert 'name="handle_0"' in page.text and "Annunciation" in page.text
+    saved = client.post(PATH, data=dict(ticket=ticket(page), confirm="1"))
+    assert saved.status_code == 302
+    assert "Annunciation" in client.get(saved.location).text
