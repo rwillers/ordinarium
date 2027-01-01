@@ -1,0 +1,17 @@
+{% if extra_readings %}
+<details class="extra-readings">
+	<summary>Additional readings ({{ extra_readings|length }})</summary>
+	<p class="template-hint">Choose which readings to include. {% if extra_readings|length > 1 %}Numbers pair each optional Vigil lesson with its response.{% endif %}</p>
+	{% for item in extra_readings %}
+	{% set saved = reading_selections.get(item.key, {}) %}
+	<div class="extra-reading" data-plan-token="reading:{{ item.key }}" data-ordinary-title="{{ item.label }}" data-lesson-kind="{{ item.key }}" data-lesson-custom="{{ saved.get('citation', '') }}">
+		<div>
+			<strong>{{ item.label }}{% if item.note %} · {{ item.note }}{% endif %}</strong>
+			<small data-reading-summary>{{ saved.get('citation') or item.citation or 'No appointed text' }}</small>
+			{% if item.missing %}<small>This reading does not match an appointment. Check the date and observance.</small>{% endif %}
+		</div>
+		{% if not item.key.startswith('unmapped:') %}<button type="button" class="plan-submit" data-service-option-edit aria-label="Choose {{ item.label }}">Choose</button>{% endif %}
+	</div>
+	{% endfor %}
+</details>
+{% endif %}

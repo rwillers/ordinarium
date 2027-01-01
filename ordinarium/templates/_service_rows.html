@@ -157,7 +157,9 @@
 						<span class="plan-lesson-override">House use configured</span>
 						{% endif %}
 					</span>
-					{% if ordinary.text %}
+					{% if lesson_kind %}
+						<small data-reading-summary>{{ lesson_overrides.get(lesson_kind) or lesson_defaults.get(lesson_kind) or 'No appointed reading' }}</small>
+					{% elif ordinary.text %}
 						{% if ordinary.type == 'custom' or ordinary.house_use_applied %}
 							<small>{{ ordinary.text | markdown_user | striptags | clean | truncate(200) }}</small>
 						{% else %}

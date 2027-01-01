@@ -1,3 +1,5 @@
+from .reading_choices import selections, reading_label
+
 """Read-only comparisons of two services or a template on the same date."""
 
 import html
@@ -150,6 +152,21 @@ def _settings(side):
     explicit = {**data["lesson_overrides"], **data["proper_overrides"]}
     if data["offertory_sentence_id"]:
         explicit["offertory_sentence_id"] = data["offertory_sentence_id"]
+    explicit.pop("_readings", None)
+    for key, choice in selections(data["lesson_overrides"]).items():
+        explicit.pop(key, None)
+        label = reading_label(key)
+        settings[label + " selection"] = (
+            "Omitted"
+            if choice["mode"] == "omit"
+            else " · ".join(
+                [
+                    choice["citation"],
+                    choice["source"].replace("_", " "),
+                    choice["display"],
+                ]
+            )
+        )
     for key, value in explicit.items():
         if key not in data["lesson_overrides"]:
             row = get_database_gateway().fetch_one(

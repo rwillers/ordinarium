@@ -4,7 +4,7 @@ from .service_defaults import DEFAULT_RITE
 
 DEFAULT_BIBLE_TRANSLATION = "ESV"
 DEFAULT_SERVICE_TIME = "10:00"
-BIBLE_TRANSLATION_OPTIONS = ("ESV", "NRSV", "NIV")
+BIBLE_TRANSLATION_OPTIONS = ("ESV", "NRSV", "NIV", "WEB")
 GREETING_RESPONSE_OPTIONS = ("with_your_spirit", "also_with_you")
 TIME_PATTERN = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
 

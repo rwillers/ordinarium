@@ -1,3 +1,4 @@
+from .reading_choices import available_choices, extra_readings, selections, LABELS
 from datetime import date
 
 from .db import get_database_gateway
@@ -131,7 +132,13 @@ def build_plan_context(
             parsed_id = None
         if parsed_id in offertory_ids:
             selected_offertory_id = parsed_id
+    appointments = available_choices(service_data["service_date"], observance_handle)
+    chosen = selections(lesson_overrides)
     return {
+        "reading_choices": appointments,
+        "reading_labels": LABELS,
+        "reading_selections": chosen,
+        "extra_readings": extra_readings(appointments, chosen),
         "rite": effective_rite,
         "rite_slug": rite_slug,
         "ordinaries": ordinaries,
