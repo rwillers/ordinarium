@@ -187,12 +187,18 @@ def build_text_export_context(
         saved_data,
         user_id=user_id,
         include_metadata=True,
+        stable_choices=True,
         link_lesson_references=False,
         reading_destination=destination,
     )
     if not payload:
         return None
 
+    return format_document(payload, service_id)
+
+
+def format_document(payload, service_id):
+    payload = dict(payload)
     markdown_filter = current_app.jinja_env.filters.get("markdown")
     markdown_user_filter = current_app.jinja_env.filters.get("markdown_user")
     trailing_indent_filter = current_app.jinja_env.filters.get("trailing_indent")
@@ -252,6 +258,8 @@ def build_docx_render_context(context):
         "generated_at_display",
     )
     document_context = {key: context.get(key) for key in scalar_keys}
+    if context.get("layout"):
+        document_context["layout"] = context["layout"]
     document_context["ordinaries"] = [
         {
             "type": ordinary.get("type"),

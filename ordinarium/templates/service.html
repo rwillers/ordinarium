@@ -39,7 +39,8 @@
 					) %}
 						<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_view', service_id=service_id) }}">View liturgy</a>
 
-                        {% for ext in (['docx','pdf'] if planning_metadata.export_format == 'docx' else ['pdf','docx']) %}
+                        <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.prepare_documents',service_id=service_id) }}">Prepare documents</a>
+        {% for ext in (['docx','pdf'] if planning_metadata.export_format == 'docx' else ['pdf','docx']) %}
                         <a class="dropdown-menu-item" role="menuitem" data-export-format="{{ ext }}" href="{{ url_for('main.service_export_' ~ ext, service_id=service_id) }}">Export to {{ 'Word' if ext=='docx' else 'PDF' }}</a>
                         {% endfor %}
                         <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.review_service', service_id=service_id) }}">Review service</a>

@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/documents.css') }}">
+<div id="page" class="documents">
+{% if service_id %}
+<nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → <a href="{{ url_for('main.service',service_id=service_id) }}">Plan</a> → Documents</nav>
+{% elif scope.startswith('template:') %}
+<nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → <a href="{{ url_for('main.template_preferences',template_id=scope[9:]) }}">Template preferences</a> → Documents</nav>
+{% else %}
+{% with settings_section='documents' %}{% include '_settings_nav.html' %}{% endwith %}
+{% endif %}
+<h1>{{ label }}</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if service_id %}
+<p>{{ day }} · Changes here apply only to this download. <a href="{{ url_for('main.document_defaults') }}">Edit defaults</a></p>
+{% else %}
+<p>These choices apply to future PDF and Word downloads. Leave a field blank to use its usual setting. Template choices take priority over personal choices, then parish defaults.</p>
+{% if scope.startswith('parish:') %}<p>These defaults and your logo are shared with active parish members.</p>{% endif %}
+{% endif %}
+<form method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if service_id %}
+<input type="hidden" name="stamp" value="{{ stamp }}">
+<div class="doc-fields">
+<label>File type<select name="format"><option value="pdf">PDF</option><option value="docx" {% if ext=='docx' %}selected{% endif %}>Word</option></select></label>
+</div>
+<details><summary>Page layout · {{ options.paper[1][values.paper] }} · {{ values.size }} pt</summary>
+{% endif %}
+<div class="doc-fields">
+{% for key, (name,choices) in options.items() %}
+<label>{{ name }}<select name="{{ key }}">
+{% if not service_id %}<option value="">Use default</option>{% endif %}
+{% for id,title in choices.items() %}<option value="{{ id }}" {% if id==values.get(key) %}selected{% endif %}>{{ title }}</option>{% endfor %}
+</select></label>
+{% endfor %}
+{% for key,name in labels.items() %}
+<label>{{ name }}<input type="text" name="{{ key }}" maxlength="50" value="{{ values.get(key,'') }}"></label>
+{% endfor %}
+</div>
+{% if values.logo or logo %}<img width="96" src="data:image/png;base64,{{ values.logo or logo }}" alt="Current logo"><label class="doc-check"><input type="checkbox" name="remove_logo" value="1" {% if not values.logo %}checked{% endif %}>{{ 'Leave out the logo' if service_id else 'Remove this logo' }}</label>{% endif %}
+{% if service_id %}
+<a href="{{ request.path }}">Reset to saved defaults</a>
+</details>
+<section aria-labelledby="doc-review">
+<h2 id="doc-review">Review this download</h2>
+{% for finding in review.pending %}
+{% if finding.kind=='block' %}<p role="alert">{{ finding.message }}</p>
+{% else %}<label class="doc-check"><input type="checkbox" name="accepted" value="{{ finding.fingerprint }}"><span>{{ finding.message }} <strong>{{ 'Use only the reference' if finding.fallback else 'Keep this choice' }} for this download.</strong></span></label>{% endif %}
+{% else %}<p>Ready to download.</p>{% endfor %}
+{% if review.pending %}<a href="{{ url_for('main.review_service', service_id=service_id, destination=review.destination) }}">Review service</a>{% endif %}
+</section>
+<div class="doc-actions">
+<button class="plan-submit" name="action" value="preview">Update preview</button>
+<button class="plan-submit primary-action" name="action" value="download" {% if review.blocked %}disabled{% endif %}>Download {{ 'Word' if ext=='docx' else 'PDF' }}</button>
+</div>
+<h2>Preview</h2>
+<p>Check the text and type size below. Page breaks, headers and footers may look different in the file.</p>
+<iframe title="Document preview" sandbox srcdoc="{{ preview|forceescape }}"></iframe>
+<script>
+const form = document.querySelector('.documents form')
+form.addEventListener('change', event => {
+    if (event.target.name === 'accepted') return
+    const download = form.querySelector('button[value=download]')
+    download.disabled = true
+    download.textContent = 'Update preview to download'
+})
+</script>
+{% else %}
+<label>Parish logo (optional)<input type="file" name="logo" accept="image/png,image/jpeg"></label>
+<p>Choose a PNG or JPEG up to 1 MB and four megapixels.</p>
+<div class="doc-actions"><button class="plan-submit primary-action" name="action" value="save">Save defaults</button><button class="plan-submit" name="action" value="reset">Reset defaults</button></div>
+{% endif %}
+</form>
+</div>
+{% endblock %}

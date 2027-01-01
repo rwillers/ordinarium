@@ -25,6 +25,10 @@ from .text_export import (
 
 
 def register_text_routes(bp):
+    from .documents import register_documents
+
+    register_documents(bp)
+
     @bp.route("/sample")
     def sample():
         return render_text_page(None, _sample_service(), {})
@@ -95,6 +99,20 @@ def _export_service(
         )
         if not context:
             return render_error("Service ID required to generate text.", 400)
+        if service_id:
+            from .documents import layout_for
+            from .db import get_database_gateway
+
+            context["layout"] = layout_for(get_database_gateway(), user_id, service_id)
+        return send_document(context, extension)
+    except Exception:
+        current_app.logger.exception("Unable to prepare service %s", service_id)
+        return render_error("Unable to prepare the document.", 503)
+
+
+def send_document(context, extension):
+    service_id = context.get("service_id")
+    try:
         if extension == "pdf":
             content = _render_pdf_export(render_text_export_html(context))
             mimetype = "application/pdf"
@@ -103,7 +121,7 @@ def _export_service(
             mimetype = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     except Exception as exc:
         current_app.logger.exception("Export failed for service %s", service_id)
-        if extension == "docx" and user_id and isinstance(exc, RuntimeError):
+        if extension == "docx" and service_id and isinstance(exc, RuntimeError):
             return render_error(str(exc), 503)
         return render_error(
             f"Unable to generate {extension.upper()} at this time.", 503
