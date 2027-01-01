@@ -3,6 +3,6 @@
     <a href="{{ url_for('main.services') }}">Services</a>
     <span aria-hidden="true">→</span>
     <span aria-current="page">{{ section }}</span>
-    {% if calendar %}<a class="calendar-shortcut" href="{{ url_for('main.planning_calendar') }}">View calendar</a>{% endif %}
+    {% if calendar %}<a class="calendar-shortcut" href="{{ url_for('main.planning_calendar') }}">Calendar</a>{% endif %}
 </nav>
 {% endmacro %}

@@ -1,6 +1,8 @@
 import hashlib
 import json
 import uuid
+from datetime import date
+from functools import lru_cache
 from zoneinfo import available_timezones
 
 from flask import (
@@ -58,7 +60,6 @@ def settings_context(db, owner):
         people=people,
         groups=groups,
         preferences=personal_settings(db, owner),
-        zones=sorted(available_timezones()),
     )
 
 
@@ -84,7 +85,44 @@ def _pco_choices(db, owner, type_id):
     return types, plans
 
 
+_COMMON_ZONES = {
+    "America/New_York": "New York (Eastern)",
+    "America/Chicago": "Chicago (Central)",
+    "America/Denver": "Denver (Mountain)",
+    "America/Phoenix": "Phoenix (Arizona)",
+    "America/Los_Angeles": "Los Angeles (Pacific)",
+    "America/Anchorage": "Anchorage (Alaska)",
+    "Pacific/Honolulu": "Honolulu (Hawaii)",
+    "America/Toronto": "Toronto (Eastern)",
+    "America/Vancouver": "Vancouver (Pacific)",
+    "UTC": "Universal time (UTC)",
+}
+
+
+def planning_zone_name(zone):
+    if zone in _COMMON_ZONES:
+        return _COMMON_ZONES[zone]
+    parts = zone.replace("_", " ").split("/")
+    return parts[-1] + (
+        " (" + ", ".join(reversed(parts[:-1])) + ")" if len(parts) > 1 else ""
+    )
+
+
+@lru_cache(maxsize=1)
+def planning_zone_groups():
+    available = available_timezones()
+    common = [(key, label) for key, label in _COMMON_ZONES.items() if key in available]
+    other = sorted(
+        ((key, planning_zone_name(key)) for key in available - _COMMON_ZONES.keys()),
+        key=lambda pair: pair[1],
+    )
+    return [("Common time zones", common), ("Other cities and regions", other)]
+
+
 def register_planning_routes(bp):
+    bp.add_app_template_global(planning_zone_name)
+    bp.add_app_template_global(planning_zone_groups)
+
     @bp.post("/settings/parish")
     @login_required
     def parish_settings():
@@ -301,7 +339,6 @@ def register_planning_routes(bp):
             values=prefs,
             types=types,
             plans=plans,
-            zones=sorted(available_timezones()),
         )
 
     @bp.route("/service/<int:service_id>/schedule", methods=["GET", "POST"])
@@ -351,8 +388,12 @@ def register_planning_routes(bp):
         return render_template(
             "planning_preferences.html",
             service=service,
+            service_day=(
+                date.fromisoformat(service["service_date"]).strftime("%A, %B %-d, %Y")
+                if service["service_date"]
+                else "Undated"
+            ),
             service_id=service_id,
             values=values,
             error=error,
-            zones=sorted(available_timezones()),
         ), (400 if error else 200)
