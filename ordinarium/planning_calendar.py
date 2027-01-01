@@ -10,7 +10,7 @@ from flask import g, render_template, request
 from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
-from .liturgical_calendar import resolve_observance_options
+from .liturgical_calendar import resolve_observance_options, resolve_season
 from .planning_time import read_metadata
 
 
@@ -82,6 +82,7 @@ def register_planning_calendar(bp):
             days.append(
                 dict(
                     date=day,
+                    season=resolve_season(day),
                     planned=planned,
                     missing=missing,
                     names=[item.name or item.alternative_name for item in observances],
@@ -95,6 +96,16 @@ def register_planning_calendar(bp):
             days=days,
             first=first,
             today=today,
+            previous_year=(
+                first.replace(year=first.year - 1).isoformat()[:7]
+                if first.year > 1
+                else None
+            ),
+            following_year=(
+                first.replace(year=first.year + 1).isoformat()[:7]
+                if first.year < 9999
+                else None
+            ),
             previous=(
                 (first - timedelta(days=1)).isoformat()[:7]
                 if first > date.min

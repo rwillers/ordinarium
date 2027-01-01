@@ -1,12 +1,4 @@
-{% set display_date = '' %}
-{% if service.service_date %}
-	{% set date_parts = service.service_date.split('-') %}
-	{% if date_parts|length == 3 %}
-		{% set display_date = date_parts[1]|int ~ '/' ~ date_parts[2]|int ~ '/' ~ date_parts[0] %}
-	{% else %}
-		{% set display_date = service.service_date %}
-	{% endif %}
-{% endif %}
+{% set display_date = service.service_date|full_date if service.service_date else "" %}
 {% if observance_title %}
 	{{ observance_title }}
 {% elif service.service_date %}
