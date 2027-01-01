@@ -68,6 +68,29 @@ def test_plan_schedule_in_browser(app, auth_client, service_factory, monkeypatch
         expect(form.locator("[data-pco-service-type]")).to_have_value("early")
         expect(form.locator("[data-pco-template-select]")).to_have_value("lent")
         expect(form.locator("[name=pco_plan_time]")).to_have_value("08:00")
+        # Deliver the first A response after a newer A → B → A selection.
+        page.evaluate("""() => {
+            const original = window.fetch
+            window.fetch = (url, ...args) => {
+                if (!String(url).includes('/pco/templates?')) return original(url, ...args)
+                window.fetch = original
+                return new Promise(resolve => {
+                    window.releaseTemplates = () => resolve(Response.json({
+                        ok: true, templates: [{id: 'lent', name: 'Stale template'}]
+                    }))
+                })
+            }
+        }""")
+        types = form.locator("[data-pco-service-type]")
+        templates = form.locator("[data-pco-template-select]")
+        types.dispatch_event("change")
+        types.select_option("main")
+        types.select_option("early")
+        expect(templates).to_have_value("lent")
+        templates.select_option("")
+        page.evaluate("() => window.releaseTemplates()")
+        expect(templates).to_have_value("")
+        expect(templates.locator("option")).to_have_count(2)
         messages = []
 
         def dismiss(prompt):

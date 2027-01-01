@@ -750,6 +750,10 @@ def test_single_plan_time_review_uses_selected_date_and_dst_occurrence(
         assert result["schedule"]["offset"] == expected
     assert not writes
     form.pop("review_schedule")
+    assert client.post(path, data=form).status_code == 409
+    form.pop("pco_plan_zone")
+    assert client.post(path, data=form).status_code == 409
+    assert not writes
     form.update(schedule_stamp=result["stamp"], pco_plan_fold="0")
     assert client.post(path, data=form).status_code == 409
     form["pco_plan_fold"] = "1"

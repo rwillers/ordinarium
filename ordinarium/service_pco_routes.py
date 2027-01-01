@@ -768,10 +768,10 @@ def register_service_pco_routes(bp):
             )
             if request.form.get("review_schedule"):
                 return jsonify(ok=True, schedule=schedule, stamp=stamp)
+            # Only older offset-only clients have no schedule review field.
             if (
-                "schedule_stamp" in request.form
-                and request.form["schedule_stamp"] != stamp
-            ):
+                schedule["zone"] or "schedule_stamp" in request.form
+            ) and request.form.get("schedule_stamp") != stamp:
                 return render_error(
                     "The service changed. Review the plan time again.", 409
                 )

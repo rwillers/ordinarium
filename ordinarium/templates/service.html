@@ -1087,7 +1087,9 @@
 			const selected = select.selectedOptions?.[0]
 			hidden.value = selected ? selected.textContent.trim() : ''
 		}
+		let plansRequest = 0
 		const updatePlans = async () => {
+			const requestId = ++plansRequest
 			const planSelect = select.form?.querySelector('[data-pco-plan-select]')
 			const status = select.form?.querySelector('[data-pco-plan-status]')
 			if (!planSelect || !serviceId) {
@@ -1114,6 +1116,7 @@
 			try {
 				const response = await fetch(`/service/${serviceId}/pco/plans?service_type_id=${encodeURIComponent(selectedId)}`)
 				const payload = await response.json()
+				if (requestId !== plansRequest || select.value !== selectedId) return
 				if (!response.ok || !payload.ok) {
 					throw new Error(payload.error || 'Unable to load plans.')
 				}
@@ -1137,12 +1140,15 @@
 					status.textContent = 'Select a plan to link.'
 				}
 			} catch (error) {
+				if (requestId !== plansRequest || select.value !== selectedId) return
 				if (status) {
 					status.textContent = error?.message || 'Unable to load plans.'
 				}
 			}
 		}
+		let templatesRequest = 0
 		const updateTemplates = async () => {
+			const requestId = ++templatesRequest
 			const templateSelect = select.form?.querySelector('[data-pco-template-select]')
 			const status = select.form?.querySelector('[data-pco-template-status]')
 			if (!templateSelect || !serviceId) {
@@ -1166,10 +1172,10 @@
 			try {
 				const response = await fetch(`/service/${serviceId}/pco/templates?service_type_id=${encodeURIComponent(selectedId)}`)
 				const payload = await response.json()
+				if (requestId !== templatesRequest || select.value !== selectedId) return
 				if (!response.ok || !payload.ok) {
 					throw new Error(payload.error || 'Unable to load templates.')
 				}
-				if (select.value !== selectedId) return
 				const templates = Array.isArray(payload.templates) ? payload.templates : []
 				const suggested = selectedId === pcoModal.dataset.suggestedType && pcoModal.dataset.suggestedTemplate
 				if (!templates.length) {
@@ -1194,11 +1200,12 @@
 					status.textContent = 'Optional: import teams, needed positions, and notes from a template.'
 				}
 			} catch (error) {
-				if (status && select.value === selectedId) {
+				if (requestId !== templatesRequest || select.value !== selectedId) return
+				if (status) {
 					status.textContent = error?.message || 'Unable to load templates.'
 				}
 			} finally {
-				if (select.value === selectedId) create.disabled = false
+				if (requestId === templatesRequest && select.value === selectedId) create.disabled = false
 			}
 		}
 		select.addEventListener('change', () => {
