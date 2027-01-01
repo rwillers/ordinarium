@@ -4,7 +4,16 @@ from .planning_time import read_metadata
 from .liturgical_calendar import resolve_observance
 
 
-def format_services(services, *, long_date=False):
+def full_date(value):
+    """Format a service's local calendar day without a time zone conversion."""
+    try:
+        day = value if isinstance(value, date) else date.fromisoformat(value)
+    except (TypeError, ValueError):
+        return value or "Undated"
+    return f"{day:%A, %B} {day.day}, {day.year}"
+
+
+def format_services(services, *, long_date=True):
     formatted = []
     for service in services:
         updated_at = None
@@ -15,14 +24,16 @@ def format_services(services, *, long_date=False):
         try:
             parsed_date = date.fromisoformat(service["service_date"])
             display_date = (
-                parsed_date.strftime("%A, %B %-d, %Y")
+                full_date(parsed_date)
                 if long_date
                 else f"{parsed_date.month}/{parsed_date.day}/{parsed_date.year}"
             )
         except (TypeError, ValueError):
             pass
         schedule = read_metadata(dict(service).get("planning_metadata"))
-        when = " · ".join(filter(None, (schedule.get("time"), schedule.get("location"))))
+        when = " · ".join(
+            filter(None, (schedule.get("time"), schedule.get("location")))
+        )
         if when and display_date:
             display_date += " · " + when
         title = None

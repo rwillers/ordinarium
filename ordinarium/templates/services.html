@@ -208,7 +208,7 @@
 		{% for item in deleted_services %}
 		<form method="post" class="version-row" action="{{ url_for('main.recover_service',entry=item.id) }}">
 			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-			<div><strong>{{ item.label }}</strong><small>{{ item.service_date or 'Undated' }} · Deleted {{ item.created_at }} UTC</small></div>
+			<div><strong>{{ item.label }}</strong><small>{{ item.service_date|full_date }} · Deleted {{ item.created_at }} UTC</small></div>
 			<button class="plan-submit" type="submit">Restore</button>
 		</form>
 		{% endfor %}
@@ -1424,7 +1424,7 @@
 		if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day)) {
 			return value
 		}
-		return `${month}/${day}/${year}`
+		return new Date(year, month - 1, day).toLocaleDateString('en-US', { dateStyle: 'full' })
 	}
 
 	const buildBatchRows = () => {

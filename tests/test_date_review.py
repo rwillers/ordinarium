@@ -15,6 +15,10 @@ def test_review_rechecks_inputs_and_replay(app, auth_client):
     data = dict(service_date="2027-03-07", rite=DEFAULT_RITE, inline="1")
     initial = client.post(PATH, data=data)
     assert b"Lent" in initial.data and b"Collect" in initial.data
+    assert (
+        "Sunday, March 7, 2027"
+        in client.post(PATH, data=dict(service_date="2027-03-07")).text
+    )
     changed = client.post(
         PATH,
         data=dict(
