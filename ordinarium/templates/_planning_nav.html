@@ -1,0 +1,8 @@
+{% macro planning_nav(section, calendar=false) %}
+<nav class="planning-nav" aria-label="Breadcrumb">
+    <a href="{{ url_for('main.services') }}">Services</a>
+    <span aria-hidden="true">→</span>
+    <span aria-current="page">{{ section }}</span>
+    {% if calendar %}<a class="calendar-shortcut" href="{{ url_for('main.planning_calendar') }}">View calendar</a>{% endif %}
+</nav>
+{% endmacro %}

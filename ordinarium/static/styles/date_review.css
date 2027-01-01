@@ -1,12 +1,94 @@
-.date-planning {max-width: 62rem; margin-inline:auto; overflow-wrap:anywhere}
-.date-planning .review-heading,.review-fields {display:flex;gap:1rem;align-items:center;flex-wrap:wrap;justify-content:space-between}
-.review-row {border-block-start:1px solid var(--rule,#bcb3aa);padding-block:1rem}
-.review-row h3 {margin:0}
-.date-planning [role=alert] {border-left:3px solid var(--wine,#78213a);padding:.5rem 1rem}
-.date-planning :is(input,select):not([type=checkbox]),.review-fields label {min-width:0;max-width:100%;box-sizing:border-box;font:inherit;padding:.45rem}
-.review-fields label {display:grid;gap:.25rem;flex:1 1 12rem}
-.date-planning summary,.date-summary summary {cursor:pointer;color:var(--wine,#78213a);padding-block:.6rem}
-.date-summary dt {font-weight:bold}
-.date-summary dd {margin:.2rem 0 1rem;white-space:pre-line;overflow-wrap:anywhere}
-.date-planning section:target {outline:2px solid var(--wine,#78213a);outline-offset:4px;scroll-margin:6rem}
-@media(max-width:42rem){.date-planning .review-heading{align-items:flex-start;flex-direction:column;gap:.6rem}.date-planning label{max-width:100%}}
+#page.date-planning {
+    max-width: 58rem;
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+    font: 16px/1.5 var(--header-font-family);
+}
+#page.date-planning .planning-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .75rem;
+    color: var(--muted);
+    font: 15px/1.5 var(--header-font-family);
+    margin: .5rem 0 1.5rem;
+}
+.planning-nav .calendar-shortcut { margin-inline-start: auto; }
+#page.date-planning h2 { margin: 0 0 .75rem; }
+#page.date-planning h3 { margin: 0; font: 500 26px/1.2 var(--book); }
+#page.date-planning h3 small {
+    display: block;
+    margin-top: .3rem;
+    font: 500 16px/1.4 var(--header-font-family);
+    color: var(--ink);
+}
+#page.date-planning p {
+    margin: 0 0 1rem;
+    max-width: 68ch;
+    font: inherit;
+    color: var(--muted);
+}
+#page.date-planning .review-count { margin: 0 0 1.5rem; color: var(--ink); }
+#page.date-planning .observance-name {
+    margin: .25rem 0;
+    font: 500 21px/1.35 var(--book);
+    color: var(--ink);
+}
+#page.date-planning .service-source { margin-bottom: .65rem; font-size: 15px; }
+.date-planning .review-heading, .review-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+}
+.review-row { border-top: 1px solid var(--rule); padding: 1.5rem 0 1rem; }
+.review-heading h3 { flex: 1 1 20rem; }
+.review-heading label, .review-row > label {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.review-row > label { margin-block: .5rem; }
+.date-planning label { min-width: 0; max-width: 100%; font: 500 15px/1.4 var(--header-font-family); }
+.date-planning :is(input, select):not([type=checkbox]) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: var(--control-height);
+    box-sizing: border-box;
+    font: 400 16px/1.4 var(--header-font-family);
+    color: var(--ink);
+    background-color: var(--field);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    padding: .5rem .625rem;
+}
+.date-planning :is(input, select, summary):focus-visible { outline: 2px solid var(--wine); outline-offset: 3px; }
+.review-fields { align-items: flex-start; margin-block: 1rem; }
+.review-fields label { display: grid; gap: .4rem; flex: 1 1 12rem; }
+.review-fields :is(input:not([type=checkbox]),select) { width: 100%; }
+.date-planning summary {
+    cursor: pointer;
+    color: var(--wine);
+    padding-block: .55rem;
+    font: 500 16px/1.45 var(--header-font-family);
+}
+.date-planning summary:hover { text-decoration: underline; text-underline-offset: .2em; }
+.date-planning details[open] { padding-bottom: .75rem; }
+.date-planning .date-summary dl { margin: .5rem 0 0; max-width: 68ch; }
+.date-planning .date-summary dt { font-weight: 600; }
+.date-planning .date-summary dd { margin: .2rem 0 1rem; white-space: pre-line; font: 18px/1.45 var(--book); }
+#page.date-planning [role=alert] { border-left: 3px solid var(--wine); padding: .5rem 1rem; color: var(--ink); }
+.date-planning section:target { outline: 2px solid var(--wine); outline-offset: 4px; scroll-margin: 6rem; }
+#page.date-planning .privacy-note { max-width: none; border-top: 1px solid var(--rule); padding-top: 1.25rem; font-size: 15px; }
+.date-planning .review-footer { justify-content: flex-end; }
+.review-footer a { margin-right: auto; }
+.date-planning .plan-submit { margin: 0; }
+@media (max-width: 42rem) {
+    .review-heading h3 { flex-basis: 100%; }
+    .date-planning .review-heading { gap: .75rem; margin-bottom: .85rem; }
+    .review-fields label { flex-basis: 100%; }
+    #page.date-planning h3 { font-size: 23px; }
+    .date-planning .review-footer .plan-submit { width: 100%; }
+}
