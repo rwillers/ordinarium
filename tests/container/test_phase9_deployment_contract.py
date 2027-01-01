@@ -1,10 +1,11 @@
 import importlib.util
 import json
+import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
-
 
 ROOT = Path(__file__).parents[2]
 SCRIPTS = ROOT / "scripts" / "cloudflare"
@@ -482,7 +483,7 @@ def test_staging_cli_forwards_the_verified_container_snapshot(monkeypatch, tmp_p
     }
 
 
-def test_production_workflow_is_manual_disabled_and_exact_release_only():
+def test_production_workflow_is_manual_gated_and_exact_release_only():
     workflow = (
         ROOT / ".github" / "workflows" / "promote-cloudflare-production.yml"
     ).read_text()
@@ -491,7 +492,15 @@ def test_production_workflow_is_manual_disabled_and_exact_release_only():
     assert "pull_request:" not in workflow and "push:" not in workflow
     assert "ENABLE_CLOUDFLARE_PRODUCTION_DEPLOY == 'true'" in workflow
     assert "name: cloudflare-production" in workflow
-    assert "git merge-base --is-ancestor" in workflow
+    assert workflow.index("&require-current-main") < workflow.index(
+        "deployment_manifest.py validate"
+    )
+    assert (
+        workflow.index("name: cloudflare-production")
+        < workflow.index("*require-current-main")
+        < workflow.index("npm run queues:ensure")
+        < workflow.index("d1 migrations apply")
+    )
     assert "deployment_manifest.py validate" in workflow
     assert "render_production_configs.py" in workflow
     assert "pinned container digests" in workflow
@@ -651,3 +660,42 @@ def test_production_renderer_uses_separate_resources_and_tested_images():
         "image_build_context" not in container for container in app["containers"]
     )
     assert "ordinarium-app-staging-" not in json.dumps({"app": app, "alerts": alerts})
+
+
+@pytest.mark.parametrize(
+    "ref,dispatch,release,live,expected",
+    [
+        ("refs/heads/main", "a", "a", "a", True),
+        ("refs/heads/main", "b", "a", "b", False),
+        ("refs/heads/main", "a", "a", "b", False),  # advanced during approval
+        ("refs/heads/topic", "a", "a", "a", False),
+        ("refs/heads/main", "a", "a", "", False),
+        ("refs/heads/main", "a", "a", None, False),
+    ],
+)
+def test_production_main_guard(ref, dispatch, release, live, expected):
+    workflow = (
+        ROOT / ".github/workflows/promote-cloudflare-production.yml"
+    ).read_text()
+    step = workflow.split("&require-current-main", 1)[1].split("\n\n", 1)[0]
+    guard = textwrap.dedent(step.split("run: |\n", 1)[1])
+    fake_gh = """
+        gh() {
+            [[ "$*" == "api repos/example/app/git/ref/heads/main --jq .object.sha" ]] || return 2
+            echo "$LIVE_SHA"
+            return "$API_STATUS"
+        }
+    """
+    result = subprocess.run(
+        ["bash", "-e", "-c", fake_gh + guard],
+        env={
+            "GITHUB_REPOSITORY": "example/app",
+            "GITHUB_REF": ref,
+            "GITHUB_SHA": dispatch * 40,
+            "COMMIT_SHA": release * 40,
+            "LIVE_SHA": (live if live is not None else release) * 40,
+            "API_STATUS": "1" if live is None else "0",
+        },
+        capture_output=True,
+    )
+    assert (result.returncode == 0) == expected
