@@ -73,7 +73,8 @@ def test_saved_schedule_retry_and_collisions(
         rows = (
             get_db()
             .execute(
-                "select service_date,json_extract(planning_metadata,'$.time') from services order by 1,2"
+                "select service_date,json_extract(planning_metadata,'$.time') from services where user_id=? order by 1,2",
+                (owner,),
             )
             .fetchall()
         )
@@ -89,7 +90,12 @@ def test_saved_schedule_retry_and_collisions(
         == 302
     )
     with app.app_context():
-        assert get_db().execute("select count(*) from services").fetchone()[0] == 5
+        assert (
+            get_db()
+            .execute("select count(*) from services where user_id=?", (owner,))
+            .fetchone()[0]
+            == 5
+        )
 
 
 def test_cross_year_long_and_dst(auth_client):
@@ -113,3 +119,54 @@ def test_ordinary_time_includes_weeks_around_named_sundays():
     days = days_for({"day": "2027-06-07", "span": "season"}, 0)
     assert str(days[0]) == "2027-05-17"
     assert str(days[-1]) == "2027-11-22"
+
+
+def test_march_templates_and_plan_times(app, auth_client, service_factory):
+    from ordinarium.pco_schedule import creation_schedule
+    from ordinarium.pco_sync import _build_plan_time_range
+
+    client, owner = auth_client
+    for sid, name in [(101, "Early"), (102, "Sung")]:
+        service_factory(owner, sid, title=name, service_date="2026-01-01")
+        assert (
+            client.post(
+                "/services/templates", data=dict(name=name, source_id=sid)
+            ).status_code
+            == 302
+        )
+    with app.app_context():
+        bases = [
+            r[0]
+            for r in get_db().execute(
+                "select id from service_templates where user_id=? order by name",
+                (owner,),
+            )
+        ]
+    page = client.post(PATH, data=pattern(base=bases))
+    assert "Fourth Sunday" in page.text and "Fifth Sunday" in page.text
+    assert (
+        client.post(REVIEW, data=dict(ticket=token(page), confirm="1")).status_code
+        == 302
+    )
+    with app.app_context():
+        rows = (
+            get_db()
+            .execute(
+                "select * from services where user_id=? and service_date like '2027-%' order by service_date,json_extract(planning_metadata,'$.time')",
+                (owner,),
+            )
+            .fetchall()
+        )
+        assert [json.loads(r["planning_metadata"])["template_name"] for r in rows] == [
+            "Early",
+            "Sung",
+        ] * 2
+        times = [creation_schedule(r, {"pco_plan_zone": "Asia/Tokyo"}) for r in rows]
+        assert [
+            _build_plan_time_range(t["date"], t["time"], t["offset"])[0] for t in times
+        ] == [
+            "2027-03-07T13:00:00Z",
+            "2027-03-07T15:00:00Z",
+            "2027-03-14T12:00:00Z",
+            "2027-03-14T14:00:00Z",
+        ]
