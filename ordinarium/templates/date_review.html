@@ -23,6 +23,18 @@
 {% if not row.done %}
 <p>{{ row.payload.rite }} · {{ row.meta.template_name or (row.source.service.title if row.source else 'Rite defaults') }}</p>
 {% for problem in row.errors %}<p role="alert">{{ problem }}</p>{% endfor %}
+{% if row.rules or row.errors and row.meta.template_id %}
+<label>Seasonal preset <select name="preset_{{ i }}">
+{% if not row.preset %}<option value="">Choose a preset</option>{% endif %}
+<option value="off" {% if row.preset=='off' %}selected{% endif %}>Keep the base template</option>
+{% for key,name in row.rules %}<option value="{{ key }}" {% if key==row.preset %}selected{% endif %}>{{ name }}</option>{% endfor %}
+</select></label>
+{% for label,before,after in row.changes %}
+<details><summary>{{ label }} · {{ row.meta.preset_name }}</summary>
+<div class="review-fields"><div><strong>Base template</strong><p>{{ before }}</p></div><div><strong>With preset</strong><p>{{ after }}</p></div></div>
+</details>
+{% endfor %}
+{% endif %}
 {% if row.options|length > 1 or (not row.payload.observance_handle and row.options) %}
 <label>Observance <select name="handle_{{ i }}">
 {% if not row.payload.observance_handle %}<option value="invalid">Choose an observance</option>{% endif %}

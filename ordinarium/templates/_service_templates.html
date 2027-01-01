@@ -1,6 +1,7 @@
 <section id="templates" aria-labelledby="templates-heading">
 	<div class="table-toolbar">
 		<h3 id="templates-heading">Service templates</h3>
+        <a href="{{ url_for('main.seasonal_presets') }}">Seasonal presets</a>
 		{% if copy_services %}<button type="button" class="plan-submit" id="new-service-template">Save as template</button>{% endif %}
 	</div>
 	{% if service_templates %}

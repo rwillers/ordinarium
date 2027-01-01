@@ -22,6 +22,7 @@ from .service_copy import (
     load_service_copy_source,
     service_copy_rite,
 )
+from .seasonal import apply_season, presets
 from .service_defaults import DEFAULT_RITE
 from .service_options import load_rite_options
 from .service_store import blank_service_payload, create_service
@@ -136,6 +137,17 @@ def initial_specs(form):
 
 def resolve_rows(db, owner, specs):
     catalogue = appointments(db, owner)
+    rules = presets(db, owner)
+    titles = (
+        {
+            f"text:{r['id']}": r["title"]
+            for r in db.fetch_all(
+                "select id,coalesce(nullif(detailed_title,''),title) as title from texts where type='ordinarium'"
+            )
+        }
+        if rules
+        else {}
+    )
     rites = load_rite_options()
     sources = {}
     rows = []
@@ -200,10 +212,12 @@ def resolve_rows(db, owner, specs):
             payload=payload,
             fields=spec["fields"] if mode == "copy" else list(REUSABLE),
         )
+        apply_season(db, row, rules, spec.get("preset"), titles)
         row["texts"] = liturgy(row, catalogue, chosen)
         row["exception"] = bool(
             errors
             or len(options) != 1
+            or row.get("rules")
             or day.weekday() != 6
             or any(not t[1] or t[2] for t in row["texts"])
         )
@@ -226,7 +240,7 @@ def review(specs=None):
         if not form.get("quick"):
             specs = original
             for i, spec in enumerate(specs):
-                for key in ("handle", "time", "zone", "location", "fold"):
+                for key in ("handle", "time", "zone", "location", "fold", "preset"):
                     name = f"{key}_{i}"
                     if name in form:
                         spec[key] = form[name]

@@ -10,3 +10,4 @@
 .date-summary dd {margin:.2rem 0 1rem;white-space:pre-line;overflow-wrap:anywhere}
 .date-planning section:target {outline:2px solid var(--wine,#78213a);outline-offset:4px;scroll-margin:6rem}
 @media(max-width:42rem){.date-planning .review-heading{align-items:flex-start;flex-direction:column;gap:.6rem}.date-planning label{max-width:100%}}
+.review-fields > div {min-width:0;flex:1 1 18rem;align-self:start}
