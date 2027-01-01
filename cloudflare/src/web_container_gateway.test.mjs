@@ -376,3 +376,45 @@ test("OAuth callbacks surface thrown failures without replaying", async () => {
   );
   assert.equal(container.requests.length, 1);
 });
+
+test("disconnect during backoff stops further reads", async () => {
+  const controller = new AbortController();
+  const container = new FakeContainer([transientResponse()]);
+  const result = await fetchWebContainer(container,
+    new Request("https://example.org/", { signal: controller.signal }),
+    { sleep: async () => controller.abort() },
+  );
+  assert.equal(container.requests.length, 1);
+  assert.equal(result.response.status, 499);
+  assert.equal(result.retryOutcome, "none");
+});
+
+test("only confirmed disconnects on replay-safe reads are quiet", async () => {
+  for (const [method, path, quiet] of [
+    ["GET", "/", true], ["HEAD", "/login", true],
+    ["POST", "/services", false], ["GET", "/integrations/pco/callback", false],
+  ]) {
+    const controller = new AbortController();
+    const request = new Request("https://example.org" + path, { method, signal: controller.signal });
+    const pending = fetchWebContainer({
+      async fetchWithReadiness() {
+        controller.abort();
+        throw new Error("disconnected");
+      },
+    }, request, immediateRetries);
+    if (quiet) {
+      const result = await pending;
+      assert.equal(result.response.status, 499);
+      assert.equal(result.retryOutcome, "none");
+    } else {
+      await assert.rejects(pending, /disconnected/);
+    }
+  }
+});
+
+test("upstream aborts on a connected homepage request still page", async () => {
+  const container = new FakeContainer(Array(3).fill(new DOMException("timeout", "AbortError")));
+  const result = await fetchWebContainer(container, new Request("https://example.org/"), immediateRetries);
+  assert.equal(result.retryOutcome, "exhausted");
+  assert.equal(result.response.status, 503);
+});

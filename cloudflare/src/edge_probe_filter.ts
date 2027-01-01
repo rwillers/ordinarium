@@ -6,9 +6,12 @@ import {
 
 const FOREIGN_SERVER_EXTENSION =
   /(?:^|\/)[^/]*\.(?:asp|aspx|cgi|jsp|phar|php\d*|phtml)(?:\/|$)/i;
-const SENSITIVE_DOT_PATH = /(?:^|\/)\.(?:env|git|hg|svn)(?:\/|$)/i;
+const SENSITIVE_DOT_PATH =
+  /(?:^|\/)\.(?:env(?:\.[^/]*)?|git|hg|svn|aws|ssh)(?:\/|$)/i;
 const FOREIGN_PLATFORM_PATHS = [
-  /^\/wp-(?:admin|content|includes)(?:\/|$)/i,
+  /^\/wp-(?:admin|content|includes|json)(?:\/|$)/i,
+  /^\/administrator(?:\/|$)/i,
+  /^\/(?:readme\.html|core\/changelog\.txt)$/i,
   /^\/phpmyadmin(?:\/|$)/i,
   /^\/vendor\/phpunit(?:\/|$)/i,
 ] as const;
