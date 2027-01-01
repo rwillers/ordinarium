@@ -77,7 +77,7 @@ def test_publish_with_membership_and_private_snapshot(
     with app.app_context():
         db = get_database_gateway()
         shared = template_choices(db, owner)[1]
-        assert "1001" not in shared["configuration"]
+        assert "custom:1001" not in shared["configuration"]
         assert "Private prayer" not in shared["configuration"]
         assert "contemporary" in shared["configuration"]
         assert not template_choices(db, member)
@@ -120,7 +120,9 @@ def test_publish_with_membership_and_private_snapshot(
         data = json.loads(row["planning_metadata"])
         assert data["zone"] == "America/New_York"
         assert data["original"]["custom_rows"][0]["text"] == "Shared wording"
-        assert list(data["origins"].values()) == ["custom:1"]
+        token = data["original"]["custom_rows"][0]["id"]
+        assert isinstance(token, str) and len(token) == 32
+        assert list(data["origins"].values()) == [f"custom:{token}"]
         db.execute("update users set deleted_at=current_timestamp where id=?", (owner,))
         assert not template_choices(db, other)
 

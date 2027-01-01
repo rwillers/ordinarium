@@ -62,6 +62,12 @@ def test_select_template_and_edit_schedule(app, auth_client, service_factory):
                     dialog.locator("#schedule-summary").click()
                     clock = dialog.locator("[name=time]")
                     clock.fill("09:00")
+                    dialog.locator('[name="location"]').fill("Chapel")
+                    dialog.locator('[name="mode"][value="defaults"]').check()
+                    expect(clock).to_have_value("09:00")
+                    expect(dialog.locator('[name="location"]')).to_have_value("Chapel")
+                    dialog.locator('[name="mode"][value="template"]').check()
+                    expect(clock).to_have_value("09:00")
                     dialog.locator("#schedule-reset").click()
                     expect(clock).to_have_value("08:00")
                     assert dialog.locator(".share-modal-card").evaluate(

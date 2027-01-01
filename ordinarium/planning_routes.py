@@ -190,7 +190,7 @@ def register_planning_routes(bp):
         )
         if not parish or parish["owner_id"] != owner or not item:
             return render_error("Template not found.", 404)
-        config = parish_snapshot(json.loads(item["configuration"]))
+        config = parish_snapshot(json.loads(item["configuration"]), template_id)
         old = db.fetch_one(
             "select id,name from parish_templates where parish_id=? and rite=?",
             (parish["id"], item["rite"]),

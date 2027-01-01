@@ -1,6 +1,7 @@
 """Resolve reusable defaults without granting access to a planner's source services."""
 
 import json
+import uuid
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .plan_tokens import parse_json_object
@@ -134,10 +135,13 @@ def resolve_defaults(db, owner, rite, template_id=None):
 
 def preview_choices(choices, preferences, parish, rites):
     def preview(rite, key):
-        _, values, sources = _resolve(choices, preferences, parish, rite, key)
+        source, values, sources = _resolve(choices, preferences, parish, rite, key)
         return {
             "values": {k: v for k, v in values.items() if k in FIELDS},
             "sources": sources,
+            "templateTime": (
+                (source or {}).get("settings", {}).get("time") if key else None
+            ),
         }
 
     return {
@@ -187,7 +191,7 @@ def template_settings(form):
     return result
 
 
-def parish_snapshot(configuration):
+def parish_snapshot(configuration, template_id):
     # Re-key personal custom references within this immutable copy.
     snapshot = template_configuration(configuration)
     # Free-text option fields include intercessions for named individuals.
@@ -205,9 +209,14 @@ def parish_snapshot(configuration):
         and is_valid_service_option_value(snapshot["service"]["rite"], key, value)
     }
     ids = {}
-    for i, row in enumerate(snapshot["custom_rows"], 1):
-        ids[f"custom:{row['id']}"] = f"custom:{i}"
-        row["id"] = i
+    for row in snapshot["custom_rows"]:
+        # Opaque per-template origins cannot collide with private numeric IDs
+        # or unrelated parish defaults. Republishing keeps the same lineage.
+        opaque = uuid.uuid5(
+            uuid.NAMESPACE_URL, f"ordinarium:{template_id}:{row['id']}"
+        ).hex
+        ids[f"custom:{row['id']}"] = f"custom:{opaque}"
+        row["id"] = opaque
     for key in ("order_tokens", "disabled_tokens"):
         snapshot[key] = [
             ids.get(t, t)

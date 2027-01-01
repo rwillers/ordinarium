@@ -316,6 +316,7 @@
 				</label>
 				<p id="template-multi-help" class="template-hint" hidden>All dates will use this template. Readings and propers follow each date.</p>
 				<input type="hidden" name="template_suggested" id="template-suggested" value="0">
+                <p class="template-hint" role="status" id="zone-warning" hidden></p>
                 <details id="new-schedule">
                     <summary id="schedule-summary" aria-live="polite">Schedule and export preferences</summary>
                     <p class="template-hint">Clear the time for a date-only service. A time requires a time zone.</p>
@@ -550,22 +551,40 @@
     const schedules = {{ planning_previews|tojson }}
     const schedule = document.querySelector('#new-schedule')
     const summary = document.querySelector('#schedule-summary')
+    const editedSchedule = new Set()
+    const zoneWarning = document.querySelector('#zone-warning')
+    let suggestedTime = ''
     function showSchedule() {
         const val = name => schedule.querySelector('[name="'+name+'"]').value
+        const missingZone = !val('zone') && suggestedTime && !editedSchedule.has('time')
+        zoneWarning.hidden = !missingZone
+        zoneWarning.textContent = missingZone ? 'Choose a time zone to use the template time of ' + suggestedTime + '. Otherwise this service will be date only.' : ''
         summary.textContent = [val('time') || 'Date only', val('zone'), val('location'), val('export_format') === 'docx' ? 'Word first' : 'PDF first'].filter(Boolean).join(' · ')
     }
     function fillSchedule() {
         const key = templateToggle.checked ? (suggested.value === '1' ? 'suggested' : templateSelect.value) : 'blank'
         const preset = schedules[serviceRiteSelect.value]?.[key]
         if (!preset) return
+        suggestedTime = preset.templateTime || ''
         schedule.querySelectorAll('[name]').forEach(input => {
+            if (editedSchedule.has(input.name)) return
             input.value = preset.values[input.name] || ''
             const label = schedule.querySelector('[data-source="'+input.name+'"]')
             if (label) label.textContent = preset.sources[input.name] || ''
         })
+        updateTemplateTime()
         showSchedule()
     }
+    function updateTemplateTime() {
+        if (!suggestedTime || editedSchedule.has('time')) return
+        const zone = schedule.querySelector('[name="zone"]').value
+        schedule.querySelector('[name="time"]').value = zone ? suggestedTime : ''
+        schedule.querySelector('[data-source="time"]').textContent = zone ? 'Template' : ''
+    }
+    document.querySelector('#schedule-reset').addEventListener('click', () => editedSchedule.clear())
     schedule.addEventListener('input', event => {
+        editedSchedule.add(event.target.name)
+        if (event.target.name === 'zone') updateTemplateTime()
         const label = schedule.querySelector('[data-source="'+event.target.name+'"]')
         if (label) label.textContent = 'This service'
         showSchedule()
