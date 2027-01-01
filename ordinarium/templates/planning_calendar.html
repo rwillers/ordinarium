@@ -59,7 +59,7 @@
 		{% for day in days %}
 		<section class="month-day{% if not day.important %} quiet{% endif %}" {% if loop.first %}style="grid-column: {{ (first.weekday()+1)%7+1 }}"{% endif %} aria-labelledby="day-{{ day.date.day }}">
 			<a id="day-{{ day.date.day }}" class="day-number" href="{{ url_for('main.schedule', day=day.date.isoformat()) }}"
-				aria-label="Plan {{ day.date.strftime('%A, %B %-d, %Y') }} · {{ day.season }}"{% if day.date == today %} aria-current="date"{% endif %}>
+				aria-label="Plan {{ day.date|full_date }} · {{ day.season }}"{% if day.date == today %} aria-current="date"{% endif %}>
 				<time datetime="{{ day.date.isoformat() }}"><span>{{ day.date.strftime('%A, %B') }} </span>{{ day.date.day }}</time>
 				{% if day.important %}<span class="day-season" title="{{ day.season }}">{{ season_icon(day.season) }}<span>{{ day.season }}</span></span>{% endif %}
 			</a>
