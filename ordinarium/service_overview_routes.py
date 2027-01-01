@@ -15,7 +15,6 @@ from .planning_defaults import (
     template_settings,
 )
 from .planning_time import validate_schedule
-from zoneinfo import available_timezones
 from .db import get_database_gateway
 from .error_pages import render_error
 from .liturgical_calendar import resolve_observance, resolve_season
@@ -283,7 +282,6 @@ def register_service_overview_routes(bp):
             planning_previews=preview_choices(
                 choices, personal_settings(db, g.user["id"]), parish, rite_options
             ),
-            zones=sorted(available_timezones()),
             default_rite=user_settings["default_rite"],
             default_service_time=user_settings["default_service_time"],
             rite_options=rite_options,

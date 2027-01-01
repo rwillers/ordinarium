@@ -1,0 +1,79 @@
+/* Service setup uses the same control typography in dialogs and settings. */
+#page .planning-form, #page.planning-form {
+	font: 400 16px/1.45 var(--header-font-family);
+	overflow-wrap: anywhere;
+}
+#page .planning-form :is(.plan-field, .plan-field span, .plan-field label, .auth-toggle),
+#page.planning-form :is(.plan-field, .plan-field span) {
+	font: 500 15px/1.4 var(--header-font-family);
+	color: var(--ink);
+}
+#page :is(.planning-form, .schedule-fields) .plan-field :is(select, input:not([type=radio], [type=checkbox])) {
+	width: 100%;
+	min-width: 0;
+	font: 400 16px/1.35 var(--header-font-family);
+	padding: 10px 12px;
+}
+#page .planning-form .plan-field { min-width: 0; gap: 6px; }
+#page .planning-form .auth-toggle { gap: 9px; min-height: 28px; font-weight: 400; }
+#page .planning-form .auth-toggle input { margin: 0; flex-shrink: 0; }
+#page .planning-form .share-modal-card .plan-custom-form { gap: 16px; }
+#page .planning-form .plan-custom-form p,
+#page.planning-form .plan-custom-form p,
+#page .planning-form .pco-link-toggle,
+#page .planning-form .plan-custom-actions { margin: 0; }
+#page .planning-form .pco-link-option { font-size: 15px; padding-inline: 6px; }
+#page .planning-form .starting-options { gap: 4px; }
+#page .planning-form .starting-options .auth-toggle { font-weight: 400; }
+#service-observance-row { padding-top: 14px; }
+#page .schedule-options {
+	border-block: 1px solid var(--rule);
+	padding-block: 14px;
+}
+#page :is(.schedule-options, .clock-choice, #parish) summary {
+	cursor: pointer;
+	font: 500 16px/1.45 var(--header-font-family);
+	color: var(--wine);
+}
+#page .schedule-options[open] > summary, #page .clock-choice[open] summary { margin-bottom: 12px; }
+#page .schedule-options[open] > #schedule-summary small { display: none; }
+#page .planning-form small, #page .schedule-fields small, #page #schedule-summary small {
+	display: block;
+	font: 400 14px/1.45 var(--header-font-family);
+	color: var(--muted);
+}
+#page #schedule-summary small { margin: 4px 0 0 18px; }
+#page .planning-form small:empty, #page .schedule-fields small:empty { display: none; }
+#page .schedule-options > :is(.schedule-fields, .template-hint:last-child, button),
+#page .schedule-options .clock-choice { margin-top: 16px; }
+#page .schedule-fields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
+#page .schedule-fields .plan-field { min-width: 0; }
+#page .schedule-options .clock-choice summary { font-size: 15px; }
+#page #parish form,
+#page #parish, #page #settings-form .integration-card {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+}
+#page #parish :is(p, h3, h4), #page #settings-form :is(p, h3) { margin: 0; }
+#page #parish form { justify-items: start; gap: 12px; padding-top: 12px; }
+#page #parish form :is(p, .plan-field) { width: 100%; }
+#page #parish form + form { border-top: 1px solid var(--rule); }
+#page .parish-review { display: grid; grid-template-columns: auto 1fr; gap: 12px 20px; margin: 24px 0; }
+#page .parish-review dt { font-weight: 600; }
+#page .parish-review dd { margin: 0; }
+#page .planning-form :is(h3, h4), #page.planning-form .plan-custom-form h3 {
+	font: 500 25px/1.18 var(--book);
+	margin: 0 0 14px;
+}
+#page.planning-form .plan-custom-form h3 { margin: 0; }
+#page.planning-form .plan-custom-actions { align-items: center; }
+@media (max-width: 570px) {
+	#page .schedule-fields, #page .parish-review { grid-template-columns: minmax(0, 1fr); }
+	#page .parish-review { gap: 4px; }
+	#page .parish-review dd { margin-bottom: 10px; }
+}

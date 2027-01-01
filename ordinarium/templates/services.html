@@ -3,6 +3,7 @@
 {% from '_dropdown_menu.html' import dropdown_menu, dropdown_item_icon %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/planning_defaults.css') }}">
 
 <div id="page">
 
@@ -129,7 +130,6 @@
 	{% endif %}
 
 	{% include '_service_templates.html' %}
-    {% include '_zone_list.html' %}
 
 	<div class="table-toolbar">
 		<h3>Past services</h3>
@@ -209,7 +209,7 @@
 		{% endfor %}
 	</details>
 	{% endif %}
-	<div class="share-modal" id="service-add-modal" aria-hidden="true">
+	<div class="share-modal planning-form" id="service-add-modal" aria-hidden="true">
 		<div class="share-modal-backdrop" data-service-add-close></div>
 		<div class="share-modal-card" role="dialog" aria-modal="true" aria-labelledby="service-add-title">
 			<h3 id="service-add-title">Add a service</h3>
@@ -292,7 +292,7 @@
 						{% endfor %}
 					</select>
 				</p>
-				<p class="plan-field" role="group" aria-labelledby="starting-point">
+				<div class="plan-field starting-options" role="group" aria-labelledby="starting-point">
 					<span id="starting-point">Start with</span>
 					<label class="auth-toggle">
 						<input type="radio" name="mode" value="defaults" checked>
@@ -300,13 +300,13 @@
 					</label>
 					<label class="auth-toggle" id="template-choice">
 						<input type="radio" name="mode" value="template">
-						Use saved template
+						Use a saved template
 					</label>
 					<label class="auth-toggle">
 						<input type="radio" name="mode" value="copy"{% if not copy_services %} disabled{% endif %}>
-						Copy from existing service
+						Copy an existing service
 					</label>
-				</p>
+				</div>
 				<label class="plan-field" id="template-field"><span>Template</span>
 					<select name="template_id" disabled required>
 						{% for item in service_templates %}
@@ -317,9 +317,11 @@
 				<p id="template-multi-help" class="template-hint" hidden>All dates will use this template. Readings and propers follow each date.</p>
 				<input type="hidden" name="template_suggested" id="template-suggested" value="0">
                 <p class="template-hint" role="status" id="zone-warning" hidden></p>
-                <details id="new-schedule">
-                    <summary id="schedule-summary" aria-live="polite">Schedule and export preferences</summary>
-                    <p class="template-hint">Clear the time for a date-only service. A time requires a time zone.</p>
+                <details id="new-schedule" class="schedule-options">
+                    <summary id="schedule-summary">Time, location and downloads
+                        <small aria-live="polite"></small>
+                    </summary>
+                    <p class="template-hint">Leave the time blank to plan by date only. If you set a time, choose a time zone too.</p>
                     {% with values={} %}{% include '_schedule_fields.html' %}{% endwith %}
                     <button type="button" class="plan-submit" id="schedule-reset">Reset to defaults</button>
                 </details>
@@ -550,7 +552,8 @@
 	const suggested = document.querySelector('#template-suggested')
     const schedules = {{ planning_previews|tojson }}
     const schedule = document.querySelector('#new-schedule')
-    const summary = document.querySelector('#schedule-summary')
+    const summary = document.querySelector('#schedule-summary small')
+    const scheduleSources = {Application: 'Ordinarium default', Personal: 'From your settings', Parish: 'From your parish', Template: 'From this template'}
     const editedSchedule = new Set()
     const zoneWarning = document.querySelector('#zone-warning')
     let suggestedTime = ''
@@ -559,7 +562,7 @@
         const missingZone = !val('zone') && suggestedTime && !editedSchedule.has('time')
         zoneWarning.hidden = !missingZone
         zoneWarning.textContent = missingZone ? 'Choose a time zone to use the template time of ' + suggestedTime + '. Otherwise this service will be date only.' : ''
-        summary.textContent = [val('time') || 'Date only', val('zone'), val('location'), val('export_format') === 'docx' ? 'Word first' : 'PDF first'].filter(Boolean).join(' · ')
+        summary.textContent = [val('time') || 'Date only', val('zone') && schedule.querySelector('[name="zone"]').selectedOptions[0].text, val('location'), val('export_format') === 'docx' ? 'Word preferred' : 'PDF preferred'].filter(Boolean).join(' · ')
     }
     function fillSchedule() {
         const key = templateToggle.checked ? (suggested.value === '1' ? 'suggested' : templateSelect.value) : 'blank'
@@ -570,7 +573,7 @@
             if (editedSchedule.has(input.name)) return
             input.value = preset.values[input.name] || ''
             const label = schedule.querySelector('[data-source="'+input.name+'"]')
-            if (label) label.textContent = preset.sources[input.name] || ''
+            if (label) label.textContent = scheduleSources[preset.sources[input.name]] || ''
         })
         updateTemplateTime()
         showSchedule()
@@ -579,14 +582,14 @@
         if (!suggestedTime || editedSchedule.has('time')) return
         const zone = schedule.querySelector('[name="zone"]').value
         schedule.querySelector('[name="time"]').value = zone ? suggestedTime : ''
-        schedule.querySelector('[data-source="time"]').textContent = zone ? 'Template' : ''
+        schedule.querySelector('[data-source="time"]').textContent = zone ? scheduleSources.Template : ''
     }
     document.querySelector('#schedule-reset').addEventListener('click', () => editedSchedule.clear())
     schedule.addEventListener('input', event => {
         editedSchedule.add(event.target.name)
         if (event.target.name === 'zone') updateTemplateTime()
         const label = schedule.querySelector('[data-source="'+event.target.name+'"]')
-        if (label) label.textContent = 'This service'
+        if (label) label.textContent = 'Changed here'
         showSchedule()
     })
     document.querySelector('#schedule-reset').addEventListener('click', fillSchedule)
