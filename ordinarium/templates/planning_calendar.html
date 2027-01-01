@@ -47,11 +47,6 @@
 			<button type="submit" class="plan-submit">Show month</button>
 		</form>
 	</div>
-	<div class="propers-search-summary">
-		{% for season in days|map(attribute='season')|unique %}
-		<strong>{{ season_icon(season) }}{{ season }}</strong>
-		{% endfor %}
-	</div>
 	<div class="month-grid">
 		{% for name in ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'] %}
 		<strong class="weekday" aria-hidden="true">{{ name }}</strong>

@@ -12,12 +12,7 @@
 .planning-calendar .calendar-navigation a:hover { background: var(--rubric-tint-strong-color); }
 .planning-calendar [data-shift="12"] svg { transform: rotate(180deg); }
 .planning-calendar .calendar-shortcuts a { padding: 0 12px; }
-.planning-calendar .propers-search-summary {
-	flex-wrap: wrap;
-	column-gap: 24px;
-	margin-bottom: 20px;
-}
-.planning-calendar .propers-search-summary strong, .day-season {
+.day-season {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
@@ -54,7 +49,6 @@
 	.day-number time span, .day-season span { display: inline; }
 	.month-day .day-number { flex-wrap: wrap; gap: 6px; }
 	.day-season { font: italic 17px/1.3 var(--book); color: var(--ink); }
-	.planning-calendar .propers-search-summary { display: none; }
 	.month-day a { padding-block: 10px; }
 }
 @media (max-width: 500px) {
