@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/publication.css') }}">
+<script defer src="{{ url_for('static',filename='scripts/publication.js') }}"></script>
+<div class="publication">
+<nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → <a href="{{ url_for('main.service',service_id=service_id) }}">Plan</a> → Share and publish</nav>
+<h1>Share and publish</h1>
+<p>{{ edition.context.service_title }} · {{ edition.context.service_date_display or 'Undated service' }}</p>
+{% if message %}<p role="alert">{{ message }}</p>{% endif %}
+<section>
+<h2>Publish a fixed version</h2>
+<p>Anyone with the link can read this copy. Later edits won’t change it.</p>
+{% if versions %}
+<form method="get" class="pub-tools">
+<label>Service version
+<select name="version">
+<option value="">Current service</option>
+{% for v in versions %}<option value="{{ v.id }}" {% if version==v.id|string %}selected{% endif %}>{{ v.label }} · {{ publication_time(v.created_at,edition.zone) }}</option>{% endfor %}
+</select></label>
+<button class="plan-submit">Load version</button>
+<small role="status" data-load-version hidden>Load the selected version before publishing.</small>
+</form>
+{% endif %}
+{% if version %}<p>Using today’s house texts and preferences with this saved version. Your working service stays unchanged.</p>{% endif %}
+<details>
+<summary>Preview · {{ edition.label }}</summary>
+<div id="text">
+{% with title=edition.context.title,rite=edition.context.rite,service_title=edition.context.service_title,ordinaries=edition.context.ordinaries,service_date_display=edition.context.service_date_display %}
+{% include '_liturgy.html' %}
+{% endwith %}
+</div>
+</details>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="request_id" value="{{ request_id }}">
+<input type="hidden" name="version" value="{{ version or '' }}">
+<input type="hidden" name="stamp" value="{{ edition.stamp }}">
+{% for issue in edition.pending %}
+<p>{{ issue.message }}</p>
+{% if issue.kind=='warning' %}<label class="pub-check"><input type="checkbox" name="accepted" value="{{ issue.fingerprint }}" required> {{ 'Use only the reference in this version' if issue.fallback else 'I intend to use this choice' }}</label>{% endif %}
+{% endfor %}
+{% if edition.blocked %}<p role="alert">Correct the service or load another version before publishing.</p>
+{% else %}<button type="submit" class="plan-submit primary-action" name="action" value="publish">Publish fixed version</button>{% endif %}
+</form>
+</section>
+{% if not version and not links|rejectattr('edition_id')|list %}
+<section>
+<h2>Live link</h2>
+<p>Anyone with the link sees your latest saved edits. Use this for a working copy.</p>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button class="plan-submit" name="action" value="live">Create live link</button>
+</form>
+</section>
+{% endif %}
+{% if links %}
+<section id="links"><h2>Shared links</h2>
+{% for link in links %}
+<article id="link-{{ link.id }}" tabindex="-1">
+<h3>{{ 'Fixed version · ' ~ link.label if link.edition_id else 'Live · follows edits' }}</h3>
+<p>{{ publication_time(link.created_at,edition.zone) }}</p>
+{% set url=url_for('main.shared_text',share_uuid=link.share_uuid,_external=True) %}
+<div class="pub-tools"><input readonly aria-label="Service sharing link" value="{{ url }}">
+<button type="button" class="plan-submit" data-copy-link>Copy link</button>
+<a href="{{ url }}">Open link</a></div>
+<small role="status"></small>
+</article>
+{% endfor %}
+</section>
+{% endif %}
+</div>
+{% endblock %}
