@@ -555,9 +555,7 @@ def build_rendered_ordinaries(
     if saved_service and saved_service.get("service_date"):
         try:
             parsed_date = date.fromisoformat(saved_service["service_date"])
-            service_date_display = (
-                f"{parsed_date.strftime('%B')} {parsed_date.day}, {parsed_date.year}"
-            )
+            service_date_display = parsed_date.strftime("%A, %B %-d, %Y")
         except ValueError:
             service_date_display = ""
     generated_at = datetime.now()
