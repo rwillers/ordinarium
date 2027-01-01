@@ -30,8 +30,8 @@ export const esvContainerSettings = (env: Settings) => {
   };
 };
 
-// The owner-only Python endpoint checks the appointment and canonical book.
-// Independently limit egress to one explicit verse range in a single chapter.
+// Python verifies the requested passage and the per-book limit. Restrict
+// egress to a single chapter's verse range or one whole psalm.
 const passageQuery = (request: Request): string | null => {
   const url = new URL(request.url);
   const params = url.searchParams;
@@ -44,10 +44,11 @@ const passageQuery = (request: Request): string | null => {
     Object.entries(OPTIONS).some(([key, value]) => params.get(key) !== value)
   ) return null;
   const query = params.get("q") || "";
+  if (/^Psalm (?:[1-9]|[1-9]\d|1[0-4]\d|150)$/.test(query)) return query;
   const match = /^(?:[123] )?[A-Za-z]{1,15}(?: [A-Za-z]{1,15}){0,2} [1-9]\d{0,2}:([1-9]\d{0,2})(?:-([1-9]\d{0,2}))?$/.exec(query);
   if (!match) return null;
   const count = Number(match[2] || match[1]) - Number(match[1]) + 1;
-  return count > 0 && count <= 20 ? query : null;
+  return count > 0 && count <= 500 ? query : null;
 };
 
 const respond = (status: number, body: ReadableStream | null = null) =>

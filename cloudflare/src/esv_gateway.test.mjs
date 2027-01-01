@@ -64,7 +64,7 @@ test("the web role alone can request previews and never receives the secret", ()
 });
 
 test("only the allowed GET is reconstructed with Worker authorization", async () => {
-  for (const q of ["1 Corinthians 3:2-5", "John 3:16", "Psalm 23:1-6", "Psalm 119:1-20"]) {
+  for (const q of ["1 Corinthians 3:2-5", "John 3:16", "Psalm 23:1-6", "Psalm 119:1-176", "Psalm 23", "Psalm 150", "Test 1:1-500"]) {
     const result = await handleEsvRequest(request({ q }), environment(), async (upstream) => {
       assert.equal(upstream.method, "GET");
       assert.equal(upstream.redirect, "manual");
@@ -85,7 +85,7 @@ test("disabled, malformed or expanded requests do not reach the provider", async
   let hits = 0;
   const upstream = async () => { hits++; return Response.json({}); };
   for (const req of [
-    ...["", "John", "John 3", "John 3:0", "John 3:7-6", "John 3:1-21",
+    ...["", "John", "John 3", "John 3:0", "John 3:7-6", "Test 1:1-501", "Psalm 0", "Psalm 151", "Psalm 23-24",
       "John 3:1-4:2", "John 3:1,2", "John 3:1\n", "John 3:16a"].map(q => request({ q })),
     ...Object.keys(query).map(key => request({ [key]: "invalid" })),
     request({ extra: "1" }),
