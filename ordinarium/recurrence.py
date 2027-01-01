@@ -169,7 +169,7 @@ def register_recurrence(bp):
             day = date.fromisoformat(
                 request.args.get("day") or date.today().isoformat()
             )
-            rite = g.user.get("default_rite") or DEFAULT_RITE
+            rite = g.user.default_rite or DEFAULT_RITE
             _, meta = resolve_defaults(db, owner, rite)
             default = dict(
                 rite=rite,
