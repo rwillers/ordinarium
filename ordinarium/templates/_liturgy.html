@@ -18,7 +18,7 @@
 				{% if ordinary.type == 'custom' or ordinary.house_use_applied %}
 					{{ ordinary.text | markdown_user | trailing_indent }}
 				{% else %}
-					{{ ordinary.text | markdown | trailing_indent }}
+					{{ ordinary.text | markdown | trailing_indent | reader_cues(ordinary) }}
 				{% endif %}
 			</div>
 		{% endfor %}
