@@ -52,8 +52,8 @@ def service_insert_statement(service_id, payload):
           lesson_overrides,
           offertory_sentence_id,
           proper_overrides,
-          service_option_values, planning_metadata
-        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          service_option_values, planning_metadata, creation_token
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             service_id,
@@ -70,6 +70,7 @@ def service_insert_statement(service_id, payload):
             serialized["proper_overrides"],
             serialized["service_option_values"],
             dump_json_value(payload.get("planning_metadata")),
+            payload.get("creation_token"),
         ),
     )
 
@@ -214,6 +215,7 @@ def load_service_for_text(service_id, user_id=None):
             """
             select
               services.user_id,
+              json_extract(services.planning_metadata, '$.reviewed') as reviewed,
               services.text_order,
               services.text_disabled,
               services.season,
@@ -238,6 +240,7 @@ def load_service_for_text(service_id, user_id=None):
             """
             select
               services.user_id,
+              json_extract(services.planning_metadata, '$.reviewed') as reviewed,
               services.text_order,
               services.text_disabled,
               services.season,

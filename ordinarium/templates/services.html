@@ -203,7 +203,7 @@
 		{% for item in deleted_services %}
 		<form method="post" class="version-row" action="{{ url_for('main.recover_service',entry=item.id) }}">
 			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-			<div><strong>{{ item.label }}</strong><small>{{ item.service_date or 'Undated' }} · Deleted {{ item.created_at }} UTC</small></div>
+			<div><strong>{{ item.label }}</strong><small>{{ item.service_date|full_date }} · Deleted {{ item.created_at }} UTC</small></div>
 			<button class="plan-submit" type="submit">Restore</button>
 		</form>
 		{% endfor %}
@@ -213,7 +213,7 @@
 		<div class="share-modal-backdrop" data-service-add-close></div>
 		<div class="share-modal-card" role="dialog" aria-modal="true" aria-labelledby="service-add-title">
 			<h3 id="service-add-title">Add a service</h3>
-			<form class="plan-custom-form service-add-form" action="{{ url_for('main.services_create') }}" method="post">
+			<form class="plan-custom-form service-add-form" action="{{ url_for('main.review_dates') }}" method="post">
 				<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 				<div class="pco-link-toggle" role="group" aria-label="Add mode">
 					<button class="pco-link-option is-active" type="button" aria-pressed="true" data-service-add-mode="single">One service</button>
@@ -339,7 +339,9 @@
 					{% include '_copy_fields.html' %}
 				</div>
 				<p id="service-copy-empty"{% if copy_services %} style="display: none;"{% endif %}>No services from this rite yet.</p>
+                <div id="date-summary" aria-live="polite"></div>
 				<div class="plan-custom-actions">
+
 					<button class="plan-submit" type="button" data-service-add-close>Cancel</button>
 					<button class="plan-submit" type="submit" data-service-add-submit>Continue</button>
 				</div>
@@ -429,6 +431,31 @@
 	const serviceAddModeButtons = document.querySelectorAll('[data-service-add-mode]')
 	const serviceAddModeInput = document.querySelector('#service-add-mode')
 	const serviceAddSubmit = document.querySelector('[data-service-add-submit]')
+	const addForm = serviceAddSubmit.form
+	const dateSummary = document.querySelector("#date-summary")
+	let previewVersion = 0
+	function previewDate() {
+		const version = ++previewVersion
+		dateSummary.replaceChildren()
+		serviceAddSubmit.textContent = "Review dates"
+		if (serviceAddModeInput.value !== "single" || !serviceDateInput.value) return
+		setTimeout(async () => {
+			if (version !== previewVersion) return
+			const form = new FormData(addForm)
+			form.set("inline", "1")
+			try {
+				const response = await fetch(addForm.action, {method:"POST", body:form})
+				const html = await response.text()
+				if (response.ok && !response.redirected && version === previewVersion) {
+					dateSummary.innerHTML = html
+					if (dateSummary.querySelector("[name=quick]")) serviceAddSubmit.textContent = "Create service"
+				}
+			} catch { /* Full review still works. */ }
+		},250)
+	}
+	addForm.addEventListener("input", previewDate)
+	addForm.addEventListener("change", previewDate)
+	addForm.querySelectorAll("[data-service-add-mode]").forEach(button => button.addEventListener("click", () => queueMicrotask(previewDate)))
 	const serviceAddSingle = document.querySelector('#service-add-single')
 	const serviceAddMultiple = document.querySelector('#service-add-multiple')
 	const serviceAddModes = document.querySelectorAll('input[name="mode"]')
@@ -592,7 +619,7 @@
         if (label) label.textContent = 'Changed here'
         showSchedule()
     })
-    document.querySelector('#schedule-reset').addEventListener('click', fillSchedule)
+    document.querySelector('#schedule-reset').addEventListener('click', () => {fillSchedule(); previewDate()})
     templateSelect.addEventListener('change', () => {suggested.value='0'; fillSchedule()})
     const selectDefaultTemplate = () => {
 		const preferred = Array.from(templateSelect.options).find(option =>
@@ -680,7 +707,9 @@
 		}
 		try {
 			const currentHandle = serviceObservanceSelect ? serviceObservanceSelect.value : ''
+			const requestedDate = serviceDateInput.value
 			const response = await fetch(`/observance?date=${serviceDateInput.value}&handle=${encodeURIComponent(currentHandle)}`)
+			if (requestedDate !== serviceDateInput.value) return
 			if (!response.ok) {
 				return
 			}
@@ -725,6 +754,7 @@
 			}
 			if (serviceObservanceDisplay) {
 				serviceObservanceDisplay.style.display = showSelect ? 'none' : ''
+				previewDate()
 			}
 		} catch (error) {
 			// Ignore lookup failures.
@@ -1389,7 +1419,7 @@
 		if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day)) {
 			return value
 		}
-		return `${month}/${day}/${year}`
+		return new Date(year, month - 1, day).toLocaleDateString('en-US', { dateStyle: 'full' })
 	}
 
 	const buildBatchRows = () => {
@@ -1804,6 +1834,7 @@
 		serviceAddToggle.addEventListener('click', () => {
 			serviceAddModal.setAttribute('aria-hidden', 'false')
 			serviceAddToggle.setAttribute('aria-expanded', 'true')
+			queueMicrotask(previewDate)
 			document.body.classList.add('is-modal-open')
 			setServiceAddMode(serviceAddModeInput ? serviceAddModeInput.value : 'single')
 			updateServiceCopyMode()
