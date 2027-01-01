@@ -1,0 +1,11 @@
+{% set inbox = team_alerts() %}
+{% if inbox %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/team-discussion.css') }}">
+<details class="conversation"><summary>Parish notifications ({{ inbox|length }}{% if inbox|length==20 %}+{% endif %})</summary>
+{% for notice in inbox %}
+<form method="post" action="{{ url_for('main.team_alert',alert_id=notice.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button class="thread-notice">{{ {'reply':'New reply','mention':'You were mentioned','review':'Review requested','approval':'Approval update'}[notice.kind] }} · {{ notice.name }}{% if notice.service_date %} · {{ notice.service_date|full_date }}{% endif %}</button>
+</form>
+{% endfor %}</details>
+{% endif %}

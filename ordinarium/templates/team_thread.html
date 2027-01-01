@@ -1,0 +1,46 @@
+{% if not partial %}{% extends 'base.html' %}{% endif %}
+{% block content %}
+{% if not partial %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/team-discussion.css') }}">
+<div id="page" class="conversation">
+<a href="{{ url_for('main.team_plan',service_id=service.id) }}">Back to {{ team.name }} · Plan</a>
+<p>{{ service.title or service.service_date|full_date }}</p>
+{% endif %}
+<div data-thread data-total="{{ comments|length }}" data-resolved="{{ 1 if thread and thread.resolved_at else 0 }}">
+<h2 id="thread-title" tabindex="-1">{{ section.title if section else thread.title }}</h2>
+{% if not section %}<p>Section removed. This discussion is preserved for reference.</p>
+{% elif section.disabled %}<p>This section is disabled.</p>{% endif %}
+{% for comment in comments %}
+<article><strong>{{ team_person(comment) }}</strong> <small>{{ comment.created_at }} UTC</small>
+{% if comment.mention_id %}<div>@{{ comment.mention_first or '' }} {{ comment.mention_last or '' }}</div>{% endif %}
+<p class="thread-message">{{ comment.body }}</p></article>
+{% endfor %}
+{% set resolved=thread and thread.resolved_at %}
+{% if resolved %}<p>Resolved by {{ team_person(thread) }} · {{ thread.resolved_at }} UTC</p>{% endif %}
+{% set path=url_for('main.team_thread',service_id=service.id,section=key) %}
+{% if allowed and section and not resolved %}
+<form method="post" action="{{ path }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="action" value="comment">
+<input type="hidden" name="request_id" value="{{ nonce }}">
+<input type="hidden" name="revision" value="{{ service.revision }}">
+<label>{{ 'Reply' if comments else 'Start a discussion' }}<textarea name="body" required maxlength="4000" rows="4" aria-describedby="thread-visibility"></textarea></label>
+<small id="thread-visibility">Visible to everyone in {{ team.name }} with access to this plan.</small>
+{% if people|length>1 %}<label>Mention a member (optional)
+<select name="mention"><option value="">No mention</option>
+{% for person in people.values() if person.id!=g.user.id %}<option value="{{ person.id }}">{{ person.name }}</option>{% endfor %}
+</select></label>{% endif %}
+<button class="plan-submit" type="submit">{{ 'Post reply' if comments else 'Post comment' }}</button>
+</form>
+{% endif %}
+{% if section and team.can_edit and comments %}
+<form method="post" action="{{ path }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="action" value="{{ 'reopen' if resolved else 'resolve' }}">
+<input type="hidden" name="latest" value="{{ comments[-1].id }}">
+<button class="plan-submit" type="submit">{{ 'Reopen discussion' if resolved else 'Resolve discussion' }}</button>
+</form>
+{% endif %}
+</div>
+{% if not partial %}</div>{% endif %}
+{% endblock %}

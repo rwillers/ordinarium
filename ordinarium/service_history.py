@@ -3,7 +3,16 @@
 import json
 from datetime import datetime, timedelta, timezone
 
-from flask import flash, g, jsonify, redirect, render_template, request, url_for
+from flask import (
+    flash,
+    g,
+    has_request_context,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
 from .plan_access import plan_owner, editor_batch
 from .auth_session import login_required
@@ -49,11 +58,12 @@ class ServiceConflict(Exception):
 def checkpoint(owner, service_id, revision, label, kind="undo", clear_redo=True):
     # A stale revision makes the scalar subquery NULL. The NOT NULL constraint
     # rolls back the whole batch, including any pending custom-element edits.
+    actor = g.user["id"] if has_request_context() and g.get("user") else None
     statements = [
         SQL(
-            INSERT
-            + f"values (?,?,?,?, (select {SNAPSHOT} from services s where id=? and user_id=? and revision=?))",
-            (owner, service_id, kind, label, service_id, owner, revision),
+            f"""insert into service_history(user_id,service_id,kind,label,actor_id,snapshot)
+            values (?,?,?,?,?, (select {SNAPSHOT} from services s where id=? and user_id=? and revision=?))""",
+            (owner, service_id, kind, label, actor, service_id, owner, revision),
         )
     ]
     if clear_redo:
