@@ -25,6 +25,7 @@ FIELDS = (
     "offertory_sentence_id",
     "service_option_values",
     "revision",
+    "planning_metadata",
 )
 CUSTOM = ("id", "title", "text", "created_at", "stable_token")
 
@@ -231,7 +232,7 @@ def register_history_routes(bp):
                 "redo" if action == "undo" else "undo",
                 action == "restore",
             )
-            columns = [key for key in FIELDS if key != "revision"]
+            columns = [key for key in FIELDS if key != "revision" and key in snapshot]
             assignments = ",".join(f"{key}=?" for key in columns)
             statements.append(
                 SQL(

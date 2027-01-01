@@ -165,15 +165,15 @@ def register_service_overview_routes(bp):
         user_settings = resolve_user_settings(g.user, rite_options)
         today = date.today().isoformat()
         current_services = db.fetch_all(
-            "select id, title, season, service_date, rite, observance_handle, updated_at from services where user_id=? and service_date is not null and service_date >= ? order by service_date asc",
+            "select id, title, season, service_date, rite, planning_metadata, observance_handle, updated_at from services where user_id=? and service_date is not null and service_date >= ? order by service_date asc, json_extract(planning_metadata,'$.time'), id",
             (g.user["id"], today),
         )
         past_services = db.fetch_all(
-            "select id, title, season, service_date, rite, observance_handle from services where user_id=? and service_date is not null and service_date < ? order by service_date desc",
+            "select id, title, season, service_date, rite, planning_metadata, observance_handle from services where user_id=? and service_date is not null and service_date < ? order by service_date desc",
             (g.user["id"], today),
         )
         copy_services = db.fetch_all(
-            "select id, title, season, service_date, rite, observance_handle from services where user_id=? order by service_date desc",
+            "select id, title, season, service_date, rite, planning_metadata, observance_handle from services where user_id=? order by service_date desc",
             (g.user["id"],),
         )
         formatted_current_services = format_services(current_services)
@@ -418,7 +418,7 @@ def register_service_overview_routes(bp):
         today = date.today().isoformat()
         copy_target_rows = db.fetch_all(
             """
-            select id, title, season, service_date, rite, observance_handle
+            select id, title, season, service_date, rite, planning_metadata, observance_handle
             from services
             where user_id=?
               and id<>?
