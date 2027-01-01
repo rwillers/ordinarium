@@ -50,3 +50,15 @@
 }
 
 #service-option-modal [aria-busy] .plan-custom-actions { opacity: .65; }
+#page .esv-preview { min-width: 0; }
+#page .esv-preview small:not(:empty) { margin-top: .8rem; }
+#page .esv-preview .esv-text {
+	font: 1.12rem/1.6 var(--body-font-family, serif);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	margin: .65rem 0;
+}
+#page .esv-preview sup { color: var(--wine); line-height: 0; }
+#page .esv-preview details { margin-top: .75rem; font: .925rem/1.5 var(--header-font-family); }
+#page .esv-preview summary { color: var(--wine); cursor: pointer; }
+@media print { .esv-preview { display: none !important; } }

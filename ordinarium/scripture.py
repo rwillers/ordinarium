@@ -128,7 +128,7 @@ def resolve_passage(citation, source, display, destination):
 
 
 def fetch_esv_preview(key, approved_passages, token):
-    """Integration seam only. Requires a server-owned manifest and separate clearance."""
+    """Request a server-approved appointment through the metered Worker gateway."""
     if not token or key not in approved_passages:
         return ""
     query, canonical, expected = approved_passages[key]
@@ -158,7 +158,10 @@ def fetch_esv_preview(key, approved_passages, token):
                     return ""
                 raw.extend(chunk)
             data = json.loads(raw)
-            if not isinstance(data, dict) or data.get("canonical") != canonical:
+            if (
+                not isinstance(data, dict)
+                or str(data.get("canonical")).replace("–", "-") != canonical
+            ):
                 return ""
             lines = data.get("passages")
             if (

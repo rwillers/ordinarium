@@ -1,3 +1,4 @@
+from .scripture_activation import web_retired
 from flask import flash, g, redirect, render_template, request, url_for
 
 from .auth_session import login_required
@@ -25,6 +26,13 @@ def register_settings_routes(bp):
         user_row = get_user_by_id(g.user["id"])
         settings_values = resolve_user_settings(user_row, rite_options)
 
+        translations = tuple(
+            t
+            for t in BIBLE_TRANSLATION_OPTIONS
+            if t != "WEB"
+            or not web_retired()
+            or settings_values["default_bible_translation"] == "WEB"
+        )
         if request.method == "POST":
             posted_service_time = (
                 request.form.get("default_service_time")
@@ -41,6 +49,11 @@ def register_settings_routes(bp):
                 zone = check_zone(request.form.get("personal_zone", "").strip())
             except ValueError as exc:
                 error = str(exc)
+            if (
+                updated_settings
+                and updated_settings["default_bible_translation"] not in translations
+            ):
+                error = "Choose an available Bible translation."
             if error:
                 flash(error, "error")
                 settings_values = {
@@ -70,7 +83,7 @@ def register_settings_routes(bp):
         return render_template(
             "settings.html",
             rite_options=rite_options,
-            bible_translation_options=BIBLE_TRANSLATION_OPTIONS,
+            bible_translation_options=translations,
             greeting_response_options=GREETING_RESPONSE_OPTIONS,
             settings_values=settings_values,
             settings_section="defaults",

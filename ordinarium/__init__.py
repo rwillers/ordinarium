@@ -37,6 +37,14 @@ def _config_bool(value, default=False):
 
 def create_app():
     app = Flask(__name__, instance_relative_config=True)
+    # Only the metered Worker gateway holds a key. Never load a raw API key.
+    previews = os.getenv("ESV_API_TOKEN") == "worker-managed" and _config_bool(
+        os.getenv("ESV_PREVIEWS_ENABLED")
+    )
+    app.config.update(
+        ESV_PREVIEWS_ENABLED=previews,
+        WEB_DISABLED=previews and _config_bool(os.getenv("WEB_DISABLED")),
+    )
     secret_key = os.environ.get("SECRET_KEY")
     if not secret_key and _is_dev_env():
         secret_key = "dev"

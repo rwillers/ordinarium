@@ -19,6 +19,9 @@ them in filename order with Wrangler.
 - `0009_service_history.sql` adds service revisions and account-scoped recovery snapshots.
 - `0010_auth_rate_windows.sql` adds short-lived counters for each account.
 
+- `0011_planning_defaults.sql` adds planning preferences and parish defaults.
+- `0012_scripture_activation.sql` records the first validated ESV preview without text or credentials.
+
 Regenerate the first two files from a freshly initialized main SQLite database:
 
 ```sh

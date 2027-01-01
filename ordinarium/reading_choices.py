@@ -1,6 +1,7 @@
 """Store reading decisions alongside legacy citation strings, never passage text."""
 
 from datetime import date
+from .scripture_activation import web_retired
 
 from .liturgical_calendar import resolve_observance
 from .plan_lessons import (
@@ -109,6 +110,8 @@ def update_reading(service, key, patch):
         or portion not in ("long", "short")
     ):
         raise ValueError("Choose a valid translation, portion and display.")
+    if source == "WEB" and web_retired() and saved.get(key, {}).get("source") != "WEB":
+        raise ValueError("World English Bible is unavailable for new readings.")
     if display == "full" and source != "WEB":
         raise ValueError("Only references are available for this edition.")
     item_id = None
