@@ -37,19 +37,21 @@ See the [planning workflows and regression coverage](docs/phase2-verification.md
 
 ## Phase 3 — Complete and review the liturgy
 
+[Verification, screenshots and source limits](docs/phase3-verification.md)
+
 ### Scripture and other texts
 
-- [ ] Support a preferred Bible translation per account and overrides per reading. Offer full text, abbreviated text, and references only, including alternate and optional passage portions.
-- [ ] Use the same selections in the rendered liturgy, live preview dialogs, shared services, PDF, and Word. Keep the Coverdale Psalter distinct from biblical Psalm translations.
-- [ ] Respect translation licensing and attribution requirements for display, export, sharing, and offline use. Retain the citation and flag unavailable text when retrieval fails.
-- [ ] Allow direct insertion of prayers from Occasional Prayers.
+- [x] Support a preferred Bible translation per account and overrides per reading. Offer full text, abbreviated text, and references only, including alternate and optional passage portions.
+- [x] Use the same selections in the rendered liturgy, live preview dialogs, shared services, PDF, and Word. Keep the Coverdale Psalter distinct from biblical Psalm translations.
+- [x] Respect translation licensing and attribution requirements for display, export, sharing, and offline use. Retain the citation and flag unavailable text when retrieval fails.
+- [x] Allow direct insertion of prayers from Occasional Prayers.
 
 ### Editing and review
 
-- [ ] Keep Plan for structure and metadata. Add **Edit liturgy** to open existing option dialogs from the rendered text, change prayers and alternate wording, and edit custom elements in context.
-- [ ] Explain liturgical options and relevant rubrics where planners make decisions.
-- [ ] Add **Review service** before sharing, exporting, or publishing. Check for missing texts, unresolved variables, empty custom elements, incompatible options, unintended omissions, and incomplete Scripture retrieval.
-- [ ] Flag readings that differ from the lectionary, overrides retained after date changes, and unpublished liturgy changes. Link each issue to the relevant control and allow planners to acknowledge intentional local practice.
+- [x] Keep Plan for structure and metadata. Add **Edit liturgy** to open existing option dialogs from the rendered text, change prayers and alternate wording, and edit custom elements in context.
+- [x] Explain liturgical options and relevant rubrics where planners make decisions.
+- [x] Add **Review service** before sharing, exporting, or publishing. Check for missing texts, unresolved variables, empty custom elements, incompatible options, unintended omissions, and incomplete Scripture retrieval.
+- [x] Flag readings that differ from the lectionary, overrides retained after date changes, and unpublished liturgy changes. Link each issue to the relevant control and allow planners to acknowledge intentional local practice.
 
 ## Phase 4 — Prepare for worship and distribution
 

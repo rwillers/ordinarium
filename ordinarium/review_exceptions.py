@@ -21,7 +21,11 @@ PROPER_LABELS = {
 def _finding(service_id, key, message, *inputs, kind="warning"):
     encoded = json.dumps([service_id, key, kind, *inputs], sort_keys=True).encode()
     return dict(
-        key=key, message=message, kind=kind, fingerprint=sha256(encoded).hexdigest()
+        key=key,
+        message=message,
+        kind=kind,
+        local=True,
+        fingerprint=sha256(encoded).hexdigest(),
     )
 
 
