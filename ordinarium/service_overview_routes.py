@@ -15,7 +15,8 @@ from .planning_defaults import (
     resolve_request_defaults,
     template_settings,
 )
-from .planning_time import validate_schedule
+from .planning_time import ScheduleError, validate_schedule
+from .special_dates import configure, selection, special_key
 from .db import get_database_gateway
 from .error_pages import render_error
 from .liturgical_calendar import resolve_observance, resolve_season
@@ -201,7 +202,7 @@ def register_service_overview_routes(bp):
             (g.user["id"], today),
         )
         copy_services = db.fetch_all(
-            "select id, title, season, service_date, rite, planning_metadata, observance_handle from services where user_id=? order by service_date desc",
+            "select id, title, season, service_date, rite, planning_metadata, observance_handle, json_extract(service_option_values, '$.\"special.rite\"') as special from services where user_id=? order by service_date desc",
             (g.user["id"],),
         )
         formatted_current_services = format_services(current_services)
@@ -278,6 +279,8 @@ def register_service_overview_routes(bp):
                 }
 
         choices = template_choices(db, g.user["id"])
+        for item in choices:
+            item["special"] = special_key(json.loads(item["configuration"]))
         parish = active_parish(db, g.user["id"])
         return render_template(
             "services.html",
@@ -316,6 +319,7 @@ def register_service_overview_routes(bp):
         mode = request.form.get("mode", "defaults")
         add_mode = request.form.get("add_mode", "single")
         rite = request.form.get("rite") or user_settings["default_rite"]
+        rite, requested = selection(rite)
         if rite not in rite_options:
             return render_error("Choose a supported rite.", 400)
 
@@ -370,16 +374,19 @@ def register_service_overview_routes(bp):
                 title = observance.name or observance.alternative_name or ""
             if rite in OFFICES:
                 title = office_title(rite, observance)
-            return (
-                {
-                    "service_date": raw_date,
-                    "planning_metadata": schedule,
-                    "season": resolve_season(parsed_date),
-                    "observance_handle": observance_handle,
-                    "title": title or None,
-                },
-                None,
-            )
+            payload = {
+                "rite": rite,
+                "service_date": raw_date,
+                "planning_metadata": schedule,
+                "season": resolve_season(parsed_date),
+                "observance_handle": observance_handle,
+                "title": title or None,
+            }
+            try:
+                configure(payload, requested, source_copy)
+            except ScheduleError as error:
+                return None, error.user_message
+            return payload, None
 
         def create_service_from_payload(base_payload):
             if source_copy:
@@ -653,6 +660,13 @@ def register_service_overview_routes(bp):
             payload = load_service_payload(db, target_id, g.user["id"])
             if not payload:
                 return render_error("Service not found.", 404)
+            if {"service_option_values", "order", "enabled"}.intersection(
+                fields
+            ) and special_key(source_copy) != special_key(payload):
+                return render_error(
+                    "Copy liturgical options only between services of the same liturgy.",
+                    400,
+                )
             custom = (
                 db.fetch_all(
                     "select id,title,text from service_custom_elements where service_id=? order by id",

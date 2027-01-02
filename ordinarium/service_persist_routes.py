@@ -13,6 +13,7 @@ from .infrastructure import DatabaseStatement
 from .planning_time import ScheduleError, read_metadata, validate_schedule
 from .liturgical_calendar import resolve_observance, resolve_season
 from .offices import OFFICES, office_title
+from .special_dates import configure, special_key
 from .service_history import ServiceConflict
 from .service_defaults import DEFAULT_RITE, OFFERTORY_DEFAULT_PREFIX
 from .service_planning import (
@@ -208,6 +209,25 @@ def register_service_persist_routes(bp):
             payload["title"] = observance.name or observance.alternative_name or ""
         if payload["rite"] in OFFICES:
             payload["title"] = office_title(payload["rite"], observance)
+        if (
+            special_key(payload)
+            or payload["service_date"] != existing_data["service_date"]
+            or payload["rite"] != existing_data["rite"]
+        ):
+            try:
+                configure(payload)
+            except ScheduleError as error:
+                if is_autosave:
+                    return (
+                        jsonify(
+                            ok=False,
+                            error=error.user_message,
+                            saved_date=existing_data["service_date"],
+                            saved_observance=existing_data["observance_handle"],
+                        ),
+                        400,
+                    )
+                return render_error(error.user_message, 400)
         office_defaults = {}
         if payload["rite"] in OFFICES and payload.get("service_date"):
             from .offices import readings

@@ -95,6 +95,20 @@ def register_service_custom_routes(bp):
         custom_token = f"custom:{custom_id}"
 
         order_tokens = parse_plan_tokens(service_data.get("text_order"))
+        if service_data["service_option_values"].get("special.rite"):
+            from .plan_items import build_plan_items
+
+            order_tokens = [
+                item["token"]
+                for item in build_plan_items(
+                    service_id,
+                    service_data["rite"],
+                    order_tokens,
+                    [],
+                    user_id=plan_owner(service_id),
+                    options=service_data["service_option_values"],
+                )
+            ]
         if not order_tokens:
             from .office_plan import ROLES, stock_rows
 

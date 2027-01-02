@@ -1,4 +1,5 @@
 from .plan_access import plan_owner
+from . import special
 from .reading_choices import selections, update_reading, remove_selection, reading_label
 from .planning_time import read_metadata
 from flask import flash, g, jsonify, redirect, render_template_string, request, url_for
@@ -51,7 +52,13 @@ def register_service_share_routes(bp):
     def _apply_option_patch(service, patch_values):
         rite = service.get("rite")
         merged = dict(service.get("service_option_values") or {})
+        allowed = special.fields(merged)
         for option_key, raw_value in patch_values.items():
+            if option_key.startswith("special.") and (
+                option_key not in allowed
+                or (raw_value is not None and not isinstance(raw_value, str))
+            ):
+                return None, "Choose a setting available for this liturgy."
             option_value = normalize_service_option_value(option_key, raw_value)
             if option_key == "order1662.ending":
                 return None, "Use Reorder to review the Post Communion Prayer."
@@ -66,6 +73,11 @@ def register_service_share_routes(bp):
                 merged.pop(option_key, None)
             else:
                 merged[option_key] = option_value
+        if merged.get("special.rite"):
+            try:
+                special.validate(merged)
+            except ValueError:
+                return None, "Check the selected leader and the service options."
         from .offices import OFFICES, readings
         from datetime import date
 
@@ -79,7 +91,10 @@ def register_service_share_routes(bp):
                 )
             except ValueError:
                 if len(patch_values) > 1:
-                    return None, "Check the selected psalms and Scripture references for this date."
+                    return (
+                        None,
+                        "Check the selected psalms and Scripture references for this date.",
+                    )
                 if "office.psalm_selection" in patch_values:
                     return (
                         None,
@@ -305,6 +320,13 @@ def register_service_share_routes(bp):
             if wants_json:
                 return jsonify({"ok": False, "error": "Service not found."}), 404
             return render_error("Service not found.", 404)
+        if proper_key == "proper_preface" and service_data["service_option_values"].get(
+            "special.rite"
+        ):
+            return (
+                jsonify(ok=False, error="The preface is appointed for this liturgy."),
+                400,
+            )
         if proper_text_id is not None:
             valid = db.fetch_one(
                 "select id from texts where id=? and type=? limit 1",
@@ -421,6 +443,11 @@ def register_service_share_routes(bp):
                 return jsonify({"ok": False, "error": "Service not found."}), 404
             return render_error("Service not found.", 404)
 
+        if option_key.startswith("special."):
+            return (
+                jsonify(ok=False, error="Use Liturgy settings to update this service."),
+                400,
+            )
         if option_key.startswith("office."):
             return (
                 jsonify(ok=False, error="Use Office settings to update this service."),
@@ -559,6 +586,15 @@ def register_service_share_routes(bp):
 
         if proper_patch:
             proper_key = proper_patch.get("proper_key")
+            if proper_key == "proper_preface" and service_data[
+                "service_option_values"
+            ].get("special.rite"):
+                return (
+                    jsonify(
+                        ok=False, error="The preface is appointed for this liturgy."
+                    ),
+                    400,
+                )
             mode = proper_patch.get("mode")
             proper_type = PROPER_OVERRIDE_TYPES.get(proper_key)
             if not proper_type:
@@ -618,6 +654,7 @@ def register_service_share_routes(bp):
             order_tokens,
             disabled_tokens,
             user_id=plan_owner(service_id),
+            options=merged_values,
             overrides_by_text_id=overrides_by_text_id,
         )
         enabled_items = [item for item in plan_items if not item.get("disabled")]

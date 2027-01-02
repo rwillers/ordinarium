@@ -45,11 +45,13 @@ def format_services(services, *, long_date=True):
                 observance = None
             if observance:
                 title = observance.name or observance.alternative_name
-        if not title:
+        special = dict(service).get("special")
+        if not title or special:
             title = service["title"]
         formatted.append(
             {
                 "id": service["id"],
+                "special": special,
                 "title": title or "Untitled Service",
                 "service_date": service["service_date"],
                 "display_date": display_date,

@@ -1,4 +1,5 @@
 import json
+from . import special
 from .office_plan import OPTIONS
 from .office_prayers import OPTIONS as PRAYERS, prayer_choices
 from .office_canticles import OPTIONS as CANTICLES
@@ -404,6 +405,27 @@ SERVICE_OPTION_DEFINITIONS["lords_prayer.opening_form"] = {
 }
 
 
+def _special_definition(label, values):
+    definition = {"label": label, "rites": {"Anglican Standard Text"}}
+    if values is None:
+        definition.update(input_type="text", max_length=80)
+    else:
+        definition["choices"] = [
+            {"value": value, "label": text} for value, text in values.items()
+        ]
+    return definition
+
+
+# Stored options also appear in history, service comparison and parish templates.
+# Only expose a rite's own fields in the planner, never the rite identifier.
+SERVICE_OPTION_DEFINITIONS["special.rite"] = _special_definition(
+    "Special liturgy", special.TITLES
+)
+for slug in special.TITLES:
+    for key, field in special.fields({"special.rite": slug}).items():
+        SERVICE_OPTION_DEFINITIONS[key] = _special_definition(*field)
+
+
 def _is_rite_allowed(definition, rite):
     allowed = definition.get("rites") or set()
     return not allowed or rite in allowed
@@ -474,9 +496,12 @@ def is_valid_service_option_value(rite, option_key, option_value):
     return option_value in {choice["value"] for choice in choices}
 
 
-def get_service_option_definitions_for_rite(rite):
+def get_service_option_definitions_for_rite(rite, options=None):
     output = {}
+    active = special.fields(options or {})
     for key, definition in SERVICE_OPTION_DEFINITIONS.items():
+        if key.startswith("special.") and key not in active:
+            continue
         if not _is_rite_allowed(definition, rite):
             continue
         output[key] = {

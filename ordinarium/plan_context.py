@@ -1,3 +1,4 @@
+from .special import fields as special_fields
 from .reading_choices import available_choices, extra_readings, selections, LABELS
 from datetime import date
 
@@ -58,6 +59,9 @@ def build_plan_context(
         effective_rite,
         order_tokens,
         disabled_tokens,
+        options=(
+            parse_json_object(saved_plan["service_option_values"]) if saved_plan else {}
+        ),
         user_id=user_id,
     )
     service_option_values = parse_json_object(
@@ -101,7 +105,9 @@ def build_plan_context(
     )
     service_data["service_option_values"] = service_option_values
     rubric_hints = resolve_service_rubric_hints(observance_handle)
-    service_option_definitions = get_service_option_definitions_for_rite(effective_rite)
+    service_option_definitions = get_service_option_definitions_for_rite(
+        effective_rite, service_option_values
+    )
     proper_collect_options = _load_collect_options(db)
     proper_preface_options = _load_proper_preface_options(db)
     proper_collect_ids = {option["id"] for option in proper_collect_options}
@@ -178,6 +184,7 @@ def build_plan_context(
     chosen = selections(lesson_overrides)
     return {
         "office_groups": office_groups,
+        "special_fields": list(special_fields(service_option_values)),
         "reading_choices": appointments,
         "reading_labels": LABELS,
         "reading_selections": chosen,

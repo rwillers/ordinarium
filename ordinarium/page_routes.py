@@ -238,6 +238,8 @@ def register_page_routes(bp):
                     "lesson_defaults": {},
                 }
             )
+        from .special import choices
+
         title = observance.name or observance.alternative_name
         options_payload = [
             {
@@ -255,6 +257,7 @@ def register_page_routes(bp):
                 "season": season,
                 "subcycle": observance.subcycle,
                 "options": options_payload,
+                "special": choices(service_date),
                 "default_handle": (
                     options_payload[0]["handle"] if options_payload else None
                 ),

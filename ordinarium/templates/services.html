@@ -297,7 +297,8 @@
 						</tr>
 					</template>
 				</div>
-				<p class="plan-field">
+				{% include '_special_suggestions.html' %}
+                <p class="plan-field">
 					<label for="service-rite-select">Rite</label>
 					<select name="rite" id="service-rite-select">
 						{% from '_rite_options.html' import rite_choices %}{{ rite_choices(rite_options, default_rite) }}
@@ -321,7 +322,7 @@
 				<label class="plan-field" id="template-field"><span>Template</span>
 					<select name="template_id" disabled required>
 						{% for item in service_templates %}
-						<option value="{{ item.id }}" data-rite="{{ item.rite }}" data-default="{{ item.is_default }}">{{ item.name }}{% if item.parish %} · {{ parish.name }}{% endif %}</option>
+						<option value="{{ item.id }}" data-rite="{{ item.rite }}" data-special="{{ item.special or '' }}" data-default="{{ item.is_default }}">{{ item.name }}{% if item.parish %} · {{ parish.name }}{% endif %}</option>
 						{% endfor %}
 					</select>
 				</label>
@@ -342,7 +343,7 @@
 							<span>Service to copy</span>
 							<select name="from_service_id" id="service-copy-select"{% if not copy_services %} disabled{% endif %}>
 								{% for service in copy_services %}
-									<option value="{{ service.id }}" data-rite="{{ service.rite }}">{{ service.title }}{% if service.display_date %} — {{ service.display_date }}{% endif %}</option>
+									<option value="{{ service.id }}" data-rite="{{ service.rite }}" data-special="{{ service.special or '' }}">{{ service.title }}{% if service.display_date %} — {{ service.display_date }}{% endif %}</option>
 								{% endfor %}
 							</select>
 						</label>
@@ -508,7 +509,11 @@
 	let pcoBatchServiceTypeApplyPromptShown = false
 	let pcoBatchTemplateApplyPromptShown = false
 
-	const filterCopyOptions = () => {
+	function matchesRite(option, rite) {
+        if (rite.startsWith("special:")) return option.dataset.special === rite.slice(8)
+        return option.dataset.rite === rite
+    }
+    const filterCopyOptions = () => {
 		if (!serviceCopySelect) {
 			return 0
 		}
@@ -516,7 +521,7 @@
 		const options = Array.from(serviceCopySelect.options)
 		let available = 0
 		options.forEach((option) => {
-			const matches = !selectedRite || option.dataset.rite === selectedRite
+			const matches = !selectedRite || matchesRite(option, selectedRite)
 			option.hidden = !matches
 			option.disabled = !matches
 			if (matches) {
@@ -605,7 +610,8 @@
     }
     function fillSchedule() {
         const key = templateToggle.checked ? (suggested.value === '1' ? 'suggested' : templateSelect.value) : 'blank'
-        const preset = schedules[serviceRiteSelect.value]?.[key]
+        const rite = serviceRiteSelect.value
+        const preset = schedules[rite.startsWith('special:') ? 'Anglican Standard Text' : rite]?.[key]
         if (!preset) return
         suggestedTime = preset.templateTime || ''
         schedule.querySelectorAll('[name]').forEach(input => {
@@ -635,7 +641,7 @@
     templateSelect.addEventListener('change', () => {suggested.value='0'; fillSchedule()})
     const selectDefaultTemplate = () => {
 		const preferred = Array.from(templateSelect.options).find(option =>
-			option.dataset.rite === serviceRiteSelect.value && option.dataset.default === '1')
+			matchesRite(option, serviceRiteSelect.value) && !option.dataset.special && option.dataset.default === '1')
 		if (preferred && !serviceCopyToggle.checked) {
 			suggested.value='1'
             templateSelect.value = preferred.value
@@ -649,7 +655,7 @@
 	serviceRiteSelect.addEventListener('change', selectDefaultTemplate)
 	const updateServiceCopyMode = () => {
 		const matches = Array.from(templateSelect.options).filter(option => {
-			option.hidden = option.disabled = option.dataset.rite !== serviceRiteSelect.value
+			option.hidden = option.disabled = !matchesRite(option, serviceRiteSelect.value)
 			return !option.disabled
 		})
 		templateToggle.disabled = !matches.length
@@ -679,7 +685,7 @@
 			serviceCopySelect.required = isCopy && available > 0
 		}
 		if (serviceCopyEmpty) {
-			serviceCopyEmpty.style.display = available === 0 ? '' : 'none'
+			serviceCopyEmpty.style.display = available === 0 && !serviceRiteSelect.value.startsWith('special:') ? '' : 'none'
 		}
 	}
 
@@ -720,6 +726,7 @@
 	const updateObservanceFromDate = async () => {
 		if (!serviceDateInput || !serviceDateInput.value) {
 			resetObservanceFields()
+            suggestLiturgies(serviceRiteSelect, {})
 			return
 		}
 		if (serviceObservanceRow) {
@@ -734,7 +741,9 @@
 				return
 			}
 			const data = await response.json()
-			const options = Array.isArray(data?.options) ? data.options : []
+			if (requestedDate !== serviceDateInput.value || serviceAddModeInput.value !== "single") return
+            suggestLiturgies(serviceRiteSelect, data.special || {})
+            const options = Array.isArray(data?.options) ? data.options : []
 			const hasOptions = options.length > 0
 			if (serviceObservanceSelect) {
 				serviceObservanceSelect.innerHTML = ''
@@ -995,6 +1004,7 @@
 		document.querySelector('#template-multi-help').hidden = templateSelect.disabled || !isMultiple
 		if (serviceAddModeInput) {
 			serviceAddModeInput.value = mode
+            if (isMultiple) suggestLiturgies(serviceRiteSelect, {})
 		}
 		serviceAddModeButtons.forEach((button) => {
 			button.classList.toggle('is-active', button.dataset.serviceAddMode === mode)

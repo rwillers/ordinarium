@@ -83,6 +83,7 @@ def _render(side, overrides, other, context=None):
         parse_plan_tokens(saved["text_disabled"]),
         user_id=owner,
         overrides_by_text_id=overrides,
+        options=data.get("service_option_values"),
         custom_rows=side.get("custom"),
     )
     rendered = build_rendered_ordinaries(

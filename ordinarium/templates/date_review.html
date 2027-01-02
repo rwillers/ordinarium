@@ -51,7 +51,7 @@
 </details>
 {% endfor %}
 {% endif %}
-{% if row.options|length > 1 or (not row.payload.observance_handle and row.options) %}
+{% if not row.special and (row.options|length > 1 or (not row.payload.observance_handle and row.options)) %}
 <label>Observance <select name="handle_{{ i }}">
 {% if not row.payload.observance_handle %}<option value="invalid">Choose an observance</option>{% endif %}
 {% for opt in row.options %}<option value="{{ opt.handle }}" {% if opt.handle==row.payload.observance_handle %}selected{% endif %}>{{ opt.name or opt.alternative_name }}</option>{% endfor %}
