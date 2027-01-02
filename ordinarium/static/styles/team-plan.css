@@ -18,3 +18,11 @@
 .team-breadcrumb a {color:var(--wine);text-underline-offset:.18em}
 .team-breadcrumb a:last-child {margin-inline-start:1.25rem}
 .parish-plans>.home-links {margin-block:1rem}
+.history-bar:has([data-plan-stage]) {flex-wrap:wrap}
+.history-bar [data-plan-stage] {margin-inline-end:.75rem;font:.9375rem/1.4 var(--header-font-family);color:var(--wine)}
+#page.team-page h1 {font-family:var(--body-font-family)}
+.team-page .music-position {display:block;color:var(--wine);font-size:.95rem;margin-block:.25rem}
+.team-page #team-discussion:not(:has(details)) {display:none}
+.team-page .ministry-panel {margin-block:1rem;padding-block:.5rem}
+.team-page #music h2 {margin:1rem 0 .5rem}
+.team-page #ministry summary {min-height:0}

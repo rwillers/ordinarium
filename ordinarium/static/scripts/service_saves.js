@@ -61,6 +61,8 @@ function createServiceSaver({ revision, savePlan, saveCustom, status, error, app
 				undo.disabled = false
 				redo.disabled = true
 			}
+			const stage = document.querySelector('[data-plan-stage]')
+			if (stage) stage.textContent = 'Draft'
 			document.dispatchEvent(new CustomEvent('service-saved', { detail: revision }))
 			status('Saved', 'saved')
 			showError('')
