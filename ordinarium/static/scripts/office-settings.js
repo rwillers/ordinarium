@@ -27,24 +27,56 @@ window.addEventListener('pagehide', () => {
 	const dialog = document.querySelector('#office-settings')
 	const form = dialog.querySelector('form')
 	const error = form.querySelector('[role=alert]')
-	const fields = [...form.querySelectorAll('input, select')]
+	const fields = [...form.querySelectorAll('input[type=text], select')]
+    const collects = [...form.querySelectorAll('[data-collects] input')]
+    const replacements = [['night_psalms','psalm_selection'], ['night_reading','first']]
+        .map(pair => pair.map(key => form.elements.namedItem('office.'+key))).filter(([select]) => select)
 	let busy = false
 	let initial
 
 	function values() {
-		return Object.fromEntries(fields.map(field => [field.name, field.value.trim()]))
+		const result = Object.fromEntries(fields.map(field => [field.name, field.value.trim()]))
+        for (const [select,input] of replacements) {
+            if (select.value !== 'custom') result[input.name] = ''
+        }
+        if (collects.length) result[collects[0].name] = collects.filter(el => el.checked).map(el => el.value)
+        return result
 	}
 
 	function changes() {
-		return Object.entries(values()).filter(([key, value]) => initial[key] !== value)
+		return Object.entries(values()).filter(([key, value]) => JSON.stringify(initial[key]) !== JSON.stringify(value))
 	}
 
 	function refreshFields() {
-		const current = values()
+		for (const [select,input] of replacements) {
+            input.required = select.value === 'custom'
+            input.disabled = !input.required
+            input.closest('label').hidden = !input.required
+        }
+        const current = values()
 		const toggle = (key, visible) => {
 			const field = form.elements.namedItem('office.' + key)
 			if (field) field.closest('label').hidden = !visible
 		}
+        const litany = current['office.mission'] === 'litany'
+        const note = form.querySelector('[data-litany-note]')
+        if (note) note.hidden = !litany
+        for (const key of ['thanksgiving','chrysostom','alleluia','dismissal']) toggle(key, !litany)
+        const sermon = form.elements.namedItem('office.sermon')
+        if (sermon) {
+            for (const option of sermon.options) {
+                option.disabled = litany && ['prayers','end'].includes(option.value)
+            }
+            if (sermon.selectedOptions[0]?.disabled) sermon.value = 'lessons'
+        }
+        for (const [key, cycle] of [['psalm_selection','psalms'],['first','lessons']]) {
+            const field = form.elements.namedItem('office.' + key)
+            if (!field?.dataset.originalList && field?.list) field.dataset.originalList = field.list.id
+            if (field?.dataset.originalList) {
+                if (current['office.' + cycle] === initial['office.' + cycle]) field.setAttribute('list',field.dataset.originalList)
+                else field.removeAttribute('list')
+            }
+        }
 		toggle('absolution', current['office.officiant'] === 'priest' && current['office.confession'] !== 'omit')
 		toggle('distribution', current['office.lessons'] === 'two-year')
 		toggle('pair', current['office.principal'] === 'yes' || current['office.holy_day'] === 'yes')
@@ -57,7 +89,11 @@ window.addEventListener('pagehide', () => {
 			for (const field of fields) {
 				field.value = serviceOptionValues[field.name] || field.options?.[0].value || ''
 			}
-			initial = values()
+			for (const [select,input] of replacements) {
+                if (input.value) select.value = 'custom'
+            }
+            for (const box of collects) box.checked = (serviceOptionValues[box.name] || []).includes(box.value)
+            initial = values()
 			refreshFields()
 			error.textContent = ''
 			for (const [index, group] of [...form.querySelectorAll('details')].entries()) {
@@ -84,7 +120,12 @@ window.addEventListener('pagehide', () => {
 		if (busy) return
 		const patch = {}
 		for (const [key, value] of changes()) {
-			const first = form.elements.namedItem(key).options?.[0].value
+			if (Array.isArray(value)) {
+                patch[key] = value.length ? value : null
+                continue
+            }
+            if (key.startsWith('office.night_') && value === 'custom') continue
+            const first = form.elements.namedItem(key).options?.[0].value
 			patch[key] = !value || value === first ? null : value
 		}
 		if (!Object.keys(patch).length) return dialog.close()

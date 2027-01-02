@@ -9,7 +9,7 @@ DAILY = (MORNING, EVENING)
 OFFICES = (*DAILY, COMPLINE)
 
 # A partially populated text catalogue must not make a rite selectable.
-ENABLED_OFFICES = DAILY
+ENABLED_OFFICES = OFFICES
 
 
 def office_title(rite, observance):
@@ -21,6 +21,10 @@ def appointed(rite, day: date, options, handle=None):
     """Resolve a local civil date. Never carry a template's date into a new plan."""
     from .office_lectionary import appointments
 
+    if rite == COMPLINE:
+        from .compline import compline_readings
+
+        return compline_readings(day, options)
     if rite not in DAILY:
         raise ValueError("Choose Morning Prayer or Evening Prayer.")
     result = appointments(
@@ -134,7 +138,7 @@ def review_office(row):
         refs = {}
     labels = {
         "psalm": "Psalms",
-        "lesson_1": "First lesson",
+        "lesson_1": "Short reading" if payload["rite"] == COMPLINE else "First lesson",
         "lesson_2": "Second lesson",
     }
     row["texts"] = [

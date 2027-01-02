@@ -438,6 +438,8 @@ def register_service_overview_routes(bp):
     def services_create():
         return _create_service_from_request()
 
+    bp.add_app_template_global(lambda rite: rite in OFFICES, "is_office")
+
     @bp.route("/services/new", methods=["GET", "POST"])
     @login_required
     def services_new():

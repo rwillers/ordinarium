@@ -94,9 +94,9 @@ See the [planning workflows and regression coverage](docs/phase2-verification.md
 
 ### Additional liturgies in suggested order
 
-- [ ] Morning Prayer and Evening Prayer
+- [x] [Morning Prayer and Evening Prayer](docs/phase6b-verification.md)
 - [ ] Ash Wednesday and Holy Week services
-- [ ] Compline
+- [x] [Compline](docs/phase6b-verification.md)
 - [ ] Burial of the Dead
 - [ ] Holy Matrimony
 - [ ] Holy Baptism and Confirmation

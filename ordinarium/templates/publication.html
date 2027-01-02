@@ -6,7 +6,7 @@
 <div class="publication" id="page">
 <nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → <a href="{{ url_for('main.service',service_id=service_id) }}">Plan</a> → Share and publish</nav>
 <h1>Share and publish</h1>
-<p>{{ edition.context.service_title }}<br>{{ edition.context.service_date_display or 'Undated service' }}</p>
+<p>{{ edition.context.service_title or edition.context.rite }}<br>{{ edition.context.service_date_display or 'Undated service' }}</p>
 {% if links %}<p><a href="{{ url_for('main.manage_links',service_id=service_id) }}">Manage links and QR codes</a></p>{% endif %}
 {% if message %}<p role="alert">{{ message }}</p>{% endif %}
 <section>
@@ -68,7 +68,7 @@
 {% if not version and not links|rejectattr('edition_id')|list %}
 <section>
 <h2>Live link</h2>
-<p>Anyone with the link sees the complete celebrant edition, including local text and future edits.</p>
+<p>Anyone with the link sees the complete {{ 'officiant' if is_office(edition.context.rite) else 'celebrant' }} edition, including local text and future edits.</p>
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <button class="plan-submit" name="action" value="live">Create live link</button>

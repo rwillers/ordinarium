@@ -13,6 +13,15 @@
 				<div class="office-fields">
 				{% for key in keys %}
 				{% set definition = service_option_definitions[key] %}
+                {% if definition.input_type == "multi_select" %}
+                <fieldset data-collects>
+                    <legend>{{ definition.label }}</legend>
+                    <small>Leave blank for “Visit this place” or the Saturday collect on Saturdays.</small>
+                    {% for choice in definition.choices %}
+                    <label><input type="checkbox" name="{{ key }}" value="{{ choice.value }}"> {{ choice.label }}</label>
+                    {% endfor %}
+                </fieldset>
+                {% else %}
 				<label>
 					<span>{{ definition.label }}</span>
 					{% if definition.input_type == 'text' %}
@@ -27,10 +36,13 @@
 						{% for choice in definition.choices %}
 						<option value="{{ choice.value }}">{{ choice.label }}</option>
 						{% endfor %}
+                    {% if key in ('office.night_reading','office.night_psalms') %}<option value="custom">Other…</option>{% endif %}
 					</select>
 					{% endif %}
-					{% if definition.hint %}<small>{{ definition.hint }}</small>{% endif %}
+					{% if key == 'office.mission' %}<small data-litany-note hidden>The Great Litany concludes the Office. Any sermon follows the lessons.</small>{% endif %}
+                    {% if definition.hint %}<small>{{ definition.hint }}</small>{% endif %}
 				</label>
+                {% endif %}
 				{% endfor %}
 				</div>
 			</details>

@@ -4,9 +4,10 @@ from datetime import date, datetime, timedelta
 from .db import get_database_gateway
 from .liturgical_calendar import resolve_observance
 from .office_plan import ROLES
-from .offices import readings
+from .offices import readings, COMPLINE
 from .office_lectionary import _APOCRYPHA
-from .psalter import psalm_text
+from .scripture import FULL_TEXT
+from .psalter import psalm_text, portions
 
 
 def collect(day, handle):
@@ -55,9 +56,14 @@ def resolve_items(
     refs = {}
     texts = {}
     if day:
-        texts.update(prayer_texts(rite, day, options))
-        texts.update(canticle_texts(rite, day, options, handle=handle))
-        texts["collect"] = collect(day, handle)
+        if rite == COMPLINE:
+            from .compline import compline_texts
+
+            texts.update(compline_texts(day, options))
+        else:
+            texts.update(prayer_texts(rite, day, options))
+            texts.update(canticle_texts(rite, day, options, handle=handle))
+            texts["collect"] = collect(day, handle)
         try:
             refs = readings(rite, day, options, handle)
             for key, ref in sorted(refs.items()):
@@ -65,15 +71,24 @@ def resolve_items(
                     heading = (
                         ref
                         if ref.lower().startswith(("psalm", "ps "))
-                        else "Psalms " + ref
+                        else ("Psalm " if len(portions(ref)) == 1 else "Psalms ") + ref
                     )
                     texts[key] = f"**{heading} · New Coverdale Psalter**"
-                    if destination != "pco":
+                    if destination in FULL_TEXT["NEW_COVERDALE"]:
                         texts[key] += "\n\n" + psalm_text(
-                            ref, gloria=options.get("office.gloria", "end")
+                            ref,
+                            gloria=(
+                                "end"
+                                if rite == COMPLINE
+                                else options.get("office.gloria", "end")
+                            ),
                         )
                 else:
                     texts[key] = lesson_text(ref)
+                    if rite == COMPLINE:
+                        texts[key] = (
+                            f"**{ref}**\n\nThe Word of the Lord.\n\n**Thanks be to God.**"
+                        )
         except ValueError:
             texts["psalm"] = "*Error: No compatible Office readings found.*"
         if "lesson_2" not in refs:
@@ -97,11 +112,15 @@ def resolve_items(
                 row["document_reading"] = dict(
                     key=role,
                     reference=refs[role],
-                    full=role == "psalm" and destination != "pco",
+                    full=role == "psalm" and destination in FULL_TEXT["NEW_COVERDALE"],
                     source=(
                         "New Coverdale Psalter"
                         if role == "psalm"
-                        else "Daily Office lectionary"
+                        else (
+                            "Compline"
+                            if rite == COMPLINE
+                            else "Daily Office lectionary"
+                        )
                     ),
                 )
         if planning or not row.get("disabled"):

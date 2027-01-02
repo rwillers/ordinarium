@@ -1,6 +1,7 @@
 """Stable service placements and editable Daily Office preferences."""
 
-from .offices import DAILY, MORNING, EVENING
+from .offices import DAILY, MORNING, EVENING, COMPLINE
+from . import compline
 
 # IDs are permanent. Append new roles without renumbering existing placements.
 TITLES = {
@@ -31,12 +32,19 @@ ROLES = {
 }
 
 
+ROLES[COMPLINE] = {f"text:{730000+i}": role for i, role in enumerate(compline.TITLES)}
+
+
+def role_title(rite, role):
+    return (compline.TITLES if rite == COMPLINE else TITLES)[role]
+
+
 def stock_rows(rite):
     return [
         dict(
             id=int(token[5:]),
             type="ordinarium",
-            title=TITLES[role],
+            title=role_title(rite, role),
             detailed_title=None,
             text="",
             default_order=i + 1,
@@ -117,6 +125,10 @@ OPTIONS = {
         ("end", "At the end"),
     ),
 }
+OPTIONS.update(compline.OPTIONS)
+for key in ("office.first", "office.psalm_selection"):
+    OPTIONS[key]["rites"].add(COMPLINE)
+
 GROUPS = [
     ("Leading the Office", "officiant opening confession absolution"),
     (
@@ -133,6 +145,28 @@ GROUPS = [
 
 
 def groups(definitions):
+    if "office.night_psalms" in definitions:
+        return [
+            (
+                "Psalms and reading",
+                [
+                    "office.night_psalms",
+                    "office.psalm_selection",
+                    "office.night_reading",
+                    "office.first",
+                ],
+            ),
+            (
+                "Prayers",
+                [
+                    "office.night_absolution",
+                    "office.night_kyrie",
+                    "office.night_father",
+                    "office.night_collect",
+                    "office.night_watch",
+                ],
+            ),
+        ]
     return [
         (label, keys)
         for label, names in GROUPS
@@ -147,6 +181,15 @@ def groups(definitions):
 def add_suggestions(definitions, rite, day, options):
     from .office_lectionary import appointments
 
+    if rite == COMPLINE:
+        definitions["office.first"]["label"] = "Other Scripture reference"
+        definitions["office.night_father"][
+            "hint"
+        ] = "Short forms end at “deliver us from evil.”"
+        definitions["office.psalm_selection"][
+            "hint"
+        ] = "Separate psalms with semicolons, as in 31:1–6; 91."
+        return
     if rite not in DAILY:
         return
     definitions["office.distribution"][
