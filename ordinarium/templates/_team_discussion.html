@@ -15,12 +15,12 @@
 {% endif %}
 {% if discussion.removed %}
 <details><summary>Discussions on removed sections</summary>
-{% for old in discussion.removed %}<p><a data-discuss="{{ old.occurrence }}" href="{{ url_for('main.team_thread',service_id=service.id,section=old.occurrence) }}">{{ old.title }} · {{ old.created_at }} UTC</a></p>{% endfor %}
+{% for old in discussion.removed %}<p><a data-discuss="{{ old.occurrence }}" href="{{ url_for('main.team_thread',service_id=service.id,section=old.occurrence) }}">{{ old.title }} · {{ publication_time(old.created_at,team.zone) }}</a></p>{% endfor %}
 </details>
 {% endif %}
 {% if discussion.history %}
 <details><summary>Recent changes</summary>
-{% for change in discussion.history %}<p>{{ change.label }} · {{ team_person(change) }}<br><small>{{ change.created_at }} UTC</small></p>{% endfor %}
+{% for change in discussion.history %}<p>{{ change.label }} · {{ team_person(change) }}<br><small>{{ publication_time(change.created_at,team.zone) }}</small></p>{% endfor %}
 </details>
 {% endif %}
 </section>

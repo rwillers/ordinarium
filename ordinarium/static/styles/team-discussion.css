@@ -17,3 +17,6 @@
 #thread-panel [role=alert]:empty {display:none}
 body:has(#thread-panel[open]) {overflow:hidden}
 @media print {.conversation,a[data-discuss],#thread-panel {display:none!important}}
+.parish-plans article:has([data-discuss]) {display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+.parish-plans article [data-discuss] {flex-shrink:0;max-width:45%;padding-block:.55rem;margin-block:-.55rem}
+@media print {.conversation {display:none!important}}

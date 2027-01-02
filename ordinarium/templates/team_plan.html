@@ -18,8 +18,10 @@
 {% endfor %}
 </details>
 {% endif %}
+{% set discussion = discussion_context(team,service,sections) %}
+{% include '_team_discussion.html' %}
 <h2>Order of service</h2>
 {% for section in sections %}
-<article><strong>{{ section.title }}</strong>{% if section.disabled %} · Omitted{% endif %}</article>
+<article><strong>{{ section.title }}</strong>{% if section.disabled %} · Omitted{% endif %} {% include '_section_discussion.html' %}</article>
 {% endfor %}
 {% endblock %}

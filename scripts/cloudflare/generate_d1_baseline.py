@@ -36,8 +36,12 @@ EXCLUDED_TABLES = {
     "workspace_members",
     "workspace_resources",
     "workspace_library",
+    "service_reviewers",
+    "service_threads",
+    "service_comments",
+    "team_alerts",
 }
-EXCLUDED_OBJECT_PREFIXES = ("sync_id_sequence_", "service_history_limit")
+EXCLUDED_OBJECT_PREFIXES = ("clear_service_reviewers", "clear_service_reviewers_notice", "clear_service_reviewers_role", "clear_service_reviewers_owner", "sync_id_sequence_", "service_history_limit")
 EXCLUDED_INDEXES = {
     "idx_service_custom_elements_stable_token",
     "idx_services_creation_token",

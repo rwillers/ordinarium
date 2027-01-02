@@ -27,6 +27,10 @@ MIGRATED_TABLES = (
     "workspace_members",
     "workspace_resources",
     "workspace_library",
+    "service_reviewers",
+    "service_threads",
+    "service_comments",
+    "team_alerts",
 )
 
 REFERENCE_TABLES = {
