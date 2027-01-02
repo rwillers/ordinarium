@@ -220,6 +220,12 @@ def register_service_persist_routes(bp):
         ):
             try:
                 configure(payload)
+                from . import pastoral
+
+                if special_key(payload) in pastoral.TITLES:
+                    payload["title"] = pastoral.display_title(
+                        payload["service_option_values"], existing_data.get("title")
+                    )
             except ScheduleError as error:
                 if is_autosave:
                     return (

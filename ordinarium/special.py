@@ -100,6 +100,12 @@ def compose(items, order, options):
                     row["placement_label"] = "Epistle"
             if part == "collect" and not row.get("house_use_applied"):
                 row["text"] = row["text"].replace("*Officiant*", "*Celebrant*")
+            if (
+                slug in ("baptism", "confirmation")
+                and part in ("collect", "acclamation")
+                and not row.get("house_use_applied")
+            ):
+                row["text"] = pastoral.speaker(row["text"], options)
             if part in ("first_lesson", "second_lesson"):
                 row["text"] = row["text"].replace(
                     "One or more Lessons, as appointed, are read, the Reader first saying",

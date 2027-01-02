@@ -10,6 +10,7 @@ from test_date_review import ticket, PATH
     [
         ("burial", "deceased", "Commendation"),
         ("marriage", "bride", "The Consent"),
+        ("baptism", "adults", "Presentation for Baptism"),
     ],
 )
 def test_pastoral_outputs(slug, person, marker, app, auth_client, service_factory):
@@ -30,6 +31,14 @@ def test_pastoral_outputs(slug, person, marker, app, auth_client, service_factor
         assert response.status_code == 200, response.text
 
     change(private)
+
+    def offline():
+        info = client.post(path + "/offline").json
+        return client.post(path + "/offline", data={"stamp": info["stamp"]}).json[
+            "html"
+        ]
+
+    assert "Test Person" not in offline()
     with app.app_context():
         assert "Test Person" not in str(
             frozen_payload(resolve_edition(sid, owner, "share"))
@@ -38,6 +47,7 @@ def test_pastoral_outputs(slug, person, marker, app, auth_client, service_factor
             build_pco_item_payloads(_load_service_plan(sid, owner)[1])
         )
     change({"special.include_names": "show"})
+    assert "Test Person" in offline()
     with app.app_context():
         items = _load_service_plan(sid, owner)[1]
         assert marker in str(items)
@@ -111,3 +121,48 @@ def test_wedding_appointments_and_signing(auth_client, service_factory):
     )
     view = client.get("/service/392/view").text
     assert "Banns of Marriage" in view and "love of wife and husband" not in view
+
+
+def test_baptism_commissioned_deacon(app, auth_client, service_factory):
+    client, owner = auth_client
+    service_factory(
+        owner,
+        393,
+        rite=AST,
+        title="Holy Baptism",
+        service_date="2027-05-09",
+        season="Easter",
+        service_option_values={
+            "special.rite": "baptism",
+            "special.baptism_leader": "deacon",
+            "special.baptism_greeting": "seasonal",
+        },
+    )
+    with app.app_context():
+        items = _load_service_plan(393, owner)[1]
+        collect = next(r for r in items if r["title"] == "The Collect of the Day")
+        assert "Deacon" in collect["text"] and "Celebrant" not in collect["text"]
+        assert "The Offertory" not in str(items)
+
+
+@pytest.mark.parametrize("slug", ["marriage", "burial"])
+def test_weekday_review_and_parish_title(auth_client, service_factory, slug):
+    client, owner = auth_client
+    review = client.post(
+        PATH, data=dict(rite="special:" + slug, service_date="2027-05-11")
+    )
+    assert review.status_code == 200
+    assert "Continue without an appointed observance" not in review.text
+    service_factory(
+        owner,
+        394,
+        rite=AST,
+        title="Parish service",
+        service_date="2027-05-09",
+        season="Easter",
+        service_option_values={"special.rite": slug},
+    )
+    response = client.patch(
+        "/service/394", data=dict(autosave=1, service_date="2027-05-11")
+    )
+    assert response.json["service_title"] == "Parish service"

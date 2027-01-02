@@ -609,6 +609,10 @@ def build_rendered_ordinaries(
             else "*Error: No Decalogue text found.*"
         ),
     }
+    if special in ("baptism", "confirmation"):
+        from .pastoral import speaker
+
+        propers["acclamation"] = speaker(propers["acclamation"], options)
     lesson_overrides = saved_data.get("lesson_overrides")
     if not isinstance(lesson_overrides, dict):
         lesson_overrides = {}

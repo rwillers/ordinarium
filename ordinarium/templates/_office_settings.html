@@ -71,6 +71,9 @@
                         <small data-authorization hidden>When a priest is unavailable, the bishop may authorize a deacon to baptize or distribute previously consecrated Communion.</small>
                         <small data-vigil-limits hidden>Without a priest or bishop, the congregation renews baptismal vows and the Vigil concludes without Communion.</small>
                     {% endif %}
+                    {% if key == 'special.baptism_leader' %}
+                    <small>For conditional or emergency Baptism, see page 173 of the Prayer Book.</small>
+                    {% endif %}
                     {% if key == 'special.alternate' %}<small>Use the alternate collect only if the Solemn Collects were omitted on Good Friday.</small>{% endif %}
                     {% if key == 'special.sentences' %}<small data-sentences hidden>Read the opening sentences from the prayer book, page 560.</small>{% endif %}
                     {% if key == 'special.linked' %}<small>Choose “Link this service” in each plan you want to connect this year. Each keeps its own schedule and sharing permissions.</small>{% endif %}

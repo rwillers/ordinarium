@@ -2,7 +2,11 @@
 
 import unicodedata
 
-TITLES = {"marriage": "Holy Matrimony", "burial": "Burial of the Dead"}
+TITLES = {
+    "baptism": "Holy Baptism",
+    "marriage": "Holy Matrimony",
+    "burial": "Burial of the Dead",
+}
 ROLES = {
     "burial": {"deceased": "Name of the deceased"},
     "marriage": {"groom": "Groom", "bride": "Bride"},
@@ -200,3 +204,17 @@ def display_title(options, title):
         if not title or title == TITLES[slug] or title in variants.values():
             return variants.get(options.get(key), TITLES[slug])
     return title
+
+
+def speaker(text, options):
+    leader = options.get("special.baptism_leader")
+    if (
+        options.get("special.rite") == "confirmation"
+        and options.get("special.confirmation_order") != "renewal"
+    ):
+        leader = "bishop"
+    if leader not in ("deacon", "bishop"):
+        return text
+    return text.replace("Celebrant", leader.title()).replace(
+        "Officiant", leader.title()
+    )
