@@ -219,8 +219,14 @@ def register_service_persist_routes(bp):
                     payload["service_option_values"],
                     payload["observance_handle"],
                 )
-            except ValueError as error:
-                return jsonify(ok=False, error=str(error)), 400
+            except ValueError:
+                return (
+                    jsonify(
+                        ok=False,
+                        error="Check the date and the readings in Office settings.",
+                    ),
+                    400,
+                )
         if not payload["service_date"]:
             if is_autosave:
                 return (

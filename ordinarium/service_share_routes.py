@@ -77,8 +77,20 @@ def register_service_share_routes(bp):
                     merged,
                     service.get("observance_handle"),
                 )
-            except ValueError as error:
-                return None, str(error)
+            except ValueError:
+                if len(patch_values) > 1:
+                    return None, "Check the selected psalms and Scripture references for this date."
+                if "office.psalm_selection" in patch_values:
+                    return (
+                        None,
+                        "Check the New Coverdale psalm and verse numbers. Separate psalms with semicolons.",
+                    )
+                if "office.first" in patch_values or "office.second" in patch_values:
+                    return None, "Enter a Scripture reference such as Isaiah 40:1–11."
+                return (
+                    None,
+                    "Check the date and the selected readings, or use the Daily Office readings.",
+                )
         return merged, None
 
     def _normalize_text_value(value):
