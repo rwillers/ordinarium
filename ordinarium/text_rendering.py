@@ -12,6 +12,7 @@ from .db import get_database_gateway
 from .error_pages import render_error
 from .liturgical_calendar import resolve_observance
 from .service_option_rendering import (
+    preserves_own_text,
     apply_greeting_response_preference,
     apply_service_option_overrides,
 )
@@ -163,7 +164,7 @@ def _apply_service_option_text_swaps(
     updated = []
     for item in ordinaries:
         output = dict(item)
-        if output.get("type") == "custom" or output.get("house_use_applied"):
+        if preserves_own_text(output):
             updated.append(output)
             continue
         title = output.get("title") or ""
