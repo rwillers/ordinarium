@@ -179,3 +179,69 @@ def test_stale_editor_cannot_remove_reviewer(
         assert not get_database_gateway().fetch_one(
             "select 1 from team_alerts where kind='review'"
         )
+
+
+def test_reply_racing_section_removal_preserves_thread_without_alert(
+    app, auth_client, user_factory, monkeypatch
+):
+    from ordinarium import team_discussion
+
+    client, owner = auth_client
+    editor = user_factory("editor@example.org")
+    member(app, shared(app, owner), editor)
+    with app.app_context():
+        db = get_database_gateway()
+        db.execute(
+            """insert into service_custom_elements(id,service_id,user_id,title,text)
+            values(912,911,-911,'Hymn','Sing together')"""
+        )
+        revision = db.fetch_one("select revision from services where id=911")[
+            "revision"
+        ]
+    path = "/service/911/discussion?section=custom:912"
+    assert (
+        client.post(
+            path,
+            data=dict(
+                action="comment",
+                body="Opening question",
+                request_id=uuid4().hex,
+                revision=revision,
+            ),
+        ).status_code
+        == 303
+    )
+
+    def remove_after_lookup(service):
+        rows = occurrences(service)
+        assert any(row["key"] == "custom:912" for row in rows)
+        db = get_database_gateway()
+        db.execute("delete from service_custom_elements where id=912")
+        db.execute("update services set revision=revision+1 where id=911")
+        return rows
+
+    sign(client, editor)
+    with monkeypatch.context() as patch:
+        patch.setattr(team_discussion, "occurrences", remove_after_lookup)
+        response = client.post(
+            path,
+            data=dict(
+                action="comment",
+                body="Late answer",
+                request_id=uuid4().hex,
+                mention=owner,
+            ),
+            headers={"X-Discussion": "1"},
+        )
+    assert response.status_code == 409
+    assert "Copy your draft" in response.json["error"]
+    page = client.get(path).text
+    assert (
+        "Section removed" in page
+        and "Opening question" in page
+        and "Late answer" not in page
+    )
+    with app.app_context():
+        assert not get_database_gateway().fetch_one(
+            "select id from team_alerts where service_id=911"
+        )

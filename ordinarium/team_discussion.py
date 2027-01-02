@@ -217,8 +217,9 @@ def _thread(db, team, service):
             nonce = UUID(request.form.get("request_id", "")).hex
         except ValueError:
             abort(400)
-        # Append replies independently of edits to the plan. Do not reopen a
-        # discussion if another editor closed it while this draft was open.
+        # Replies tolerate earlier edits while the section still exists. Pin the
+        # revision checked by occurrences() until this insert, so a concurrent
+        # removal cannot receive a new reply or generate a notification.
         statements = []
         if not thread:
             statements.append(
@@ -242,6 +243,8 @@ def _thread(db, team, service):
                     """insert into service_comments(service_id,occurrence,author_id,body,mention_id,request_id)
                 select service_id,occurrence,?,?,?,? from service_threads
                 where service_id=? and occurrence=? and resolved_at is null
+                and exists(select 1 from services s where s.id=service_threads.service_id
+                    and s.user_id=? and s.revision=?)
                 and ("""
                     + EDITOR
                     + """ or exists(select 1 from service_reviewers r
@@ -255,6 +258,8 @@ def _thread(db, team, service):
                         nonce,
                         sid,
                         key,
+                        service["user_id"],
+                        service["revision"],
                         *guard,
                         team["id"],
                         sid,

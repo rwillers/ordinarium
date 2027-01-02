@@ -9,6 +9,7 @@ from flask import abort, flash, g, redirect, render_template, request, url_for
 from .auth_session import login_required
 from .db import get_database_gateway
 from .infrastructure import DatabaseStatement as SQL
+from .liturgical_calendar import resolve_observance, resolve_season
 from .plan_access import EDITOR_PARISH, editor_batch
 from .plan_items import build_plan_items
 from .plan_tokens import parse_plan_tokens
@@ -177,6 +178,20 @@ def _create(team, source, base, wording, fields=REUSABLE):
     owner = -sid
     payload = blank_service_payload(owner)
     payload.update(base)
+    if payload["service_date"]:
+        day = date.fromisoformat(payload["service_date"])
+        payload["season"] = payload["season"] or resolve_season(day)
+        observance = resolve_observance(day, payload["observance_handle"])
+        if observance:
+            payload["observance_handle"] = (
+                payload["observance_handle"] or observance.handle
+            )
+            payload["title"] = (
+                payload["title"]
+                or observance.name
+                or observance.alternative_name
+                or None
+            )
     payload["planning_metadata"] = {"zone": team["zone"]}
     statements = [
         SQL(
