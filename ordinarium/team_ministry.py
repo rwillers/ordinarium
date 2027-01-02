@@ -100,8 +100,8 @@ def _access(service_id, ministry):
 def _notes(service_id, ministry):
     actor = g.user["id"]
     return get_database_gateway().fetch_all(
-        """select n.id,n.body,n.occurrence_key,n.author_id,n.created_at,a.position
-        from ministry_notes n join ministry_assignments a on n.assignment_id=a.id
+        """select n.id,n.body,n.occurrence_key,n.author_id,n.created_at,a.position,coalesce(nullif(trim(coalesce(u.first_name,'')||' '||coalesce(u.last_name,'')),''),u.email) as recipient
+        from ministry_notes n join ministry_assignments a on n.assignment_id=a.id join users u on u.id=a.user_id
         where a.service_id=? and a.ministry=? and a.status='accepted'
         and (n.author_id=? or a.user_id=?) order by n.created_at,n.id""",
         (service_id, ministry, actor, actor),
@@ -237,6 +237,7 @@ def register_ministry(bp):
                 "team_ministry.html",
                 service_id=service_id,
                 parish=service["parish_name"],
+                ministry_service=service,
                 ministry=ministry,
                 coordinator=coordinator,
                 roles=roles,

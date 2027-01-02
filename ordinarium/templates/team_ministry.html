@@ -3,12 +3,13 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='styles/ministry.css') }}">
 <div class="ministry-panel" id="instructions" data-access="{{ stamp }}">
 <nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → {% if coordinator %}<a href="{{ url_for('main.team_plan',service_id=service_id) }}">{{ parish }}</a>{% else %}{{ parish }}{% endif %} → {{ ministries[ministry] }} view</nav>
+<p>{{ ministry_service.title }}{% if ministry_service.service_date %} · {{ ministry_service.service_date|full_date }}{% endif %}</p>
 {% if coordinator or notes %}
 <h2>Private instructions</h2>
 <p>Only the writer and the person named can see these notes. They stay out of print and downloads.</p>
 {% for note in notes %}
 <div class="ministry-row">
-<div><strong>{{ titles.get(note.occurrence_key,'Section removed or disabled') }} · {{ note.position }}</strong><p class="ministry-body">{{ note.body }}</p></div>
+<div><strong>{{ titles.get(note.occurrence_key,'Section removed or disabled') }} · {{ note.position }} · For {{ note.recipient }}</strong><p class="ministry-body">{{ note.body }}</p></div>
 {% if coordinator and note.author_id==g.user.id %}
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="note" value="{{ note.id }}"><button class="plan-submit" name="action" value="delete">Delete note</button></form>
 {% endif %}

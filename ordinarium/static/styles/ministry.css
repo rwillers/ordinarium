@@ -11,3 +11,4 @@
 .ministry-body {white-space:pre-wrap}
 .ministry-panel label:has(input[type=checkbox]) {display:flex; min-height:44px; gap:12px; align-items:center}
 @media print {.ministry-panel {display:none!important}}
+.ministry-panel nav a {color:var(--wine); text-decoration:underline}
