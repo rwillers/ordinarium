@@ -177,7 +177,7 @@
 						{% if ordinary.type == 'custom' or ordinary.house_use_applied %}
 							<small>{{ ordinary.text | markdown_user | striptags | clean | truncate(200) }}</small>
 						{% else %}
-							<small>{{ ordinary.text | markdown_template | striptags | clean | truncate(200) }}</small>
+							<small>{{ ordinary.text | markdown_template | striptags | replace('```', '') | clean | truncate(200) }}</small>
 						{% endif %}
 						{% endif %}
 					</label>
