@@ -10,12 +10,12 @@
 {% if item.status=='invited' %}
 <form method="post" action="{{ url_for('main.ministry_reply',key=item.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<p>Accept to see the {{ ministries[item.ministry]|lower }} view for this service only.</p>
+<p>Accept to see the {{ ministries_for(item.rite)[item.ministry]|lower }} view for this service only.</p>
 <button class="plan-submit primary-action" name="status" value="accepted">Accept</button>
 <button class="plan-submit" name="status" value="declined">Decline</button>
 </form>
 {% else %}
-<a class="button" href="{{ url_for('main.ministry_view',service_id=item.service_id,ministry=item.ministry) }}">Open {{ ministries[item.ministry]|lower }} view</a>
+<a class="button" href="{{ url_for('main.ministry_view',service_id=item.service_id,ministry=item.ministry) }}">Open {{ ministries_for(item.rite)[item.ministry]|lower }} view</a>
 {% endif %}
 </div>
 {% endfor %}

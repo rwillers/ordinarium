@@ -354,6 +354,29 @@ def build_rendered_ordinaries(
 
     rite_name = saved_service["rite"]
     title = title_for_rite(rite_name)
+    from .offices import OFFICES
+
+    if rite_name in OFFICES:
+        from .office_rendering import render_office
+
+        items = prepared_items
+        if items is None:
+            items = build_plan_items(
+                service_id,
+                rite_name,
+                parse_plan_tokens(saved_service.get("text_order")),
+                parse_plan_tokens(saved_service.get("text_disabled")),
+                user_id=owner_user_id,
+                overrides_by_text_id=overrides_by_text_id,
+            )
+        return render_office(
+            items,
+            saved_service,
+            saved_data.get("service_option_values") or {},
+            reading_destination,
+            include_metadata,
+            document_details,
+        )
     rite = fetch_text("ordinarium", "rite", rite_name)
     if not rite:
         return None

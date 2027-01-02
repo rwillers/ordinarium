@@ -3,6 +3,7 @@
 import re
 
 from flask import abort
+from .offices import OFFICES
 from .placements import placement_title, role_for
 from .reading_choices import reading_label
 from .worship import classify_cue
@@ -35,6 +36,11 @@ MUSIC = {
     "fraction",
     "agnus_dei",
 }
+
+
+def audiences_for(rite):
+    """A presentation label only. Frozen editions keep their audience identity."""
+    return {**AUDIENCES, "celebrant": "Officiant"} if rite in OFFICES else AUDIENCES
 
 
 def requested(values):

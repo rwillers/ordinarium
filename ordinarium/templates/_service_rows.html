@@ -122,7 +122,7 @@
 	{% if ordinary.title == 'The Prayer of Humble Access' and service_option_values.get('humble_access.grace_intro') %}
 		{% set service_option_indicator_value = 'set' %}
 	{% endif %}
-	{% if ordinary.house_use_applied %}
+	{% if ordinary.house_use_applied or office_groups %}
 		{% set lesson_kind = '' %}
 		{% set is_offertory = false %}
 		{% set proper_key = '' %}
@@ -181,13 +181,24 @@
 					{% elif lesson_kind %}
 						<small data-reading-summary>{{ lesson_overrides.get(lesson_kind) or lesson_defaults.get(lesson_kind) or 'No appointed reading' }}</small>
 					{% elif ordinary.text %}
-						{% if ordinary.type == 'custom' or ordinary.house_use_applied %}
+						{% if ordinary.type == 'custom' or ordinary.house_use_applied or office_groups %}
 							<small>{{ ordinary.text | markdown_user | striptags | clean | truncate(200) }}</small>
 						{% else %}
 							<small>{{ ordinary.text | markdown_template | striptags | replace('```', '') | clean | truncate(200) }}</small>
 						{% endif %}
 						{% endif %}
 					</label>
+					{% if office_groups and ordinary.type != 'custom' %}
+					{% if ordinary.text and ordinary.text|length > 150 %}
+					<details class="office-preview">
+						<summary aria-label="Read text · {{ ordinary.placement_label or ordinary.title }}">Read text</summary>
+						{{ ordinary.text | markdown_user | trailing_indent }}
+					</details>
+					{% endif %}
+					{% if ordinary.office_role in ('lesson_1', 'lesson_2') %}
+					<div data-office-reading="{{ ordinary.office_role }}"></div>
+					{% endif %}
+					{% endif %}
 				</div>
 			</td>
 		<td class="shared-table-actions">

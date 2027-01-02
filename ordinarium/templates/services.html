@@ -300,9 +300,7 @@
 				<p class="plan-field">
 					<label for="service-rite-select">Rite</label>
 					<select name="rite" id="service-rite-select">
-						{% for rite in rite_options %}
-							<option value="{{ rite }}"{% if rite == default_rite %} selected{% endif %}>{{ rite }}</option>
-						{% endfor %}
+						{% from '_rite_options.html' import rite_choices %}{{ rite_choices(rite_options, default_rite) }}
 					</select>
 				</p>
 				<div class="plan-field starting-options" role="group" aria-labelledby="starting-point">
@@ -690,7 +688,15 @@
 			return
 		}
 		displayTarget.textContent = ''
-		const abbr = document.createElement('abbr')
+		if (serviceRiteSelect?.selectedOptions[0]?.parentElement.label === 'Daily Office') {
+            const label = document.createElement('span')
+            label.dataset.emptyObservance = ''
+            label.textContent = 'Weekday'
+            displayTarget.appendChild(label)
+            return
+        }
+        const abbr = document.createElement('abbr')
+		abbr.dataset.emptyObservance = ''
 		abbr.title = emptyObservanceTooltip
 		abbr.textContent = emptyObservanceLabel
 		displayTarget.appendChild(abbr)
@@ -1903,11 +1909,15 @@
 	})
 
 	serviceAddModes.forEach((mode) => {
-		mode.addEventListener('change', () => {suggested.value='0'; updateServiceCopyMode(); fillSchedule()})
+		mode.addEventListener('change', () => {suggested.value='0'; updateServiceCopyMode(); fillSchedule()
+            for (const el of document.querySelectorAll('[data-empty-observance]')) setEmptyObservanceDisplay(el.parentElement)
+        })
 	})
 
 	if (serviceRiteSelect) {
-		serviceRiteSelect.addEventListener('change', () => {updateServiceCopyMode(); fillSchedule()})
+		serviceRiteSelect.addEventListener('change', () => {updateServiceCopyMode(); fillSchedule()
+            for (const el of document.querySelectorAll('[data-empty-observance]')) setEmptyObservanceDisplay(el.parentElement)
+        })
 	}
 
 	if (serviceDateInput) {

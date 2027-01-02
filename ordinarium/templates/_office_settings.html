@@ -1,0 +1,45 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/office-settings.css') }}">
+<dialog id="office-settings" aria-labelledby="office-heading"
+	{% if config.ESV_PREVIEWS_ENABLED and service_id %}data-preview="{{ url_for('main.esv_preview', service_id=service_id) }}"{% endif %}>
+	<form method="post" action="{{ url_for('main.service_option_values', service_id=service_id) }}">
+		<div class="office-heading">
+			<h3 id="office-heading" tabindex="-1" autofocus>{{ service.rite }} settings</h3>
+			<p>{{ service.service_date|full_date if service.service_date else '' }}</p>
+		</div>
+		<div class="office-groups">
+			{% for title, keys in office_groups %}
+			<details {% if loop.first %}open{% endif %}>
+				<summary>{{ title }}</summary>
+				<div class="office-fields">
+				{% for key in keys %}
+				{% set definition = service_option_definitions[key] %}
+				<label>
+					<span>{{ definition.label }}</span>
+					{% if definition.input_type == 'text' %}
+					<input type="text" name="{{ key }}" maxlength="{{ definition.max_length or 200 }}" placeholder="{{ definition.placeholder }}"{% if definition.suggestions %} list="choices-{{ key }}"{% endif %}>
+					{% if definition.suggestions %}
+					<datalist id="choices-{{ key }}">
+						{% for suggestion in definition.suggestions %}<option value="{{ suggestion }}"></option>{% endfor %}
+					</datalist>
+					{% endif %}
+					{% else %}
+					<select name="{{ key }}">
+						{% for choice in definition.choices %}
+						<option value="{{ choice.value }}">{{ choice.label }}</option>
+						{% endfor %}
+					</select>
+					{% endif %}
+					{% if definition.hint %}<small>{{ definition.hint }}</small>{% endif %}
+				</label>
+				{% endfor %}
+				</div>
+			</details>
+			{% endfor %}
+		</div>
+		<div class="office-actions">
+			<p role="alert"></p>
+			<button class="plan-submit" type="button" data-office-close>Cancel</button>
+			<button class="plan-submit primary-action" type="submit">Save changes</button>
+		</div>
+	</form>
+</dialog>

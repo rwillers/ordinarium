@@ -1,0 +1,7 @@
+{% macro rite_choices(rites, selected='', prefix='') %}
+{% for name, group in [('Holy Eucharist', rites|reject('in', ['Morning Prayer','Evening Prayer','Compline'])|list), ('Daily Office', rites|select('in', ['Morning Prayer','Evening Prayer','Compline'])|list)] if group %}
+<optgroup label="{{ name }}">
+{% for rite in group %}<option value="{{ prefix }}{{ rite }}"{% if rite == selected %} selected{% endif %}>{{ rite }}</option>{% endfor %}
+</optgroup>
+{% endfor %}
+{% endmacro %}

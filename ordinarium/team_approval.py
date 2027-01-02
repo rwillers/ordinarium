@@ -7,10 +7,11 @@ from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .auth_session import login_required
 from .db import get_database_gateway
-from .document_editions import AUDIENCES, requested
+from .document_editions import audiences_for, requested
 from .documents import layout_for
 from .editions import frozen_payload, owner_fixed_edition, resolve_edition
 from .error_pages import render_error
+from .offices import OFFICES
 from .infrastructure import DatabaseStatement as SQL
 from .service_review import digest
 from .team_services import team_service
@@ -49,14 +50,14 @@ def _guard(team):
 
 def stages(service):
     rows = get_database_gateway().fetch_all(
-        """select a.*,u.first_name,u.last_name,r.first_name approver_first,r.last_name approver_last,
+        """select a.*,s.rite,u.first_name,u.last_name,r.first_name approver_first,r.last_name approver_last,
         (select max(published_at) from service_publications p where p.edition_id=a.edition_id) published_at
-        from service_approvals a left join users u on u.id=a.submitted_by
+        from service_approvals a join services s on s.id=a.service_id left join users u on u.id=a.submitted_by
         left join users r on r.id=a.approved_by where a.service_id=? order by a.submission_order desc""",
         (service["id"],),
     )
     for row in rows:
-        row["title"] = AUDIENCES[row["audience"]]
+        row["title"] = audiences_for(row["rite"])[row["audience"]]
         row["status"] = (
             "Published"
             if row["published_at"]
@@ -372,7 +373,7 @@ def register_approval(bp):
                 notice=notice,
                 conflict=status == 409,
                 stages=stages(service),
-                audiences=AUDIENCES,
+                audiences=audiences_for(service["rite"]),
             ),
             status,
         )
@@ -420,6 +421,7 @@ def register_approval(bp):
             team=team,
             service=service,
             item=item,
+            officiants=service["rite"] in OFFICES,
             edition=edition,
             own=own,
             needs_delegate=own and _needs_delegate(team),

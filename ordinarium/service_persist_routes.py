@@ -87,6 +87,18 @@ def register_service_persist_routes(bp):
             if is_autosave:
                 return jsonify({"ok": False, "error": "Service not found."}), 404
             return render_error("Service not found.", 404)
+        if existing_data.get("rite") in OFFICES and "ids" in request.form:
+            from .office_plan import retain_positions
+
+            retain_positions(
+                existing_data["rite"],
+                order_tokens,
+                disabled_tokens,
+                parse_plan_tokens(existing_data["text_order"]),
+                parse_plan_tokens(existing_data["text_disabled"]),
+            )
+            order_json = json.dumps(order_tokens)
+            disabled_json = json.dumps(disabled_tokens)
         lesson_overrides = existing_data.get("lesson_overrides") or {}
         proper_overrides = existing_data.get("proper_overrides") or {}
         payload = {
@@ -196,6 +208,19 @@ def register_service_persist_routes(bp):
             payload["title"] = observance.name or observance.alternative_name or ""
         if payload["rite"] in OFFICES:
             payload["title"] = office_title(payload["rite"], observance)
+        office_defaults = {}
+        if payload["rite"] in OFFICES and payload.get("service_date"):
+            from .offices import readings
+
+            try:
+                office_defaults = readings(
+                    payload["rite"],
+                    date.fromisoformat(payload["service_date"]),
+                    payload["service_option_values"],
+                    payload["observance_handle"],
+                )
+            except ValueError as error:
+                return jsonify(ok=False, error=str(error)), 400
         if not payload["service_date"]:
             if is_autosave:
                 return (
@@ -236,8 +261,13 @@ def register_service_persist_routes(bp):
                     "service_date": payload.get("service_date") or "",
                     "service_season": payload.get("season") or "",
                     "observance_handle": payload.get("observance_handle"),
-                    "lesson_defaults": _resolve_lesson_references(
-                        payload.get("service_date"), payload.get("observance_handle")
+                    "lesson_defaults": (
+                        office_defaults
+                        if payload["rite"] in OFFICES
+                        else _resolve_lesson_references(
+                            payload.get("service_date"),
+                            payload.get("observance_handle"),
+                        )
                     ),
                 }
             )

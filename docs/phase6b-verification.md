@@ -18,3 +18,12 @@ The supplied fifth printing, printed pp. 270–467, provides 150 psalms and 2,51
 Use Psalm 119:1–8 in the existing psalm picker, choose New Coverdale and Full text, change translations and return, save and reload. Compare the [desktop](screenshots/coverdale-desktop.png) and [mobile](screenshots/coverdale-mobile.png) previews. Use semicolons between a verse selection and a new whole psalm, as in Psalms 31:1–6; 91. Out-of-range verses are rejected. In particular, some existing Eucharistic references use different numbering for Psalms 33 and 71.
 
 Run `pytest tests/test_psalter.py tests/test_coverdale_corpus.py tests/test_scripture.py tests/test_reading_choices.py tests/browser_reading_choices.py` with Chromium. Service history and Planning Center retain references. The choice of Gloria Patri after each or at the end belongs to the Office settings in 6B.3.
+
+## 6B.3 · Morning and Evening Prayer
+
+The Office catalogue uses stable placements beginning at 710000 and 720000. These are virtual stock rows, with the same ordering and custom insertion paths as the existing rites. No migration is required. Templates keep liturgical preferences but exclude one-off Scripture and psalm substitutions and the choice to use other Holy Day readings. An Office leader is a liturgical choice independent of editing rights.
+
+The 2019 BCP, fifth printing, pp. 11–31, 41–56 and 79–88 supplies the rites and supplemental canticles. Scripture sentences are identified by reference. Only eligible appointed references use the existing on-demand ESV preview. No expanded allowlist or text persistence. Easter VI, Year B uses the New Coverdale short selection on p. 724. The most recent Sunday or Principal Feast supplies a weekday collect when one is not appointed.
+
+- Run `pytest tests/test_office*.py tests/test_placements.py tests/test_review_exceptions.py tests/test_recurrence.py` and `pytest tests/browser_offices.py` with Chromium. Review [desktop planning](screenshots/office-plan.png) and [mobile settings](screenshots/office-settings-mobile.png).
+- Verify same-day Offices, two-year split and restored positions, lay and ordained leadership, sermon positions, Easter week invitatory, Lent, source references, audience permissions, date changes, undo, publication and offline editions. Keep live Scripture previews out of automation.

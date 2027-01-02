@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 from .auth_session import login_required
-from .document_editions import AUDIENCES, requested
+from .document_editions import audiences_for, requested
 from .documents import layout_for, _parse, BASE
 from .db import get_database_gateway
 from .editions import frozen_payload, owner_fixed_edition, resolve_edition
@@ -169,7 +169,7 @@ def register_publication(bp):
             "publication.html",
             service_id=service_id,
             edition=edition,
-            audiences=AUDIENCES,
+            audiences=audiences_for(edition["context"].get("rite")),
             versions=versions,
             version=version,
             links=links,
@@ -247,12 +247,15 @@ def display_share(share_uuid):
             )
         label = "Live · follows edits"
         updated = live_update(db, row, edition)
+    audiences = audiences_for(edition["context"].get("rite"))
     return render_template(
         "text.html",
         service_id=sid,
         allow_export=False,
         live_change=not row["edition_id"],
-        publication=label + " · " + AUDIENCES.get(edition["audience"], "Celebrant"),
+        publication=label
+        + " · "
+        + audiences.get(edition["audience"], audiences["celebrant"]),
         generated_at_display=timestamp(updated, edition.get("zone")),
         **edition["context"],
     )

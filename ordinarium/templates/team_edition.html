@@ -50,7 +50,7 @@
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {% if own %}<label class="pub-check"><input type="checkbox" name="self_approval" value="yes" required>I’m the only editor. Record that I approved my own submission.</label>{% endif %}
-{% set participants = {'reader':'readers', 'musician':'musicians', 'celebrant':'clergy'}.get(item.audience) %}
+{% set participants = {'reader':'readers', 'musician':'musicians', 'celebrant':'officiants' if officiants else 'clergy'}.get(item.audience) %}
 {% if participants %}<p>Assigned {{ participants }} see the latest approved copy. Approval leaves public links unchanged.</p>
 {% else %}<p>Approving this copy keeps it private until a publisher creates or updates a link.</p>{% endif %}
 <button name="action" value="approve" class="plan-submit primary-action">Approve this copy</button>

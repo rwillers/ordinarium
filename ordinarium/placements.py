@@ -1,6 +1,7 @@
 """Stable placements reference catalog texts without duplicating source wording."""
 
 from dataclasses import dataclass
+from .office_plan import ROLES
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ def _eucharist(first):
 
 
 RITES = {
+    **{name: Rite("The Daily Office", roles) for name, roles in ROLES.items()},
     "Anglican Standard Text": _eucharist(1262),
     "Renewed Ancient Text": _eucharist(68),
 }

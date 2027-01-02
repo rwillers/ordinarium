@@ -1,4 +1,5 @@
 from .order1662_text import EXHORTATION_TOKEN, exhortation_item
+from .office_plan import ROLES, stock_rows
 from .placements import placement_title, source_token
 from .db import get_database_gateway
 from .plan_customizations import load_custom_elements
@@ -27,9 +28,13 @@ def build_plan_items(
     custom_rows=None,
 ):
     db = get_database_gateway()
-    text_rows = db.fetch_all(
-        "select id, type, default_order, title, detailed_title, text from texts where type=? and filter_type=? and filter_content=? order by default_order",
-        ("ordinarium", "rite", rite),
+    text_rows = (
+        stock_rows(rite)
+        if rite in ROLES
+        else db.fetch_all(
+            "select id, type, default_order, title, detailed_title, text from texts where type=? and filter_type=? and filter_content=? order by default_order",
+            ("ordinarium", "rite", rite),
+        )
     )
     if overrides_by_text_id is None:
         overrides_by_text_id = (

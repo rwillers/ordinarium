@@ -137,9 +137,47 @@ def build_plan_context(
             parsed_id = None
         if parsed_id in offertory_ids:
             selected_offertory_id = parsed_id
-    appointments = available_choices(service_data["service_date"], observance_handle)
+    from .offices import OFFICES, preview_choices, readings
+
+    office_groups = []
+    if effective_rite in OFFICES:
+        from .office_plan import groups, add_suggestions
+        from .office_rendering import resolve_items
+
+        office_groups = groups(service_option_definitions)
+        ordinaries = resolve_items(
+            ordinaries, service_data, service_option_values, "owner", planning=True
+        )
+        rubric_hints = {}
+        appointments = {}
+        lesson_defaults = {}
+        lesson_alternate_options = {}
+        if service_data["service_date"]:
+            add_suggestions(
+                service_option_definitions,
+                effective_rite,
+                service_date,
+                service_option_values,
+            )
+            appointments = preview_choices(
+                effective_rite, service_date, service_option_values, observance_handle
+            )
+            try:
+                lesson_defaults = readings(
+                    effective_rite,
+                    service_date,
+                    service_option_values,
+                    observance_handle,
+                )
+            except ValueError:
+                pass
+    else:
+        appointments = available_choices(
+            service_data["service_date"], observance_handle
+        )
     chosen = selections(lesson_overrides)
     return {
+        "office_groups": office_groups,
         "reading_choices": appointments,
         "reading_labels": LABELS,
         "reading_selections": chosen,

@@ -2,6 +2,9 @@
 {% set page_layout = '' if liturgy else 'workspace' %}
 {% from '_dropdown_menu.html' import dropdown_menu, dropdown_item_icon %}
 
+{% macro office_button() %}
+{% if office_groups %}<button class="plan-submit office-trigger" type="button" aria-haspopup="dialog" aria-controls="office-settings" data-office-open>Office settings</button>{% endif %}
+{% endmacro %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/rubric-guide.css') }}">
 {% if g.plan_team %}
@@ -26,6 +29,7 @@
 		{% if liturgy %}
 		<div class="editor-toolbar">
 			{% include '_liturgy_nav.html' %}
+			{{ office_button() }}
 			{% include '_service_history.html' %}
 		</div>
 		<p id="liturgy-stale" role="alert" hidden>Could not refresh the liturgy. <a href="{{ url_for('main.edit_liturgy', service_id=service_id) }}">Reload latest</a></p>
@@ -258,12 +262,13 @@
 		<p class="plan-meta-copy">
 			Season: <span id="plan-season-display">{{ service.season or 'Auto-detect' }}</span>
 		</p>
+		{{ office_button() }}
 		<label class="plan-reorder-control">
 			<span>Reorder:</span>
 			<select data-plan-preset-select{% if not service.service_date %} disabled{% endif %}>
 				<option value="">Choose</option>
 				<option value="default">Default order</option>
-				<option value="penitential">Penitential Order</option>
+				{% if not office_groups %}<option value="penitential">Penitential Order</option>{% endif %}
 				{% if service.rite == 'Anglican Standard Text' %}<option value="1662">1662 Order</option>{% endif %}
 			</select>
 		</label>
@@ -475,6 +480,7 @@
 		</div>
 	</div>
 
+	{% if office_groups %}{% include '_office_settings.html' %}{% endif %}
 	{% if service.rite == 'Anglican Standard Text' and not liturgy %}{% include '_order_review.html' %}{% endif %}
 	<script src="{{ url_for('static', filename='scripts/service_saves.js') }}"></script>
 		<script>
@@ -771,6 +777,12 @@
 				document.querySelector('#additional-readings').innerHTML = data.extra_readings
 				refreshReadings()
 				planServiceDate.value = data.service.service_date || ''
+				{% if office_groups %}
+				officeDate = planServiceDate.value
+				document.querySelector('#office-settings .office-heading p').textContent = officeDate ?
+					new Intl.DateTimeFormat('en-US', {dateStyle:'full'}).format(new Date(officeDate + 'T12:00:00')) : ''
+				bindOfficePreviews()
+				{% endif %}
 				planMetaForm.elements.observance_handle.value = data.service.observance_handle
 				planMetaForm.elements.rite.value = data.service.rite
 				pageWrapper.dataset.serviceTitle = data.service.title
@@ -814,6 +826,9 @@
 			}
 		}
 
+		{% if office_groups %}
+		let officeDate = planServiceDate.value
+		{% endif %}
 		const runAutosave = async () => {
 			if (!planMetaForm) {
 				return true
@@ -850,6 +865,15 @@
 					return false
 				}
 				const data = await response.json().catch(() => null)
+				{% if office_groups %}
+				if (data?.service_date && data.service_date !== officeDate) {
+					officeDate = data.service_date
+					// Let the current autosave finish before flushing any later edits.
+					setTimeout(async () => {
+						if (await saver.flush()) location.reload()
+					}, 0)
+				}
+				{% endif %}
 				if (data?.lesson_defaults) {
 					updateLessonDefaults(data.lesson_defaults)
 				}
@@ -3264,6 +3288,9 @@
 </div>
 
 <script src="{{ url_for('static', filename='scripts/service_dialogs.js') }}"></script>
+{% if office_groups %}
+<script src="{{ url_for('static', filename='scripts/office-settings.js') }}"></script>
+{% endif %}
 {% if liturgy %}
 <div id="text">
 	<div class="reading-tools" role="group" aria-label="Text size" hidden>
