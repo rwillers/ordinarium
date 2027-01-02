@@ -1,0 +1,72 @@
+{% macro music_hidden(item) %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="revision" value="{{ service.revision }}">
+{% if item %}<input type="hidden" name="music" value="{{ item.id }}">{% endif %}
+{% endmacro %}
+{% macro music_fields(item=none) %}
+<form method="post" action="{{ url_for('main.manage_music',service_id=service.id) }}">
+{{ music_hidden(item) }}
+<div class="ministry-fields">
+<label>Placement<select name="placement">{% for option in ['before','after'] %}<option value="{{ option }}" {% if item and item.placement==option %}selected{% endif %}>{{ option|capitalize }}</option>{% endfor %}</select></label>
+<label>Section<select name="section" required>
+<option value="">Choose a section</option>
+{% for s in sections if not s.disabled %}<option value="{{ s.key }}" {% if item and item.occurrence_key==s.key %}selected{% endif %}>{{ loop.index }}. {{ s.title }}</option>{% endfor %}
+</select></label>
+</div>
+<label>Music title<input name="title" value="{{ item.title if item else '' }}" required maxlength="140"></label>
+<div class="ministry-fields">
+<label>Number (optional)<input name="number" value="{{ item.number if item else '' }}" maxlength="30"></label>
+<label>Tune (optional)<input name="tune" value="{{ item.tune if item else '' }}" maxlength="100"></label>
+</div>
+<label>Credit (optional)<input name="credit" value="{{ item.credit if item else '' }}" maxlength="320"></label>
+<p>Include these details only where you have permission. If the section is omitted, its music stays out too.</p>
+<label><input type="checkbox" name="bulletin" value="yes" {% if item and item.bulletin %}checked{% endif %}>Congregational bulletin</label>
+<label><input type="checkbox" name="musician" value="yes" {% if item and item.musician %}checked{% endif %}>Musician edition</label>
+<button class="plan-submit primary-action" name="action" value="{{ 'edit' if item else 'add' }}">Save music</button>
+</form>
+{% endmacro %}
+{% if team.can_edit %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/ministry.css') }}">
+<section class="ministry-panel" id="music">
+<h2>Music</h2>
+{% if team.can_coordinate %}
+{% set players=ministry_assignments(service.id)|selectattr('ministry','equalto','musician')|selectattr('status','equalto','accepted')|list %}
+{% set cues=my_cues(service.id)|selectattr('author_id','equalto',g.user.id)|list %}
+{% endif %}
+{% for item in music_items(service.id) %}
+{% set anchor=sections|selectattr('key','equalto',item.occurrence_key)|first %}
+<h3>{{ item.title }}</h3>
+<p>{% if anchor and not anchor.disabled %}{{ item.placement|capitalize }} {{ anchor.title }}{% else %}Section omitted or removed · Choose a new section to include this music.{% endif %}</p>
+<p>{% if item.bulletin %}Bulletin{% endif %}{% if item.bulletin and item.musician %} · {% endif %}{% if item.musician %}Musician edition{% elif not item.bulletin %}Draft only{% endif %}</p>
+<details><summary>Edit music</summary>{{ music_fields(item) }}</details>
+{% if players %}
+<details><summary>Private rehearsal cues</summary>
+<p>Only you and the named musician can read a cue. Saving again replaces your cue for that person.</p>
+{% for cue in cues if cue.music_id==item.id %}
+<form method="post" action="{{ url_for('main.manage_music',service_id=service.id) }}">
+{{ music_hidden(item) }}
+<input type="hidden" name="assignment" value="{{ cue.assignment_id }}">
+<strong>{{ cue.recipient }} · {{ cue.position }}</strong>
+<p class="ministry-body">{{ cue.body }}</p>
+<button class="plan-submit" name="action" value="remove_cue">Delete cue</button></form>
+{% endfor %}
+<form method="post" action="{{ url_for('main.manage_music',service_id=service.id) }}">{{ music_hidden(item) }}
+<label>For<select name="assignment" required><option value="">Choose a musician</option>
+{% for player in players %}<option value="{{ player.id }}">{{ player.name }} · {{ player.position }}</option>{% endfor %}</select></label>
+<label>Rehearsal cue<textarea name="cue" rows="3" maxlength="1200" required></textarea></label>
+<button class="plan-submit" name="action" value="cue">Save private cue</button>
+</form>
+</details>
+{% elif team.can_coordinate %}<p>Add private cues once a musician has accepted an assignment.</p>{% endif %}
+<details><summary>Remove music</summary>
+<form method="post" action="{{ url_for('main.manage_music',service_id=service.id) }}">{{ music_hidden(item) }}
+<p>Removing this music also deletes its private rehearsal cues.</p>
+<button class="plan-submit" name="action" value="remove">Remove {{ item.title }}</button>
+</form></details>
+{% endfor %}
+<details><summary>Add music</summary>
+<p>Add a reference here. Keep lyrics, recordings and arrangements in your music library.</p>
+{{ music_fields() }}
+</details>
+</section>
+{% endif %}
