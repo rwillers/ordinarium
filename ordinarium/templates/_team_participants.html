@@ -1,0 +1,4 @@
+{% set delegation=roster_delegate(team) %}
+{% if team.can_coordinate or (delegation and delegation.user_id==g.user.id) %}
+<p><a href="{{ url_for('main.team_participants',service_id=service.id) }}">{% if delegation and delegation.user_id==g.user.id and not delegation.organization_id %}Review request to share Planning Center access{% else %}Vacancies and Planning Center{% endif %}</a></p>
+{% endif %}

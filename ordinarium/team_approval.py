@@ -87,6 +87,20 @@ def _notify(sid, team, edition_id, grant):
     )
 
 
+# A sole owner may self-approve only while no other editor is present.
+# Check again inside the insert in case membership changes during preview.
+NEEDS_DELEGATE = """exists(select 1 from workspace_members m
+    join parishes p on p.id=m.parish_id where p.id=? and p.owner_id=?
+    and m.status='accepted' and m.role='editor'
+    group by p.id having max(m.can_approve)=0)"""
+
+
+def _needs_delegate(team):
+    return get_database_gateway().fetch_one(
+        "select 1 where " + NEEDS_DELEGATE, (team["id"], g.user["id"])
+    )
+
+
 def _submit(db, team, service, edition, selected):
     sid = service["id"]
     key = uuid4().hex
@@ -97,7 +111,9 @@ def _submit(db, team, service, edition, selected):
                 """insert into service_editions(id,service_id,payload)
             select ?,id,? from services where id=? and user_id=? and revision=?
             and not exists(select 1 from service_approvals where service_id=? and stamp=?) and """
-                + _authority("edit"),
+                + _authority("edit")
+                + " and not "
+                + NEEDS_DELEGATE,
                 (
                     key,
                     json.dumps(frozen_payload(edition), ensure_ascii=False),
@@ -107,6 +123,8 @@ def _submit(db, team, service, edition, selected):
                     sid,
                     stamp,
                     *_guard(team),
+                    team["id"],
+                    g.user["id"],
                 ),
             ),
             SQL(
@@ -204,7 +222,10 @@ def _approve(db, team, service, item, edition):
 
 def _continuing(db, sid, audience):
     return db.fetch_one(
-        """select id,generation,edition_id,coalesce(expires_at<=CURRENT_TIMESTAMP,0) expired from service_links where service_id=?
+        """select l.id,l.generation,l.edition_id,a.submission_order,
+        coalesce(l.expires_at<=CURRENT_TIMESTAMP,0) expired from service_links l
+        join service_approvals a on a.edition_id=l.edition_id and a.service_id=l.service_id
+        where l.service_id=?
         and advancing_audience=? and revoked_at is null""",
         (sid, audience),
     )
@@ -302,40 +323,58 @@ def register_approval(bp):
         if request.method == "POST" and not team["can_edit"]:
             abort(403)
         edition = None
+        notice = None
+        status = 200
+        needs_delegate = _needs_delegate(team)
         if team["can_edit"]:
             values = request.form if request.method == "POST" else request.args
             audience, selected = (
                 requested(values) if "audience" in values else ("bulletin", None)
             )
             edition = candidate(service, audience, selected)
-            if request.method == "POST" and values.get("action") != "preview":
-                if values.get("action") != "submit":
+            if request.method == "POST":
+                action = values.get("action")
+                if action not in ("preview", "submit"):
                     abort(400)
-                if values.get("stamp") != edition["stamp"]:
-                    return render_error(
-                        "The service changed. Update the preview and check it before submitting.",
-                        409,
-                    )
-                if edition["blocked"] or not {
+                if action == "preview":
+                    notice = "Preview updated. Check the wording below."
+                elif needs_delegate:
+                    status = 409
+                elif values.get("stamp") != edition["stamp"]:
+                    if audience != values.get("for_audience") or values.get(
+                        "selection"
+                    ) != digest(selected):
+                        notice = "Preview updated for your choices. Check it before submitting."
+                    else:
+                        notice = "The service changed. Check the updated preview before submitting."
+                        status = 409
+                elif edition["blocked"] or not {
                     i["fingerprint"] for i in edition["pending"]
                 }.issubset(values.getlist("accepted")):
-                    return render_error(
-                        "Resolve or confirm every review item before submitting.", 409
+                    notice = "Resolve or confirm every review item before submitting."
+                    status = 409
+                else:
+                    return _submit(
+                        get_database_gateway(), team, service, edition, selected
                     )
-                return _submit(get_database_gateway(), team, service, edition, selected)
-        needs_delegate = team["role"] == "owner" and get_database_gateway().fetch_one(
-            """select 1 from workspace_members where parish_id=? and status='accepted' and role='editor'
-               group by parish_id having max(can_approve)=0""",
-            (team["id"],),
-        )
-        return render_template(
-            "team_approval.html",
-            team=team,
-            service=service,
-            edition=edition,
-            needs_delegate=needs_delegate,
-            stages=stages(service),
-            audiences=AUDIENCES,
+        return (
+            render_template(
+                "team_approval.html",
+                team=team,
+                service=service,
+                edition=edition,
+                needs_delegate=needs_delegate,
+                selection=(
+                    digest([i["token"] for i in edition["choices"] if i["checked"]])
+                    if edition
+                    else None
+                ),
+                notice=notice,
+                conflict=status == 409,
+                stages=stages(service),
+                audiences=AUDIENCES,
+            ),
+            status,
         )
 
     @bp.route(
@@ -383,6 +422,7 @@ def register_approval(bp):
             item=item,
             edition=edition,
             own=own,
+            needs_delegate=own and _needs_delegate(team),
             solo=solo,
             continuing=continuing,
             activity=activity,

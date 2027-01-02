@@ -1,5 +1,11 @@
 from flask import Blueprint
 
+from .team_approval import register_approval
+from .team_ministry import register_ministry
+from .team_participants import register_participants
+from .team_music import register_music
+from .team_services import register_team_services
+from .team_discussion import register_discussion
 from .service_review import register_review
 from .workspace import register_workspace
 from .publication_routes import register_publication
@@ -44,13 +50,11 @@ register_text_routes(bp)
 register_page_routes(bp)
 register_text_library(bp)
 register_service_comparison(bp)
-
-__all__ = ["bp", "create_password_reset_token"]
-
-from .team_approval import register_approval
-from .team_services import register_team_services
 register_team_services(bp)
-
-from .team_discussion import register_discussion
 register_discussion(bp)
 register_approval(bp)
+register_ministry(bp)
+register_participants(bp)
+register_music(bp)
+
+__all__ = ["bp", "create_password_reset_token"]

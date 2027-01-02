@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block content %}
+{% from '_ministry_recipients.html' import choose_recipient, recipient %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/ministry.css') }}">
+<div class="ministry-panel" id="instructions" data-access="{{ stamp }}">
+<nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → {% if coordinator %}<a href="{{ url_for('main.team_plan',service_id=service_id) }}">{{ parish }}</a>{% else %}{{ parish }}{% endif %} → {{ ministries[ministry] }} view</nav>
+<div class="ministry-copy">
+{% if viewing_approved %}
+<p><strong>Approved copy</strong>{% if copy_day %} · {{ copy_day|full_date }}{% endif %}</p>
+<a href="{{ url_for('main.ministry_view',service_id=service_id,ministry=ministry,copy='draft') }}">View working draft</a>
+{% else %}
+<p><strong>Working draft</strong> · {{ ministry_service.title }}{% if copy_day %} · {{ copy_day|full_date }}{% endif %}</p>
+{% if approved %}<a href="{{ url_for('main.ministry_view',service_id=service_id,ministry=ministry) }}">View approved copy</a>{% endif %}
+{% endif %}
+</div>
+{% if viewing_approved and (cues or coordinator or notes) %}<p>Private notes and cues follow the working draft.</p>{% endif %}
+{% if cues %}
+<h2>Private rehearsal cues</h2>
+{% for cue in cues %}
+<div class="ministry-row"><div><strong>{{ cue.title }} · {{ cue.placement }} {{ titles.get(cue.occurrence_key,'a removed or disabled section') }}</strong>
+<p>For {{ recipient(cue, roles) }} · {{ cue.position }}</p><p class="ministry-body">{{ cue.body }}</p></div></div>
+{% endfor %}
+{% endif %}
+{% if coordinator or notes %}
+<h2>Private instructions</h2>
+<p>Only the writer and the person named can see these notes. They stay out of print and downloads.</p>
+{% for note in notes %}
+<div class="ministry-row">
+<div><strong>{{ titles.get(note.occurrence_key,'Section removed or disabled') }} · {{ note.position }} · For {{ recipient(note, roles) }}</strong><p class="ministry-body">{{ note.body }}</p></div>
+{% if coordinator and note.author_id==g.user.id %}
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="note" value="{{ note.id }}"><button class="plan-submit" name="action" value="delete">Delete note</button></form>
+{% endif %}
+</div>
+{% endfor %}
+{% if roles %}
+<details><summary>Add a private note</summary>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{{ choose_recipient(roles) }}
+<div class="ministry-fields">
+<label>Section<select required name="section">{% for key,title in titles.items() %}<option value="{{ key }}">{{ loop.index }}. {{ title }}</option>{% endfor %}</select></label>
+</div>
+<label>Instructions<textarea required name="body" maxlength="2000" rows="3"></textarea></label>
+<button class="plan-submit primary-action" name="action" value="add">Save private note</button>
+</form></details>
+{% elif coordinator %}<p>Wait for a participant to accept before adding a note.</p>{% endif %}
+{% endif %}
+</div>
+<div id="text">
+<div class="reading-tools" role="group" aria-label="Text size" hidden>
+<button type="button" aria-label="Decrease text size">A−</button><button type="button">Reset</button><button type="button" aria-label="Increase text size">A+</button>
+</div>
+{% include '_liturgy.html' %}
+</div>
+<script src="{{ url_for('static',filename='scripts/reading-size.js') }}"></script>
+<script src="{{ url_for('static',filename='scripts/ministry.js') }}"></script>
+{% endblock %}

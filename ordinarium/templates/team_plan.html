@@ -6,6 +6,10 @@
 <nav class="home-links"><a href="{{ url_for('main.service_view',service_id=service.id) }}">View liturgy</a>
 {% if team.can_edit %}<a href="{{ url_for('main.review_service',service_id=service.id) }}">Review service</a>{% endif %}</nav>
 {% include '_team_approval.html' %}
+{% include '_team_ministry.html' %}
+{% include '_team_participants.html' %}
+{% set pieces = music_items(service.id) if team.can_edit else [] %}
+{% include '_team_music.html' %}
 {% if team.can_edit and library|selectattr('kind','equalto','wording')|list %}
 <details>
 <summary>Use parish wording</summary>
@@ -23,6 +27,10 @@
 {% include '_team_discussion.html' %}
 <h2>Order of service</h2>
 {% for section in sections %}
-<article><strong>{{ section.title }}</strong>{% if section.disabled %} · Omitted{% endif %} {% include '_section_discussion.html' %}</article>
+<article><div>
+{% for piece in pieces if piece.occurrence_key==section.key and piece.placement=='before' %}<small class="music-position">Before · {{ piece.title }}</small>{% endfor %}
+<strong>{{ section.title }}</strong>{% if section.disabled %} · Omitted{% endif %}
+{% for piece in pieces if piece.occurrence_key==section.key and piece.placement=='after' %}<small class="music-position">After · {{ piece.title }}</small>{% endfor %}
+</div>{% include '_section_discussion.html' %}</article>
 {% endfor %}
 {% endblock %}

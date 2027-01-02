@@ -1,0 +1,23 @@
+{% set incoming = my_assignments() %}
+{% if incoming %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/ministry.css') }}">
+<section class="ministry-panel" id="my-assignments">
+<h2>My assignments</h2>
+{% for item in incoming %}
+<div class="ministry-row">
+<div><strong>{{ item.position }} · {{ item.name }}</strong>
+<p>{{ item.service_date|full_date if item.service_date else 'Undated service' }}{% if item.title %} · {{ item.title }}{% endif %}</p></div>
+{% if item.status=='invited' %}
+<form method="post" action="{{ url_for('main.ministry_reply',key=item.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<p>Accept to see the {{ ministries[item.ministry]|lower }} view for this service only.</p>
+<button class="plan-submit primary-action" name="status" value="accepted">Accept</button>
+<button class="plan-submit" name="status" value="declined">Decline</button>
+</form>
+{% else %}
+<a class="button" href="{{ url_for('main.ministry_view',service_id=item.service_id,ministry=item.ministry) }}">Open {{ ministries[item.ministry]|lower }} view</a>
+{% endif %}
+</div>
+{% endfor %}
+</section>
+{% endif %}

@@ -77,16 +77,18 @@ See the [planning workflows and regression coverage](docs/phase2-verification.md
 
 ## Phase 5 — Support parish collaboration
 
+[Phase 5 verification and combined acceptance checklist](docs/phase5-verification.md)
+
 1. **Shared planning**
-   - [ ] Add team accounts and parish workspaces with owner, editor, and viewer permissions.
-   - [ ] Share services, templates, element libraries, and house-use texts within each workspace.
+   - [x] Add team accounts and parish workspaces with owner, editor, and viewer permissions.
+   - [x] Share services, templates, element libraries, and house-use texts within each workspace.
 2. **Review and approval**
-   - [ ] Add element-level comments, notifications, and author attribution in version history.
-   - [ ] Track draft, in review, approved, and published states. Keep an approved version available while edits continue.
+   - [x] Add element-level comments, notifications, and author attribution in version history.
+   - [x] Track draft, in review, approved, and published states. Keep an approved version available while edits continue.
 3. **Ministry coordination**
-   - [ ] Provide role-specific views and private element notes for clergy, readers, and musicians. Exclude internal notes from public links and printed materials.
-   - [ ] Connect participant assignments to PCO team information where available.
-   - [ ] Associate hymns, music selections, and cues with their positions in the liturgy.
+   - [x] Provide role-specific views and private element notes for clergy, readers, and musicians. Exclude internal notes from public links and printed materials.
+   - [x] Connect participant assignments to PCO team information where available.
+   - [x] Associate hymns, music selections, and cues with their positions in the liturgy.
 
 ## Phase 6 — Expand rites and integrations
 

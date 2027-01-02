@@ -1,0 +1,22 @@
+.ministry-panel {margin: 18px auto; max-width: 760px; padding:14px 0; border-top:1px solid var(--rule); overflow-wrap:anywhere}
+.ministry-panel :is(p,small,form,label,summary,input,select,textarea,button,nav) {font:1rem/1.5 var(--header-font-family,Arial,sans-serif)}
+.ministry-panel summary {cursor:pointer; color:var(--wine); min-height:44px; padding:10px 0}
+.ministry-panel label {display:grid; min-width:0; gap:6px}
+.ministry-panel :is(select,textarea,input:not([type=hidden],[type=checkbox])) {width:100%; min-width:0; max-width:100%; padding:8px; border:1px solid var(--rule); border-radius:6px; color:inherit; background:var(--field); box-sizing:border-box}
+.ministry-panel :is(select,button,input,a.button) {min-height:44px}
+.ministry-panel p {margin:6px 0 12px}
+.ministry-row {display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; border-bottom:1px solid var(--rule); padding:12px 0}
+.ministry-row>* {max-width:100%;min-width:0}
+.ministry-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:14px;margin:14px 0}
+.ministry-body {white-space:pre-wrap}
+.ministry-panel label:has(input[type=checkbox]) {display:flex; min-height:44px; gap:12px; align-items:center}
+@media print {.ministry-panel {display:none!important}}
+.ministry-panel nav a {color:var(--wine); text-decoration:underline}
+.ministry-panel {scroll-margin-top:90px}
+.ministry-copy {display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:0 12px; border-bottom:1px solid var(--rule); padding:8px 0; margin-bottom:14px}
+.ministry-copy p {margin:0}
+.ministry-copy a {display:inline-flex; align-items:center; min-height:44px; color:var(--wine); text-decoration:underline; font:1rem/1.5 var(--header-font-family,Arial,sans-serif)}
+.ministry-recipients {min-width:0; border:1px solid var(--rule); border-radius:6px; margin:12px 0; padding:4px 12px 8px; font:1rem/1.5 var(--header-font-family,Arial,sans-serif)}
+.ministry-recipients label {display:flex; gap:10px; cursor:pointer; align-items:center; min-height:44px}
+.ministry-panel .ministry-recipients input[type=radio] {width:18px; height:18px; min-height:0; flex:none; margin:0; accent-color:var(--wine)}
+.ministry-panel label:has(textarea) + button {margin-top:12px}
