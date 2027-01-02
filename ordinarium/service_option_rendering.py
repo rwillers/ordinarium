@@ -1,5 +1,5 @@
 import re
-
+from html import escape
 
 EASTER_ALLELUIA_SEASONS = {"Easter", "Ascension", "Pentecost"}
 
@@ -47,7 +47,10 @@ def apply_service_option_overrides(ordinaries, service_option_values, season=Non
         elif title == "the kyrie":
             text = _apply_kyrie_form(text, service_option_values)
         if title == "the lord's prayer":
-            text = _apply_lords_prayer_form(text, service_option_values)
+            form = service_option_values.get("lords_prayer.form")
+            if output.get("token") == "text:1283:opening":
+                form = service_option_values.get("lords_prayer.opening_form") or form
+            text = _apply_lords_prayer_form(text, form)
         elif title == "the nicene creed":
             text = _apply_creed_filioque_clause(text, service_option_values)
         elif title == "the comfortable words":
@@ -122,11 +125,7 @@ def _apply_kyrie_form(text, service_option_values):
     return f"{heading}\n\n{selected}"
 
 
-def _apply_lords_prayer_form(text, service_option_values):
-    form = service_option_values.get("lords_prayer.form")
-    if form not in {"traditional", "contemporary"}:
-        return text
-
+def _apply_lords_prayer_form(text, form):
     pattern = re.compile(
         r"(?s)(.*?\*Celebrant and People together pray\*\n\n)- ```(.*?)```\n- ```(.*?)```(.*)"
     )
@@ -134,8 +133,17 @@ def _apply_lords_prayer_form(text, service_option_values):
     if not match:
         return text
 
-    selected = match.group(2) if form == "traditional" else match.group(3)
-    return f"{match.group(1)}- ```{selected}```{match.group(4)}"
+    # The catalog stores multiline code inside list items. Inline fences
+    # there render literally in markdown2. Keep the paired list for the
+    # mobile carousel and use ordinary indented Markdown for one form.
+    if form in ("traditional", "contemporary"):
+        selected = match.group(2) if form == "traditional" else match.group(3)
+        body = "    " + selected
+    else:
+        body = "\n".join(
+            f"- <pre><code>{escape(block)}</code></pre>" for block in match.group(2, 3)
+        )
+    return f"{match.group(1)}{body}{match.group(4)}"
 
 
 def _apply_confession_invitation_form(text, service_option_values):

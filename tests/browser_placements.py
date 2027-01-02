@@ -20,6 +20,8 @@ def test_two_independent_rows(planner, auth_client, service_factory):
     original = page.locator(f'tr[data-plan-token="{PRAYER}"]')
     expect(opening.locator(".plan-title")).to_contain_text("Opening")
     expect(original.locator(".plan-title")).not_to_contain_text("Opening")
+    for row in (opening, original):
+        expect(row.locator("small")).not_to_contain_text("```")
     opening.scroll_into_view_if_needed()
     check_layout(page, "placements")
     with page.expect_response(lambda r: r.request.method == "PATCH") as saved:

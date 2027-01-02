@@ -59,3 +59,9 @@ For 6B, verify Office texts, canticles, calendar exceptions, lectionary tables a
 ## 6A.1 verification
 
 Use a synthetic AST plan containing both prayer placements. No public preset is enabled. [Plan on a phone](screenshots/ord6-placements.png) shows the two independently selectable rows. Check that disabling the opening survives a reload, copying to a parish, undo and redo without moving music or private data. Existing numeric IDs remain readable. The existing order, disabled and snapshot JSON fields hold explicit placement keys, so no new schema or database reset is required. Older application versions ignore new keys. Keep the preset unavailable until all readers and writers support them.
+
+## 6A.2 verification
+
+In a synthetic plan, use the keyboard to open the earlier prayer’s options. By default it follows the later form. Set a different form, reload and check that the later prayer is unchanged. Test separate mobile choices, [Celebrate navigation](screenshots/ord6-navigation.png), [bulletin sections](screenshots/ord6-bulletin.png), private discussions and Planning Center previews. Compare against a single-prayer plan. Both worship headings remain canonical while navigation identifies the opening occurrence. A parish wording replacement must remain private by default.
+
+These are placement tests using existing catalog material. The synthetic order is not the 1662 liturgy. The source-dependent split, lead-in, Exhortation, rubric handling, preview and public preset remain in 6A.3.

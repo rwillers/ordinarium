@@ -30,7 +30,7 @@
 		{% endif %}
 	{% endif %}
 	{% if ordinary.title == 'The Lord’s Prayer' %}
-		{% set service_option_key = 'lords_prayer.form' %}
+		{% set service_option_key = 'lords_prayer.opening_form' if ordinary.token == 'text:1283:opening' else 'lords_prayer.form' %}
 	{% elif ordinary.title == 'The Summary of the Law' %}
 		{% set service_option_key = 'law.form' %}
 	{% elif ordinary.title == 'The Kyrie' %}
@@ -127,7 +127,7 @@
 		{% set service_option_indicator_value = '' %}
 	{% endif %}
 	{% set checkbox_id = 'include-' ~ loop.index0 %}
-		<tr class="plan-row{% if ordinary.title == 'The Trisagion' %} plan-row-penitential-hidden{% endif %}" data-plan-token="{{ ordinary.token }}" data-ordinary-title="{{ ordinary.title | e }}" data-ordinary-detailed-title="{{ (ordinary.detailed_title or '') | e }}"{% if ordinary.house_use_applied %} data-house-use-applied="true"{% endif %}{% if ordinary.type == 'custom' %} data-custom-title="{{ ordinary.title | e }}" data-custom-text="{{ ordinary.text | e }}" data-custom-id="{{ ordinary.id }}"{% endif %}{% if ordinary.title == 'The Trisagion' %} data-penitential-hidden="true"{% endif %}{% if lesson_kind %} data-lesson-kind="{{ lesson_kind }}" data-lesson-default="{{ (lesson_defaults.get(lesson_kind) or '') | e }}" data-lesson-custom="{{ (lesson_overrides.get(lesson_kind) or '') | e }}"{% endif %}{% if proper_key %} data-proper-key="{{ proper_key }}" data-proper-selected-id="{{ proper_selected_id }}"{% endif %}{% if is_offertory %} data-offertory-row data-offertory-sentence-id="{{ offertory_sentence_id or '' }}"{% endif %}{% if service_option_key %} data-service-option-key="{{ service_option_key }}" data-service-option-value="{{ service_option_value | e }}"{% endif %} draggable="{{ 'false' if ordinary.title == 'The Trisagion' else 'true' }}">
+		<tr class="plan-row{% if ordinary.title == 'The Trisagion' %} plan-row-penitential-hidden{% endif %}" data-plan-token="{{ ordinary.token }}" data-ordinary-title="{{ ordinary.title | e }}" data-ordinary-detailed-title="{{ (ordinary.placement_label if ordinary.token == 'text:1283:opening' else ordinary.detailed_title or '') | e }}"{% if ordinary.house_use_applied %} data-house-use-applied="true"{% endif %}{% if ordinary.type == 'custom' %} data-custom-title="{{ ordinary.title | e }}" data-custom-text="{{ ordinary.text | e }}" data-custom-id="{{ ordinary.id }}"{% endif %}{% if ordinary.title == 'The Trisagion' %} data-penitential-hidden="true"{% endif %}{% if lesson_kind %} data-lesson-kind="{{ lesson_kind }}" data-lesson-default="{{ (lesson_defaults.get(lesson_kind) or '') | e }}" data-lesson-custom="{{ (lesson_overrides.get(lesson_kind) or '') | e }}"{% endif %}{% if proper_key %} data-proper-key="{{ proper_key }}" data-proper-selected-id="{{ proper_selected_id }}"{% endif %}{% if is_offertory %} data-offertory-row data-offertory-sentence-id="{{ offertory_sentence_id or '' }}"{% endif %}{% if service_option_key %} data-service-option-key="{{ service_option_key }}" data-service-option-value="{{ service_option_value | e }}"{% endif %} draggable="{{ 'false' if ordinary.title == 'The Trisagion' else 'true' }}">
 		<td class="shared-table-select">
 			<input id="{{ checkbox_id }}" type="checkbox" name="ordinaries" value="{{ ordinary.token }}"{% if ordinary.default_order is not none %} data-default-order="{{ ordinary.default_order }}"{% endif %} {% if not ordinary.disabled %}checked{% endif %}>
 		</td>
@@ -177,7 +177,7 @@
 						{% if ordinary.type == 'custom' or ordinary.house_use_applied %}
 							<small>{{ ordinary.text | markdown_user | striptags | clean | truncate(200) }}</small>
 						{% else %}
-							<small>{{ ordinary.text | markdown_template | striptags | clean | truncate(200) }}</small>
+							<small>{{ ordinary.text | markdown_template | striptags | replace('```', '') | clean | truncate(200) }}</small>
 						{% endif %}
 						{% endif %}
 					</label>

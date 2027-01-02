@@ -4,6 +4,11 @@
 
 	const getCarouselKey = (ul) => {
 		const wrapper = ul.closest(".text-element");
+		// Preserve existing choices for the primary placement. Repeated
+		// placements share that heading but have independent selections.
+		if (wrapper?.dataset.placement) {
+			return `text-carousel:placement:${wrapper.dataset.placement}`;
+		}
 		const heading = wrapper ? wrapper.querySelector("h3") : null;
 		const title = heading ? heading.textContent.trim() : "";
 		return title ? `text-carousel:${title}` : null;

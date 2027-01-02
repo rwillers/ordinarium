@@ -69,3 +69,10 @@ def valid_placement_order(rite, order, disabled):
         if token.startswith("text:") and not is_stock_token(token, rite):
             return False
     return all(token in order for token in disabled if token in PLACEMENTS)
+
+
+def placement_options(order, options):
+    """Copy only preferences for placements present in the resulting order."""
+    if "text:1283:opening" in order or "lords_prayer.opening_form" not in options:
+        return options
+    return {k: v for k, v in options.items() if k != "lords_prayer.opening_form"}

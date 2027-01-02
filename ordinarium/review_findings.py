@@ -6,6 +6,7 @@ import re
 from flask import has_app_context
 
 from .db import get_database_gateway
+from .placements import source_token, placement_title
 from .plan_tokens import parse_plan_tokens
 from .reading_choices import reading_label, selections
 from .scripture import resolve_passage
@@ -52,6 +53,8 @@ def _option_issues(rite, options, tokens):
             valid = is_valid_service_option_value(rite, name, value)
         if not valid:
             section = _SECTIONS.get(name.split(".")[0])
+            if name == "lords_prayer.opening_form":
+                section = placement_title("text:1283:opening", "The Lord’s Prayer")
             label = definition.get("label", "Saved option")
             yield tokens.get(
                 section, "date"
@@ -73,14 +76,18 @@ def _omission_labels(service, disabled):
         and 'custom:'||id in (select value from json_each(?))""",
         (
             service.get("rite"),
-            json.dumps(disabled),
+            json.dumps([source_token(token) for token in disabled]),
             service.get("user_id"),
             json.dumps(disabled),
         ),
     )
     for row in rows:
         labels[row["token"]] = row["label"]
-    return labels
+    return {
+        token: placement_title(token, labels[source_token(token)])
+        for token in disabled
+        if source_token(token) in labels
+    }
 
 
 def _replacement_issues(data, tokens):

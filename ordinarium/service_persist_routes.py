@@ -3,7 +3,7 @@ from datetime import date
 
 from flask import flash, g, jsonify, redirect, render_template, request, url_for
 
-from .placements import valid_placement_order
+from .placements import placement_options, valid_placement_order
 from .plan_tokens import parse_plan_tokens
 from .plan_access import plan_owner
 from .auth_session import login_required
@@ -131,6 +131,11 @@ def register_service_persist_routes(bp):
             if is_autosave:
                 return jsonify(ok=False, error=message), 400
             return render_error(message, 400)
+        if "ids" in request.form:
+            payload["service_option_values"] = placement_options(
+                parse_plan_tokens(payload["text_order"]),
+                payload["service_option_values"],
+            )
         extra = []
         if (
             payload["service_date"]

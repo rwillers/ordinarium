@@ -80,7 +80,10 @@ def occurrences(service):
                 "The Lessons (2)": "Second lesson",
                 "The Lessons (Psalter)": "Psalm",
                 "The Lessons (Gospel)": "Gospel",
-            }.get(row.get("detailed_title"), row.get("detailed_title") or row["title"]),
+            }.get(
+                row.get("detailed_title"),
+                row.get("placement_label") or row.get("detailed_title") or row["title"],
+            ),
             disabled=bool(row.get("disabled")),
         )
         for row in rows
