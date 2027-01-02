@@ -1,3 +1,4 @@
+{% from '_ministry_recipients.html' import choose_recipient, recipient %}
 {% macro music_hidden(item) %}
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="revision" value="{{ service.revision }}">
@@ -46,13 +47,12 @@
 <form method="post" action="{{ url_for('main.manage_music',service_id=service.id) }}">
 {{ music_hidden(item) }}
 <input type="hidden" name="assignment" value="{{ cue.assignment_id }}">
-<strong>{{ cue.recipient }} · {{ cue.position }}</strong>
+<strong>{{ recipient(cue, players) }} · {{ cue.position }}</strong>
 <p class="ministry-body">{{ cue.body }}</p>
 <button class="plan-submit" name="action" value="remove_cue">Delete cue</button></form>
 {% endfor %}
 <form method="post" action="{{ url_for('main.manage_music',service_id=service.id) }}">{{ music_hidden(item) }}
-<label>For<select name="assignment" required><option value="">Choose a musician</option>
-{% for player in players %}<option value="{{ player.id }}">{{ player.name }} · {{ player.position }}</option>{% endfor %}</select></label>
+{{ choose_recipient(players) }}
 <label>Rehearsal cue<textarea name="cue" rows="3" maxlength="1200" required></textarea></label>
 <button class="plan-submit" name="action" value="cue">Save private cue</button>
 </form>
