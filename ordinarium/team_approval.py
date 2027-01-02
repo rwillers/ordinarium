@@ -52,7 +52,7 @@ def stages(service):
         """select a.*,u.first_name,u.last_name,r.first_name approver_first,r.last_name approver_last,
         (select max(published_at) from service_publications p where p.edition_id=a.edition_id) published_at
         from service_approvals a left join users u on u.id=a.submitted_by
-        left join users r on r.id=a.approved_by where a.service_id=? order by a.rowid desc""",
+        left join users r on r.id=a.approved_by where a.service_id=? order by a.submission_order desc""",
         (service["id"],),
     )
     for row in rows:
@@ -230,8 +230,8 @@ def _publish(db, team, service, item):
             where service_id=? and id=? and generation=? and advancing_audience=? and revoked_at is null
             and (expires_at is null or expires_at>CURRENT_TIMESTAMP)
             and not exists(select 1 from service_publications where edition_id=? and link_id=?)
-            and (select rowid from service_approvals where edition_id=service_links.edition_id)
-              < (select rowid from service_approvals where edition_id=?) and """
+            and (select submission_order from service_approvals where edition_id=service_links.edition_id)
+              < (select submission_order from service_approvals where edition_id=?) and """
             + _authority("publish"),
             (
                 key,
