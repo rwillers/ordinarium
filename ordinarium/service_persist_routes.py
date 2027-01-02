@@ -37,6 +37,9 @@ def _date_change(service_id, saved, new_date, fold):
     previous_fold = schedule.pop("fold", None)
     if fold is not None:
         schedule["fold"] = fold
+    from .triduum import validate_time
+
+    validate_time(special_key(saved), schedule)
     validate_schedule(day, schedule, can_choose_fold=fold is not None)
     if previous_fold == schedule.get("fold"):
         return []
@@ -211,6 +214,7 @@ def register_service_persist_routes(bp):
             payload["title"] = office_title(payload["rite"], observance)
         if (
             special_key(payload)
+            or payload["observance_handle"] != existing_data["observance_handle"]
             or payload["service_date"] != existing_data["service_date"]
             or payload["rite"] != existing_data["rite"]
         ):

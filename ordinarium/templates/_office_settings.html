@@ -8,9 +8,15 @@
 		</div>
 		<div class="office-groups">
 			{% set groups = [('', special_fields)] if special_fields else office_groups %}
-            {% if special_rite == 'palm' %}
+            {% if special_rite in ('palm', 'friday') %}
                 {% set passion = ['special.passion', 'special.readers', 'special.reader', 'special.narrator', 'special.jesus', 'special.pilate', 'special.others', 'special.crowd'] %}
-                {% set groups = [('Palms and Eucharist', special_fields|reject('in', passion)), ('The Passion and its readers', special_fields|select('in', passion))] %}
+                {% set reading = ('The Passion and its readers', special_fields|select('in', passion)) %}
+                {% if special_rite == 'palm' %}
+                    {% set groups = [('Palms and Eucharist', special_fields|reject('in', passion)), reading] %}
+                {% else %}
+                    {% set devotions = ['special.cross','special.reproaches','special.anthem_one','special.anthem_two'] %}
+                    {% set groups = [('Order of service', special_fields|reject('in', passion + devotions)), reading, ('Devotions before the Cross', special_fields|select('in', devotions))] %}
+                {% endif %}
             {% endif %}
             {% for title, keys in groups %}
             {% if title %}
@@ -46,7 +52,9 @@
                     {% if key in ('office.night_reading','office.night_psalms') %}<option value="custom">Other…</option>{% endif %}
 					</select>
 					{% endif %}
-					{% if key == 'special.readers' %}<small>Names are optional. They appear in shared and printed copies.</small>{% endif %}
+					{% if key == 'special.sentences' %}<small data-sentences hidden>Read the opening sentences from the prayer book, page 560.</small>{% endif %}
+                    {% if key == 'special.linked' %}<small>Choose “Link this service” in each plan you want to connect this year. Each keeps its own schedule and sharing permissions.</small>{% endif %}
+                    {% if key == 'special.readers' %}<small>Names are optional. They appear in shared and printed copies.</small>{% endif %}
                     {% if key == 'special.leader' and special_rite == 'ash' %}
                     <small data-authorization hidden>A deacon or lay person needs the bishop’s authorization when no priest is present. The Lord’s Prayer follows the Peace without Communion.</small>
                     {% endif %}

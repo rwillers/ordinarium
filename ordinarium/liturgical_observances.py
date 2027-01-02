@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+from datetime import date, timedelta
+from .liturgical_dates import easter_date
 from typing import Optional
 
 from .liturgical_data import _load_subcycles
@@ -49,7 +51,7 @@ def resolve_subcycle(service_date):
 def resolve_observance(service_date, handle=None):
     if not service_date:
         return None
-    options = resolve_observance_options(service_date)
+    options = resolve_observance_options(service_date, preserve=handle)
     if not options:
         return None
     if handle:
@@ -59,12 +61,28 @@ def resolve_observance(service_date, handle=None):
     return options[0]
 
 
-def resolve_observance_options(service_date):
+def protected_annunciation(day):
+    # BCP p. 689 protects fixed propers. Offer a deferred observance on
+    # Monday after the octave, retaining existing explicitly saved plans.
+    return (day.month, day.day) == (3, 25) and -7 <= (
+        day - easter_date(day.year)
+    ).days <= 6
+
+
+def resolve_observance_options(service_date, *, preserve=None):
     if not service_date:
         return []
     matches = _matching_holidays(service_date)
-    if not matches:
-        return []
+    if protected_annunciation(service_date) and preserve != "Annunciation":
+        matches = [o for o in matches if o["handle"] != "Annunciation"]
+    march = date(service_date.year, 3, 25)
+    if protected_annunciation(march) and service_date == easter_date(
+        service_date.year
+    ) + timedelta(days=8):
+        matches = [
+            *matches,
+            *(o for o in _matching_holidays(march) if o["handle"] == "Annunciation"),
+        ]
     options = []
     for holiday in matches:
         propers = list(holiday["propers"])

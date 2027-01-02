@@ -1,0 +1,12 @@
+{% if service_option_values.get('special.linked') == 'yes' %}
+{% if triduum_links %}
+<nav aria-label="Linked Triduum services">
+    <strong>Linked services</strong>
+    {% for item in triduum_links %}
+    <a href="{{ url_for('main.service', service_id=item.id) }}">{{ item.title }}<small>{{ item.day|full_date }}{% if item.time %} · {{ item.time }}{% endif %}</small></a>
+    {% endfor %}
+</nav>
+{% else %}
+<p>To connect another Triduum service this year, open its Liturgy settings and link it here.</p>
+{% endif %}
+{% endif %}

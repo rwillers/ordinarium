@@ -2,7 +2,7 @@
 {% set order_1662 = ordinaries|selectattr('token','equalto','text:1275:exhortation')|list|length > 0 %}
 {% for ordinary in ordinaries %}
 	{% set lesson_kind = '' %}
-	{% if ordinary.token == 'special:ash:reading' %}
+	{% if ordinary.token in ('special:ash:reading', 'special:saturday:reading') %}
 		{% set lesson_kind = 'gospel' %}
 	{% elif ordinary.title == 'The Lessons' %}
 		{% if ordinary.detailed_title == 'The Lessons (1)' %}
@@ -16,12 +16,12 @@
 		{% endif %}
 	{% endif %}
 	{% set required_reading = '' %}
-    {% if service_option_values.get('special.rite') == 'palm' %}
-        {% if ordinary.token == 'special:palm:passion' %}
+    {% if service_option_values.get('special.rite') in ('palm', 'friday', 'saturday') %}
+        {% if ordinary.token in ('special:palm:passion', 'special:friday:passion') %}
             {% set required_reading = 'gospel' %}
         {% elif ordinary.token == 'special:palm:procession_gospel' %}
             {% set required_reading = 'procession_gospel' %}
-        {% elif lesson_kind == 'psalm' %}
+        {% elif lesson_kind == 'psalm' and service_option_values.get('special.rite') != 'friday' %}
             {% set required_reading = 'psalm' %}
             {% set lesson_kind = '' %}
         {% endif %}
@@ -32,7 +32,7 @@
 	{% set service_option_key = '' %}
 	{% set service_option_value = '' %}
 	{% set service_option_indicator_value = '' %}
-	{% if ordinary.title == 'The Collect of the Day' %}
+	{% if ordinary.title == 'The Collect of the Day' and service_option_values.get('special.rite') not in ('friday', 'saturday') %}
 		{% set proper_key = 'collect_of_the_day' %}
 		{% if collect_override_id %}
 			{% set proper_selected_id = collect_override_id %}
@@ -43,7 +43,7 @@
 			{% set proper_selected_id = proper_preface_override_id %}
 		{% endif %}
 	{% endif %}
-	{% if ordinary.title == 'The Lord’s Prayer' %}
+	{% if ordinary.title == 'The Lord’s Prayer' and service_option_values.get('special.rite') != 'saturday' %}
 		{% set service_option_key = 'lords_prayer.opening_form' if ordinary.token == 'text:1283:opening' else 'lords_prayer.form' %}
 	{% elif ordinary.title == 'The Summary of the Law' %}
 		{% set service_option_key = 'law.form' %}

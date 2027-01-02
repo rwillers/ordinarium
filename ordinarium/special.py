@@ -6,8 +6,20 @@ from .liturgical_dates import easter_date
 from .placements import RITES
 
 AST = "Anglican Standard Text"
-TITLES = {"ash": "Ash Wednesday", "palm": "Palm Sunday"}
-DATES = {-46: ("ash",), -7: ("palm",)}
+TITLES = {
+    "ash": "Ash Wednesday",
+    "palm": "Palm Sunday",
+    "maundy": "Maundy Thursday",
+    "friday": "Good Friday",
+    "saturday": "Holy Saturday",
+}
+DATES = {
+    -46: ("ash",),
+    -7: ("palm",),
+    -3: ("maundy",),
+    -2: ("friday",),
+    -1: ("saturday",),
+}
 
 
 def choices(day):
@@ -30,7 +42,10 @@ def module(slug):
 
 def fields(options):
     slug = options.get("special.rite")
-    return module(slug).OPTIONS if slug else {}
+    from .triduum import LINK, RITES as triduum_rites
+
+    options = module(slug).OPTIONS if slug else {}
+    return {**options, "special.linked": LINK} if slug in triduum_rites else options
 
 
 def validate(options):
@@ -54,6 +69,16 @@ def compose(items, order, options):
     for part in module(slug).sequence(options):
         if isinstance(part, str):
             row = dict(stock[part], disabled=False)
+            label = {
+                "first_lesson": "First lesson",
+                "second_lesson": "Second lesson",
+                "psalm": "Psalm",
+                "gospel": "Gospel",
+            }.get(part)
+            if label:
+                row["placement_label"] = label
+            if part == "collect" and not row.get("house_use_applied"):
+                row["text"] = row["text"].replace("*Officiant*", "*Celebrant*")
             if part in ("first_lesson", "second_lesson"):
                 row["text"] = row["text"].replace(
                     "One or more Lessons, as appointed, are read, the Reader first saying",
@@ -97,3 +122,8 @@ def compose(items, order, options):
     for token, row in rows.items():
         result.extend((row, *after.get(token, ())))
     return result + list(custom.values())
+
+
+def fixed_proper(options, key):
+    slug = options.get("special.rite")
+    return bool(slug and (key == "proper_preface" or slug in ("friday", "saturday")))

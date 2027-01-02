@@ -1,10 +1,18 @@
 """Translate the date picker into a persisted service and enforce its calendar."""
 
+from datetime import date
+from .liturgical_observances import protected_annunciation
 from .offices import OFFICES
 from .planning_time import ScheduleError
 from .special import AST, choices
 
-HANDLES = {"ash": "AshWednesday", "palm": "PalmSunday"}
+HANDLES = {
+    "ash": "AshWednesday",
+    "palm": "PalmSunday",
+    "maundy": "MaundyThursday",
+    "friday": "GoodFriday",
+    "saturday": "HolySaturday",
+}
 
 
 def selection(value):
@@ -30,8 +38,17 @@ def configure(payload, requested=None, source=None):
             raise ScheduleError(
                 "Choose the appointed date for this liturgy or start a different service."
             )
+        from .triduum import validate_time
+
+        validate_time(key, payload.get("planning_metadata"))
         payload.setdefault("service_option_values", {})["special.rite"] = key
         payload.update(title=available[key], observance_handle=HANDLES[key])
+    elif (
+        day
+        and payload.get("observance_handle") == "Annunciation"
+        and protected_annunciation(date.fromisoformat(day))
+    ):
+        raise ScheduleError("Choose the fixed readings for Holy Week or Easter Week.")
     elif payload["rite"] not in OFFICES and {"friday", "saturday"}.intersection(
         available
     ):

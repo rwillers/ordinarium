@@ -383,6 +383,11 @@ def register_planning_routes(bp):
                     values[key] = request.form[key].strip()
             try:
                 validate_schedule(service["service_date"], values)
+                from .triduum import validate_time
+
+                validate_time(
+                    service["service_option_values"].get("special.rite"), values
+                )
                 if values.get("export_format", "pdf") not in ("pdf", "docx"):
                     raise ValueError("Choose PDF or Word.")
             except ValueError as exc:

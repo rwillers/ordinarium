@@ -98,3 +98,20 @@
 #page #office-settings[data-liturgy=palm] .office-fields label:has([name="special.crowd"]) { grid-column: 1/-1; }
 
 #page .plan-item .passion-assignment { display: block; overflow-wrap: anywhere; }
+#page #office-settings[data-liturgy=friday] .office-fields label:has([name="special.crowd"]) { grid-column: 1/-1; }
+#page #linked-plans :is(nav, p) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 24px;
+    margin: 0 0 14px;
+    font: .95rem/1.45 var(--header-font-family);
+    color: var(--muted);
+}
+#page #linked-plans a { display: block; padding-block: 4px; color: var(--wine); text-decoration: none; overflow-wrap: anywhere; }
+#page #linked-plans a:hover { text-decoration: underline; }
+#page #linked-plans small { display: block; font-size: .9rem; color: var(--muted); }
+@media (max-width: 700px) {
+    #page #linked-plans nav { flex-direction: column; align-items: flex-start; }
+}
+#office-settings .office-fields label:has([name="special.entrance"]) { grid-column: 1/-1; }
