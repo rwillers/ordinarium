@@ -116,3 +116,74 @@ def test_note_not_in_outputs(app, auth_client, user_factory):
                 for p in Document(io.BytesIO(render_docx_bytes(context))).paragraphs
             )
         assert secret not in str(_load_service_plan(911, -911))
+
+
+def test_no_ambiguous_invitation(app, auth_client, user_factory):
+    client, owner = auth_client
+    shared(app, owner)
+    user_factory(email="Reader@example.org")
+    user_factory(email="reader@example.org")
+    client.post(
+        ROOT, data=dict(action="invite", email="reader@example.org", ministry="reader")
+    )
+    with app.app_context():
+        assert not get_database_gateway().fetch_one(
+            "select 1 from ministry_assignments"
+        )
+
+
+def test_downgraded_coordinator_cannot_write(
+    app, auth_client, user_factory, monkeypatch
+):
+    from ordinarium.infrastructure import SQLiteGateway
+
+    client, owner = auth_client
+    parish = shared(app, owner)
+    coordinator = user_factory(email="editor@example.org")
+    member(app, parish, coordinator, can_coordinate=True)
+    recipient = user_factory(email="reader@example.org")
+    key = assign(app, client, owner, recipient, "reader@example.org")
+    switch(client, coordinator)
+    note = dict(action="add", assignment=key, section="text:75", body="Private")
+    assert client.post(VIEW, data=note).status_code == 302
+    with app.app_context():
+        note_id = get_database_gateway().fetch_one("select id from ministry_notes")[
+            "id"
+        ]
+    operations = [
+        (
+            "insert into ministry_assignments",
+            ROOT,
+            dict(action="invite", email="reader@example.org", ministry="musician"),
+        ),
+        (
+            "delete from ministry_assignments",
+            ROOT,
+            dict(action="remove", assignment=key),
+        ),
+        ("insert into ministry_notes", VIEW, note),
+        ("delete from ministry_notes", VIEW, dict(action="delete", note=note_id)),
+    ]
+    original = SQLiteGateway.execute
+    for prefix, path, data in operations:
+
+        def race(db, sql, params=()):
+            if sql.strip().startswith(prefix):
+                original(
+                    db,
+                    "update workspace_members set can_coordinate=0 where user_id=?",
+                    (coordinator,),
+                )
+            return original(db, sql, params)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(SQLiteGateway, "execute", race)
+            assert client.post(path, data=data).status_code == 404
+        with app.app_context():
+            db = get_database_gateway()
+            assert db.fetch_all("select id from ministry_assignments") == [{"id": key}]
+            assert db.fetch_all("select id from ministry_notes") == [{"id": note_id}]
+            db.execute(
+                "update workspace_members set can_coordinate=1 where user_id=?",
+                (coordinator,),
+            )

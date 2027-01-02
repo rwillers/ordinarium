@@ -13,6 +13,16 @@ from .workspace import access_for
 MINISTRIES = {"clergy": "Clergy", "reader": "Reader", "musician": "Musician"}
 
 
+# Repeat the membership check at the write, after any preview or rendering.
+COORDINATOR = """exists(select 1 from services s
+    join workspace_resources w on w.resource_id=s.user_id
+    join parishes p on p.id=w.parish_id
+    join users actor on actor.id=? and actor.deleted_at is null
+    left join workspace_members m on m.parish_id=p.id and m.user_id=actor.id
+    where s.id=? and (p.owner_id=actor.id or
+      (m.status='accepted' and m.role='editor' and m.can_coordinate=1)))"""
+
+
 def field(name, limit, required=True):
     value = request.form.get(name, "").strip()
     if len(value) > limit or (required and not value):
@@ -46,25 +56,25 @@ def invite(service_id, ministry, position):
     if ministry not in MINISTRIES:
         abort(400)
     db = get_database_gateway()
-    account = db.fetch_one(
-        """select id from users where lower(email)=lower(?) and deleted_at is null and id>0""",
-        (field("email", 254),),
-    )
-    if not account:
-        flash(
-            "Ask the participant to create an Ordinarium account first, then check the address.",
-            "error",
-        )
-        return None
+    email = field("email", 254)
+    actor = g.user["id"]
     key = uuid4().hex
     result = db.execute(
         """insert into ministry_assignments(id,service_id,ministry,user_id,status,position,invited_by)
-        values (?,?,?,?,'invited',?,?) on conflict(service_id,ministry,user_id) do nothing""",
-        (key, service_id, ministry, account["id"], position, g.user["id"]),
+        select ?,?,?,id,'invited',?,? from users where lower(email)=lower(?)
+        and deleted_at is null and id>0 and
+        (select count(*) from users where lower(email)=lower(?) and deleted_at is null and id>0)=1
+        and """
+        + COORDINATOR
+        + """
+        on conflict(service_id,ministry,user_id) do nothing""",
+        (key, service_id, ministry, position, actor, email, email, actor, service_id),
     )
     if not result.changes:
+        if not db.fetch_one("select 1 where " + COORDINATOR, (actor, service_id)):
+            abort(404)
         flash(
-            "This person already has an invitation or assignment for that role.",
+            "No invitation added. Check the participant’s Ordinarium address and existing assignments.",
             "error",
         )
         return None
@@ -138,8 +148,9 @@ def register_ministry(bp):
             if (
                 not get_database_gateway()
                 .execute(
-                    "delete from ministry_assignments where service_id=? and id=?",
-                    (service_id, field("assignment", 32)),
+                    "delete from ministry_assignments where service_id=? and id=? and "
+                    + COORDINATOR,
+                    (service_id, field("assignment", 32), g.user["id"], service_id),
                 )
                 .changes
             ):
@@ -181,8 +192,9 @@ def register_ministry(bp):
             if action == "delete":
                 if not db.execute(
                     """delete from ministry_notes where id=? and author_id=? and assignment_id in
-                       (select id from ministry_assignments where service_id=? and ministry=?)""",
-                    (field("note", 32), actor, service_id, ministry),
+                       (select id from ministry_assignments where service_id=? and ministry=?) and """
+                    + COORDINATOR,
+                    (field("note", 32), actor, service_id, ministry, actor, service_id),
                 ).changes:
                     abort(404)
             elif action == "add":
@@ -193,7 +205,10 @@ def register_ministry(bp):
                 if not db.execute(
                     """insert into ministry_notes(id,assignment_id,occurrence_key,author_id,body)
                        select ?,id,?,?,? from ministry_assignments
-                       where id=? and service_id=? and ministry=? and status='accepted'""",
+                       where id=? and service_id=? and ministry=? and status='accepted'
+                       and exists(select 1 from services where id=? and revision=?)
+                       and """
+                    + COORDINATOR,
                     (
                         uuid4().hex,
                         section,
@@ -202,6 +217,10 @@ def register_ministry(bp):
                         assignment,
                         service_id,
                         ministry,
+                        service_id,
+                        service["revision"],
+                        actor,
+                        service_id,
                     ),
                 ).changes:
                     abort(404)
