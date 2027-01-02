@@ -16,7 +16,7 @@ from .team_services import team_service, occurrences
 
 def music_items(service_id):
     return get_database_gateway().fetch_all(
-        """select * from service_music where service_id=? order by created_at,rowid""",
+        """select * from service_music where service_id=? order by created_at,id""",
         (service_id,),
     )
 

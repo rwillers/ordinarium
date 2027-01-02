@@ -237,7 +237,7 @@ def register_ministry(bp):
         notes = _notes(service_id, ministry)
         from .service_review import digest
 
-        from .team_music import my_cues, with_music
+        from .team_music import my_cues
 
         cues = my_cues(service_id) if ministry == "musician" else []
         stamp = digest([actor, coordinator, roles, notes, cues, service["revision"]])
@@ -267,7 +267,7 @@ def register_ministry(bp):
                 cues=cues,
                 titles=titles,
                 stamp=stamp,
-                **with_music(service, sections, edition["context"], audience)
+                **edition["context"]
             ),
             200,
             {

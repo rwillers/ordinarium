@@ -145,3 +145,24 @@ def test_submission_music_revision(app, auth_client):
         "Evening Song" in client.get(current).text
         and "New title" not in client.get(current).text
     )
+
+
+def test_music_recovery_and_document_preview(app, auth_client):
+    client, owner = auth_client
+    shared(app, owner)
+    assert client.post(URL, data=music_form(0)).status_code == 302
+    for revision, action, count in [(1, "undo", 0), (2, "redo", 1)]:
+        assert (
+            client.post(
+                "/service/911/history", data=dict(revision=revision, action=action)
+            ).status_code
+            == 302
+        )
+        with app.app_context():
+            assert len(music_items(911)) == count
+    preview = client.post(
+        "/service/911/documents",
+        data=dict(audience="bulletin", format="pdf", action="preview"),
+    )
+    assert preview.status_code == 200
+    assert preview.text.count("Evening Song") == 1
