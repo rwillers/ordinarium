@@ -149,6 +149,11 @@ def findings(service, data, rows, destination):
                 key,
                 f"{title} contains an unresolved placeholder. Replace it before continuing.",
             )
+        elif not custom and text == "*Error: No compatible wording found.*":
+            add(
+                key,
+                f"{title} conflicts with parish wording. Review the local text or return to the default order.",
+            )
         elif not custom and (missing := _MISSING.search(text)):
             add(
                 key,

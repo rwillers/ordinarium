@@ -28,7 +28,9 @@ RITES = {
 }
 # Additional placements are opt-in. Never infer repeats from duplicate IDs,
 # positions or arbitrary suffixes in untrusted plan data.
-PLACEMENTS = {"text:1283:opening": "Opening"}
+EXHORTATION = "text:1275:exhortation"
+OPENING = "text:1283:opening"
+PLACEMENTS = {OPENING: "Opening", EXHORTATION: "The Exhortation"}
 
 
 def source_token(token):
@@ -36,6 +38,8 @@ def source_token(token):
 
 
 def placement_title(token, title):
+    if token == EXHORTATION:
+        return PLACEMENTS[token]
     return f"{title} · {PLACEMENTS[token]}" if token in PLACEMENTS else title
 
 
@@ -50,6 +54,8 @@ def is_stock_token(token, rite=None):
 
 
 def role_for(token):
+    if token == EXHORTATION:
+        return "exhortation"
     source = source_token(token)
     for rite in RITES.values():
         if source in rite.roles:
@@ -63,6 +69,8 @@ def title_for_rite(rite):
 
 def valid_placement_order(rite, order, disabled):
     """Old numeric rows may be implicit. An extra placement must be explicit."""
+    if EXHORTATION in order and OPENING not in order:
+        return False
     if len(set(order)) != len(order):
         return False
     for token in (*order, *disabled):
@@ -73,6 +81,9 @@ def valid_placement_order(rite, order, disabled):
 
 def placement_options(order, options):
     """Copy only preferences for placements present in the resulting order."""
-    if "text:1283:opening" in order or "lords_prayer.opening_form" not in options:
-        return options
-    return {k: v for k, v in options.items() if k != "lords_prayer.opening_form"}
+    options = dict(options)
+    if OPENING not in order:
+        options.pop("lords_prayer.opening_form", None)
+    if EXHORTATION not in order:
+        options.pop("order1662.ending", None)
+    return options

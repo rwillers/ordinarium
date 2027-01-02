@@ -9,6 +9,7 @@ from flask import g, redirect, render_template, request, url_for
 from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
+from .order_1662_rules import align_copy
 from .placements import placement_options, placement_title, source_token
 from .planning_defaults import active_parish, template_choices
 from .service_option_registry import SERVICE_OPTION_DEFINITIONS
@@ -148,6 +149,14 @@ def apply_season(db, row, rules, choice, titles):
     if "service_option_values" in source:
         source["service_option_values"] = placement_options(
             source["order_tokens"], source["service_option_values"]
+        )
+    if "order" in fields and "service_option_values" in source:
+        source["disabled_tokens"], source["service_option_values"] = align_copy(
+            base["order_tokens"],
+            source["order_tokens"],
+            source["disabled_tokens"],
+            source["service_option_values"],
+            fields,
         )
     row["source"] = source
     row["changes"] = [

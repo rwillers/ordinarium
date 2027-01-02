@@ -10,6 +10,7 @@ from .auth_session import login_required
 from .db import get_database_gateway
 from .infrastructure import DatabaseStatement as SQL
 from .liturgical_calendar import resolve_observance, resolve_season
+from .placements import role_for
 from .plan_access import EDITOR_PARISH, editor_batch
 from .plan_items import build_plan_items
 from .plan_tokens import parse_plan_tokens
@@ -64,6 +65,11 @@ def occurrences(service):
         or {}
     )
     ordered = rendered.get("ordinaries", [])
+    # A 1662 plan can display the Decalogue in the Summary of the Law slot.
+    # Preserve editorial labels for lessons and repeated placements.
+    active_titles = {
+        r["token"]: r["title"] for r in ordered if role_for(r["token"]) == "law"
+    }
     extras = {r["token"]: r for r in ordered if r["token"].startswith("reading:")}
     if extras:
         by_token = {row["token"]: row for row in rows}
@@ -82,7 +88,10 @@ def occurrences(service):
                 "The Lessons (Gospel)": "Gospel",
             }.get(
                 row.get("detailed_title"),
-                row.get("placement_label") or row.get("detailed_title") or row["title"],
+                active_titles.get(row["token"])
+                or row.get("placement_label")
+                or row.get("detailed_title")
+                or row["title"],
             ),
             disabled=bool(row.get("disabled")),
         )

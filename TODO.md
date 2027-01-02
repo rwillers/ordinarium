@@ -108,7 +108,7 @@ See the [planning workflows and regression coverage](docs/phase2-verification.md
 
 ### Eucharistic ordering from “Additional Directions”
 
-- [ ] Add **1662 Order** to the Anglican Standard Text reordering control on the service page. When updating the ordering logic, support repeated elements and adjust how the existing database elements are split. Preserve both occurrences of the Lord’s Prayer and follow the Communion footnote.
+- [x] Add **[1662 Order](docs/phase6a-audit.md#1662-order-verification)** to the Anglican Standard Text reordering control on the service page. When updating the ordering logic, support repeated elements and adjust how the existing database elements are split. Preserve both occurrences of the Lord’s Prayer and follow the Communion footnote.
 
   - The Lord’s Prayer
   - The Collect for Purity

@@ -362,6 +362,13 @@ SERVICE_OPTION_DEFINITIONS = {
             },
         ],
     },
+    "order1662.ending": {
+        "label": "1662 Post Communion Prayer",
+        "rites": {"Anglican Standard Text"},
+        "choices": [
+            {"value": "remainder", "label": "Conclusion of the Prayer of Consecration"}
+        ],
+    },
     "post_communion.form": {
         "label": "Post Communion form",
         "rites": {"Renewed Ancient Text", "Anglican Standard Text"},

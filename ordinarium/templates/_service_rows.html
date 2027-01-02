@@ -1,4 +1,5 @@
 {% from '_dropdown_menu.html' import dropdown_item_icon %}
+{% set order_1662 = ordinaries|selectattr('token','equalto','text:1275:exhortation')|list|length > 0 %}
 {% for ordinary in ordinaries %}
 	{% set lesson_kind = '' %}
 	{% if ordinary.title == 'The Lessons' %}
@@ -53,6 +54,8 @@
 		{% set service_option_key = 'communion.distribution.source_rite' %}
 	{% elif ordinary.title == 'The Dismissal' %}
 		{% set service_option_key = 'dismissal.form' %}
+	{% elif ordinary.title == 'The Post Communion Prayer' and service_option_values.get('order1662.ending') == 'remainder' %}
+		{% set service_option_key = 'consecration.memorial_form' %}
 	{% elif ordinary.title == 'The Post Communion Prayer' %}
 		{% set service_option_key = 'post_communion.form' %}
 	{% elif ordinary.title == 'The Confession and Absolution of Sin' %}
@@ -112,7 +115,7 @@
 	{% endif %}
 	{% if ordinary.title == 'The Prayer of Consecration' and (
 		service_option_values.get('consecration.oblation_term')
-		or service_option_values.get('consecration.memorial_form')
+		or (not order_1662 and service_option_values.get('consecration.memorial_form'))
 	) %}
 		{% set service_option_indicator_value = 'set' %}
 	{% endif %}
@@ -132,7 +135,7 @@
 			<input id="{{ checkbox_id }}" type="checkbox" name="ordinaries" value="{{ ordinary.token }}"{% if ordinary.default_order is not none %} data-default-order="{{ ordinary.default_order }}"{% endif %} {% if not ordinary.disabled %}checked{% endif %}>
 		</td>
 			<td>
-				{% if ordinary.guidance %}
+				{% if ordinary.guidance and service_option_key != 'consecration.memorial_form' %}
 				<template data-rubric-guide>
 					<div class="rubric-guide">
 						<p>{{ ordinary.guidance.hint }}</p>
@@ -149,6 +152,8 @@
 					<span class="plan-title">
 						{% if ordinary.title == 'The Kyrie' %}
 							Penitential Acclamation (Kyrie / Trisagion)
+						{% elif ordinary.token == 'text:1264' %}
+							<span data-law-title>{{ ordinary.placement_label or ordinary.title }}</span>
 						{% elif ordinary.placement_label %}
 							{{ ordinary.placement_label }}
 						{% elif ordinary.detailed_title %}
@@ -171,7 +176,9 @@
 						<span class="plan-lesson-override">House use configured</span>
 						{% endif %}
 					</span>
-					{% if lesson_kind %}
+					{% if service_option_key == 'consecration.memorial_form' %}
+						<small>Conclusion of the Prayer of Consecration. Use Reorder to change the ending.</small>
+					{% elif lesson_kind %}
 						<small data-reading-summary>{{ lesson_overrides.get(lesson_kind) or lesson_defaults.get(lesson_kind) or 'No appointed reading' }}</small>
 					{% elif ordinary.text %}
 						{% if ordinary.type == 'custom' or ordinary.house_use_applied %}

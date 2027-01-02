@@ -1,3 +1,4 @@
+from .order1662_text import EXHORTATION_TOKEN, exhortation_item
 from .placements import placement_title, source_token
 from .db import get_database_gateway
 from .plan_customizations import load_custom_elements
@@ -70,6 +71,9 @@ def build_plan_items(
         text_items.append(item)
         items_by_token[token] = item
 
+    if rite == "Anglican Standard Text" and EXHORTATION_TOKEN in (order_tokens or ()):
+        items_by_token[EXHORTATION_TOKEN] = exhortation_item()
+
     custom_items = []
     if custom_rows is None:
         custom_rows = load_custom_elements(service_id, user_id=user_id)
@@ -93,7 +97,7 @@ def build_plan_items(
     disabled_set = set(disabled_tokens or [])
 
     def append_item(token):
-        item = items_by_token.get(source_token(token))
+        item = items_by_token.get(token) or items_by_token.get(source_token(token))
         if not item or token in used:
             return
         output = dict(item, token=token)

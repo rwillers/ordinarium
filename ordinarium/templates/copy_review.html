@@ -46,6 +46,9 @@
 				<input type="hidden" name="service_ids" value="{{ target.id }}">
 				<div><strong>{{ target.display.title }}</strong><small>{{ target.display.display_date }}</small></div>
 				<div>
+					{% if 'order' in fields and ('text:1275:exhortation' in source.order_tokens) != ('text:1275:exhortation' in (target.payload.text_order or '')) %}
+					<p>Switching {{ 'to' if 'text:1275:exhortation' in source.order_tokens else 'from' }} the 1662 Order changes the Communion sequence. The sections omitted by that order and the choices of Law and Creed change with it unless you copy those settings separately.</p>
+					{% endif %}
 					{% for key in ('lesson_overrides','proper_overrides','offertory_sentence_id') if key in fields %}
 					<div>{{ copy_fields[key] }} — {% if source[key] == target.payload[key] %}unchanged{% elif source[key] %}use source selection{% else %}reset to default{% endif %}</div>
 					{% endfor %}

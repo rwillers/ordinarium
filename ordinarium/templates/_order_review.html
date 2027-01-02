@@ -1,0 +1,32 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='styles/order-review.css') }}">
+<dialog id="order-review" aria-labelledby="order-review-title">
+	<div class="order-heading">
+		<h3 id="order-review-title" tabindex="-1" autofocus></h3>
+		<p data-order-source>Book of Common Prayer (2019), pp. 142–143</p>
+	</div>
+	<div class="order-scroll" tabindex="0" role="region" aria-label="Order preview">
+		<p data-order-status role="status"></p>
+		<div data-order-error role="alert"></div>
+		<div data-order-content hidden>
+			<fieldset>
+				<legend>After the second Lord’s Prayer</legend>
+				<label><input type="radio" name="ending" value="standard"> Post Communion Prayer</label>
+				<label><input type="radio" name="ending" value="remainder"> Remainder of the Prayer of Consecration</label>
+			</fieldset>
+			<ul data-order-notes></ul>
+			<h4>Proposed order</h4>
+			<ol data-order-included></ol>
+			<section>
+				<h4>Left out of this order</h4>
+				<ul data-order-omitted></ul>
+			</section>
+		</div>
+	</div>
+	<div class="order-actions">
+		<span>You can undo this change.</span>
+		<button class="plan-submit" type="button" data-order-cancel>Cancel</button>
+		<button class="plan-submit primary-action" type="button" data-order-apply>Apply order</button>
+		<button class="plan-submit primary-action" type="button" data-order-reload hidden>Reload plan</button>
+	</div>
+</dialog>
+<script src="{{ url_for('static', filename='scripts/order-review.js') }}"></script>
