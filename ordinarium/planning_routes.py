@@ -18,6 +18,7 @@ from flask import (
 from itsdangerous import URLSafeTimedSerializer, BadSignature
 from requests import RequestException
 
+from .plan_access import plan_owner
 from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
@@ -365,7 +366,7 @@ def register_planning_routes(bp):
     @login_required
     def service_schedule(service_id):
         db = get_database_gateway()
-        owner = g.user["id"]
+        owner = plan_owner(service_id)
         service = load_service_payload(db, service_id, owner)
         if not service:
             return render_error("Service not found.", 404)

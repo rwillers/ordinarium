@@ -1,3 +1,4 @@
+from .plan_access import plan_owner
 from .reading_choices import selections, update_reading, remove_selection, reading_label
 from .planning_time import read_metadata
 from flask import flash, g, jsonify, redirect, render_template_string, request, url_for
@@ -137,7 +138,7 @@ def register_service_share_routes(bp):
 
         if "source" in request.form:
             db = get_database_gateway()
-            service_data = load_service_payload(db, service_id, g.user["id"])
+            service_data = load_service_payload(db, service_id, plan_owner(service_id))
             if not service_data:
                 return jsonify(ok=False, error="Service not found."), 404
             try:
@@ -175,7 +176,7 @@ def register_service_share_routes(bp):
             return redirect(url_for("main.service", service_id=service_id))
 
         db = get_database_gateway()
-        service_data = load_service_payload(db, service_id, g.user["id"])
+        service_data = load_service_payload(db, service_id, plan_owner(service_id))
         if not service_data:
             if wants_json:
                 return jsonify({"ok": False, "error": "Service not found."}), 404
@@ -256,7 +257,7 @@ def register_service_share_routes(bp):
                 return redirect(url_for("main.service", service_id=service_id))
 
         db = get_database_gateway()
-        service_data = load_service_payload(db, service_id, g.user["id"])
+        service_data = load_service_payload(db, service_id, plan_owner(service_id))
         if not service_data:
             if wants_json:
                 return jsonify({"ok": False, "error": "Service not found."}), 404
@@ -320,7 +321,7 @@ def register_service_share_routes(bp):
             return redirect(url_for("main.service", service_id=service_id))
 
         db = get_database_gateway()
-        service_data = load_service_payload(db, service_id, g.user["id"])
+        service_data = load_service_payload(db, service_id, plan_owner(service_id))
         if not service_data:
             if wants_json:
                 return jsonify({"ok": False, "error": "Service not found."}), 404
@@ -371,7 +372,7 @@ def register_service_share_routes(bp):
             return render_error("Invalid option key.", 400)
 
         db = get_database_gateway()
-        service_data = load_service_payload(db, service_id, g.user["id"])
+        service_data = load_service_payload(db, service_id, plan_owner(service_id))
         if not service_data:
             if wants_json:
                 return jsonify({"ok": False, "error": "Service not found."}), 404
@@ -411,7 +412,7 @@ def register_service_share_routes(bp):
             return jsonify({"ok": False, "error": "Invalid options payload."}), 400
 
         db = get_database_gateway()
-        service_data = load_service_payload(db, service_id, g.user["id"])
+        service_data = load_service_payload(db, service_id, plan_owner(service_id))
         if not service_data:
             return jsonify({"ok": False, "error": "Service not found."}), 404
         merged_values, error_message = _apply_option_patch(
@@ -444,10 +445,10 @@ def register_service_share_routes(bp):
             return jsonify({"ok": False, "error": "Invalid row token."}), 400
 
         db = get_database_gateway()
-        service_data = load_service_payload(db, service_id, g.user["id"])
+        service_data = load_service_payload(db, service_id, plan_owner(service_id))
         if not service_data:
             return jsonify({"ok": False, "error": "Service not found."}), 404
-        overrides_by_text_id = load_user_text_overrides(g.user["id"])
+        overrides_by_text_id = load_user_text_overrides(plan_owner(service_id))
 
         merged_values, error_message = _apply_option_patch(
             service_data.get("rite"),
@@ -568,7 +569,7 @@ def register_service_share_routes(bp):
             service_data.get("rite"),
             order_tokens,
             disabled_tokens,
-            user_id=g.user["id"],
+            user_id=plan_owner(service_id),
             overrides_by_text_id=overrides_by_text_id,
         )
         enabled_items = [item for item in plan_items if not item.get("disabled")]
@@ -616,9 +617,9 @@ def register_service_share_routes(bp):
                 ),
                 "service_option_values": preview_data.get("service_option_values")
                 or {},
-                "owner_user_id": g.user["id"],
+                "owner_user_id": plan_owner(service_id),
             },
-            user_id=g.user["id"],
+            user_id=plan_owner(service_id),
             reading_destination="preview",
             overrides_by_text_id=overrides_by_text_id,
         )

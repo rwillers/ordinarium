@@ -43,7 +43,7 @@ def expiration(form, zone):
     return instant.strftime("%Y-%m-%d %H:%M:%S")
 
 
-def apply_change(db, service_id, owner, link, form, zone):
+def apply_change(db, service_id, owner, link, form, zone, team=None):
     action = form.get("action")
     if action not in {"update", "rotate", "revoke", "duplicate"}:
         abort(400)
@@ -74,6 +74,11 @@ def apply_change(db, service_id, owner, link, form, zone):
     where = """where id=? and service_id=? and generation=? and revoked_at is null
          and exists(select 1 from services where id=? and user_id=?)"""
     condition = (key, service_id, link["generation"], service_id, owner)
+    if team:
+        from .team_approval import _authority, _guard
+
+        where += " and " + _authority("publish")
+        condition += _guard(team)
     if action == "duplicate":
         if link["expired"]:
             raise ValueError("Change the expiry before making another link.")
@@ -132,16 +137,56 @@ def apply_change(db, service_id, owner, link, form, zone):
                 (*params, *condition),
             )
         )
+    if team and action == "duplicate":
+        statements.append(
+            SQL(
+                """insert into service_publications(edition_id,link_id,published_by)
+            select edition_id,id,? from service_links where id=?""",
+                (g.user["id"], key),
+            )
+        )
     if not db.batch(statements)[-1].metadata.changes:
         return None
     return key
+
+
+def _manager(service_id):
+    db = get_database_gateway()
+    if db.fetch_one(
+        "select 1 from services where id=? and user_id=?", (service_id, g.user["id"])
+    ):
+        return g.user["id"], None
+    from .team_services import team_service
+
+    team, service = team_service(service_id)
+    if not team["can_publish"]:
+        abort(404)
+    return service["user_id"], team
+
+
+def _links(service_id, owner, team):
+    links = links_for(service_id, owner)
+    if not team:
+        return links
+    approved = get_database_gateway().fetch_all(
+        """select l.id,l.advancing_audience from service_links l
+        join service_approvals a on a.edition_id=l.edition_id and a.service_id=l.service_id
+        where l.service_id=? and a.approved_at is not null""",
+        (service_id,),
+    )
+    allowed = {row["id"]: row["advancing_audience"] for row in approved}
+    return [
+        dict(row, continuing=allowed[row["id"]])
+        for row in links
+        if row["id"] in allowed
+    ]
 
 
 def register_links(bp):
     @bp.route("/service/<int:service_id>/links", methods=["GET", "POST"])
     @login_required
     def manage_links(service_id):
-        owner = g.user["id"]
+        owner, team = _manager(service_id)
         db = get_database_gateway()
         saved = db.fetch_one(
             "select planning_metadata,title,service_date from services where id=? and user_id=?",
@@ -150,7 +195,7 @@ def register_links(bp):
         if not saved:
             abort(404)
         zone = read_metadata(saved["planning_metadata"]).get("zone") or "UTC"
-        rows = links_for(service_id, owner)
+        rows = _links(service_id, owner, team)
         error = None
         status = 200
         if request.method == "POST":
@@ -168,7 +213,7 @@ def register_links(bp):
             key = None
             if link and form.get("zone") == zone:
                 try:
-                    key = apply_change(db, service_id, owner, link, form, zone)
+                    key = apply_change(db, service_id, owner, link, form, zone, team)
                 except ValueError as exc:
                     error = str(exc)
                     status = 400
@@ -211,6 +256,7 @@ def register_links(bp):
                 "manage_links.html",
                 service_id=service_id,
                 links=rows,
+                team=team,
                 audiences=AUDIENCES,
                 zone=zone,
                 service=saved,
@@ -224,10 +270,12 @@ def register_links(bp):
     def share_qr(service_id, key):
         import segno
 
+        owner, team = _manager(service_id)
+
         item = next(
             (
                 row
-                for row in links_for(service_id, g.user["id"])
+                for row in _links(service_id, owner, team)
                 if row["id"] == key and not row["expired"]
             ),
             None,

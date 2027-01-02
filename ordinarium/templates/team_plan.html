@@ -1,0 +1,36 @@
+{% extends 'team_page.html' %}
+{% block location %}{% if team.can_edit %}<a href="{{ url_for('main.service',service_id=service.id) }}">Plan</a> → {% endif %}Team{% endblock %}
+{% block team_content %}
+<h1>{{ service.title or service.rite }}</h1>
+<p>{{ day }}</p>
+<nav class="home-links"><a href="{{ url_for('main.service_view',service_id=service.id) }}">View liturgy</a>
+{% if team.can_edit %}<a href="{{ url_for('main.review_service',service_id=service.id) }}">Review service</a>{% endif %}</nav>
+{% include '_team_approval.html' %}
+{% include '_team_ministry.html' %}
+{% include '_team_participants.html' %}
+{% set pieces = music_items(service.id) if team.can_edit else [] %}
+{% include '_team_music.html' %}
+{% if team.can_edit and library|selectattr('kind','equalto','wording')|list %}
+<details>
+<summary>Use parish wording</summary>
+{% for row in library if row.kind=='wording' %}
+<form method="post" action="{{ url_for('main.team_wording',service_id=service.id,item_id=row.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="revision" value="{{ service.revision }}">
+<h3>{{ row.name }}</h3>
+<p class="copy-text">{{ row.data.replacement_text }}</p>
+<button class="plan-submit">Use this wording</button></form>
+{% endfor %}
+</details>
+{% endif %}
+{% set discussion = discussion_context(team,service,sections) %}
+{% include '_team_discussion.html' %}
+<h2>Order of service</h2>
+{% for section in sections %}
+<article><div>
+{% for piece in pieces if piece.occurrence_key==section.key and piece.placement=='before' %}<small class="music-position">Before · {{ piece.title }}</small>{% endfor %}
+<strong>{{ section.title }}</strong>{% if section.disabled %} · Omitted{% endif %}
+{% for piece in pieces if piece.occurrence_key==section.key and piece.placement=='after' %}<small class="music-position">After · {{ piece.title }}</small>{% endfor %}
+</div>{% include '_section_discussion.html' %}</article>
+{% endfor %}
+{% endblock %}

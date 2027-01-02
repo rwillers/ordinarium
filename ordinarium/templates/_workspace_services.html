@@ -1,1 +1,30 @@
-<p>No parish services yet. Your personal services stay in <a href="{{ url_for('main.services') }}">Personal</a>.</p>
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/team-plan.css') }}">
+{% set library=parish_library(team.id) %}
+<div class="parish-plans">
+{% if team.can_edit %}
+<nav class="home-links" aria-label="Plan together">
+<a class="button primary-action" href="{{ url_for('main.team_new',parish_id=team.id) }}">New service</a>
+<a href="{{ url_for('main.team_copy',parish_id=team.id) }}">Copy from Personal</a>
+</nav>
+{% endif %}
+{% for plan in workspace_plans(team) %}
+<article>
+<h3><a href="{{ url_for('main.service' if team.can_edit else 'main.service_view',service_id=plan.id) }}">{{ plan.title or plan.rite }}</a></h3>
+<p>{{ plan.day }}{% if plan.title %} · {{ plan.rite }}{% endif %}</p>
+<nav class="home-links"><a href="{{ url_for('main.team_plan',service_id=plan.id) }}">Team</a><a href="{{ url_for('main.service_view',service_id=plan.id) }}">View liturgy</a></nav>
+</article>
+{% else %}<p>No services planned for {{ team.name }} yet.</p>{% endfor %}
+<section id="library">
+<h2>Parish library</h2>
+{% for row in library %}
+<details><summary>{{ row.name }} · {{ {'template':'Service template','element':'Reusable element','wording':'House wording'}[row.kind] }}</summary>
+{% if row.kind=='template' %}<p>{{ row.data.service.rite }}</p>
+{% for item in row.data.custom_rows %}<strong>{{ item.title }}</strong><p class="copy-text">{{ item.text }}</p>{% endfor %}
+{% else %}<p class="copy-text">{{ row.data.text or row.data.replacement_text }}</p>{% endif %}
+{% if team.can_edit %}<form method="post" action="{{ url_for('main.remove_library_item',parish_id=team.id,item_id=row.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button class="plan-submit" onclick="return confirm('Remove this item from the parish library? Existing services will keep their copies.')">Remove from library</button></form>{% endif %}
+</details>
+{% else %}<p>Shared templates, reusable elements and house wording will appear here.</p>{% endfor %}
+</section>
+</div>

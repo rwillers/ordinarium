@@ -1,0 +1,22 @@
+.conversation,.conversation :is(form,summary,textarea,select,p,label,button),a[data-discuss] {
+  font:1rem/1.5 var(--header-font-family);overflow-wrap:anywhere
+}
+.conversation summary,a[data-discuss],.conversation a,.thread-notice {color:var(--wine);cursor:pointer;text-underline-offset:.18em}
+.conversation summary,.thread-notice {padding:.7rem 0}
+.thread-notice {background:none;border:0;text-align:start;text-decoration:underline}
+.conversation article,.conversation form {padding:.7rem 0;border-top:1px solid var(--rule)}
+.conversation label {display:block;margin:.6rem 0}
+.conversation :is(textarea,select) {display:block;width:100%;box-sizing:border-box;padding:.5rem;background:var(--field);color:var(--ink);border:1px solid #978c81;border-radius:.35rem;margin-top:.25rem}
+.conversation :is(select,button),a[data-discuss] {min-height:44px}
+.thread-tools {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.conversation .thread-message {white-space:pre-wrap;margin:.5rem 0}
+#thread-panel {width:min(32rem,100% - 1rem);max-width:none;max-height:90dvh;box-sizing:border-box;border:1px solid var(--rule);border-radius:.7rem;color:var(--ink);background:var(--field);padding:0 1rem 1rem}
+#thread-panel::backdrop {background:#19141780}
+#thread-panel>.thread-tools {position:sticky;top:0;background:var(--field);padding:.6rem 0;border-bottom:1px solid var(--rule);z-index:1}
+#thread-panel h2 {margin:1rem 0;scroll-margin-top:5rem}
+#thread-panel [role=alert]:empty {display:none}
+body:has(#thread-panel[open]) {overflow:hidden}
+@media print {.conversation,a[data-discuss],#thread-panel {display:none!important}}
+.parish-plans article:has([data-discuss]) {display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+.parish-plans article [data-discuss] {flex-shrink:0;max-width:45%;padding-block:.55rem;margin-block:-.55rem}
+@media print {.conversation {display:none!important}}

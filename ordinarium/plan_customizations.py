@@ -30,6 +30,13 @@ def load_custom_templates(user_id):
     if not user_id:
         return []
     db = get_database_gateway()
+    if user_id < 0:
+        return db.fetch_all(
+            """select l.id,l.name as title,json_extract(l.content,'$.text') as text
+            from workspace_library l join workspace_resources w on w.parish_id=l.parish_id
+            where w.resource_id=? and l.kind='element' order by l.name""",
+            (user_id,),
+        )
     rows = db.fetch_all(
         "select id, title, text, created_at, updated_at from service_custom_templates where user_id=? order by updated_at desc, id desc",
         (user_id,),

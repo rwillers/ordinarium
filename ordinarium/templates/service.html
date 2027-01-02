@@ -4,6 +4,12 @@
 
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/rubric-guide.css') }}">
+{% if g.plan_team %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/team-plan.css') }}">
+<nav class="team-breadcrumb" aria-label="Breadcrumb">
+<a href="{{ url_for('main.workspace',parish_id=g.plan_team.id) }}">{{ g.plan_team.name }}</a> → Plan
+<a href="{{ url_for('main.team_plan',service_id=service_id) }}">Team</a></nav>
+{% endif %}
 {% if request.args.get('return_review') %}
 <p class="home-links"><a class="button" href="{{ url_for('main.review_service',service_id=service_id,destination=request.args.get('return_review'),focus=request.args.get('review_key')) }}">Return to review</a></p>
 <script defer src="{{ url_for('static',filename='scripts/review-return.js') }}"></script>
@@ -45,15 +51,15 @@
                         {% endfor %}
                         <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.review_service', service_id=service_id) }}">Review service</a>
                         <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.service_schedule', service_id=service_id) }}">Schedule and export preferences</a>
-						<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.publish_service', service_id=service_id) }}">Share and publish</a>
+						{% if not g.plan_team %}<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.publish_service', service_id=service_id) }}">Share and publish</a>
 						<a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.compare_services', service_id=service_id) }}">Compare with template</a>
 						<button class="dropdown-menu-item" role="menuitem" type="button" data-service-copy-open{% if not copy_target_services %} disabled title="No eligible future services."{% endif %}>Copy elements to...</button>
-						{% if pco_connected %}
+						{% endif %}{% if pco_connected %}
 						<button class="dropdown-menu-item" role="menuitem" type="button" id="pco-action">Planning Center</button>
 						{% endif %}
-						<a class="dropdown-menu-item service-header-actions-item-mobile-only" role="menuitem" href="{{ url_for('main.services') }}">Back to services</a>
+						<a class="dropdown-menu-item service-header-actions-item-mobile-only" role="menuitem" href="{{ url_for('main.workspace',parish_id=g.plan_team.id) if g.plan_team else url_for('main.services') }}">Back to services</a>
 					{% endcall %}
-					<a class="button service-header-back-desktop" href="{{ url_for('main.services') }}">Back to services</a>
+					<a class="button service-header-back-desktop" href="{{ url_for('main.workspace',parish_id=g.plan_team.id) if g.plan_team else url_for('main.services') }}">Back to services</a>
 				</div>
 			</div>
 		</div>

@@ -1,0 +1,30 @@
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/team-discussion.css') }}">
+<script defer src="{{ url_for('static',filename='scripts/team-discussion.js') }}"></script>
+<section id="team-discussion" class="conversation">
+{% set viewers=discussion.people|selectattr('role','eq','viewer')|list %}
+{% if viewers %}
+<details><summary>Invite reviewers</summary>
+<p>Reviewers can reply to open discussions on this service. They’ll see a request in Services.</p>
+{% for person in viewers %}
+<form class="thread-tools" method="post" action="{{ url_for('main.team_reviewer',service_id=service.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="member" value="{{ person.id }}">
+<span>{{ person.name }}</span>
+<button class="plan-submit" name="action" value="{{ 'remove' if person.reviewer else 'invite' }}">{{ 'Remove reviewer' if person.reviewer else 'Request review' }}</button>
+</form>{% endfor %}</details>
+{% endif %}
+{% if discussion.removed %}
+<details><summary>Discussions on removed sections</summary>
+{% for old in discussion.removed %}<p><a data-discuss="{{ old.occurrence }}" href="{{ url_for('main.team_thread',service_id=service.id,section=old.occurrence) }}">{{ old.title }} · {{ publication_time(old.created_at,team.zone) }}</a></p>{% endfor %}
+</details>
+{% endif %}
+{% if discussion.history %}
+<details><summary>Recent changes</summary>
+{% for change in discussion.history %}<p>{{ change.label }} · {{ team_person(change) }}<br><small>{{ publication_time(change.created_at,team.zone) }}</small></p>{% endfor %}
+</details>
+{% endif %}
+</section>
+<dialog id="thread-panel" class="conversation" aria-labelledby="thread-title">
+<div class="thread-tools"><strong>Discussion</strong><button type="button" class="plan-submit" data-close>Close</button></div>
+<div data-comments></div><p role="alert" tabindex="-1"></p>
+</dialog>

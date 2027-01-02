@@ -3,8 +3,18 @@
 import json
 from datetime import datetime, timedelta, timezone
 
-from flask import flash, g, jsonify, redirect, render_template, request, url_for
+from flask import (
+    flash,
+    g,
+    has_request_context,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
+from .plan_access import plan_owner, editor_batch
 from .auth_session import login_required
 from .plan_context import build_plan_context
 from .planning_time import read_metadata
@@ -31,11 +41,30 @@ FIELDS = (
 CUSTOM = ("id", "title", "text", "created_at", "stable_token")
 
 
+MUSIC = (
+    "id",
+    "occurrence_key",
+    "placement",
+    "title",
+    "number",
+    "tune",
+    "credit",
+    "bulletin",
+    "musician",
+    "created_at",
+)
+
+
 def _pairs(columns):
     return ", ".join(f"'{key}', {key}" for key in columns)
 
 
 SNAPSHOT = f"""json_object({_pairs(FIELDS)},
+    'music', (select json_group_array(json_object({_pairs(MUSIC)}))
+        from service_music where service_id=s.id and s.user_id<0),
+    'wording', (select json_group_array(json_object(
+        'text_id',text_id,'replacement_text',replacement_text,'base_text_hash',base_text_hash))
+        from user_text_overrides where user_id=s.user_id and s.user_id<0),
     'custom', (select json_group_array(json_object({_pairs(CUSTOM)}))
                from service_custom_elements where service_id=s.id and user_id=s.user_id))"""
 INSERT = "insert into service_history(user_id,service_id,kind,label,snapshot) "
@@ -48,11 +77,12 @@ class ServiceConflict(Exception):
 def checkpoint(owner, service_id, revision, label, kind="undo", clear_redo=True):
     # A stale revision makes the scalar subquery NULL. The NOT NULL constraint
     # rolls back the whole batch, including any pending custom-element edits.
+    actor = g.user["id"] if has_request_context() and g.get("user") else None
     statements = [
         SQL(
-            INSERT
-            + f"values (?,?,?,?, (select {SNAPSHOT} from services s where id=? and user_id=? and revision=?))",
-            (owner, service_id, kind, label, service_id, owner, revision),
+            f"""insert into service_history(user_id,service_id,kind,label,actor_id,snapshot)
+            values (?,?,?,?,?, (select {SNAPSHOT} from services s where id=? and user_id=? and revision=?))""",
+            (owner, service_id, kind, label, actor, service_id, owner, revision),
         )
     ]
     if clear_redo:
@@ -67,7 +97,7 @@ def checkpoint(owner, service_id, revision, label, kind="undo", clear_redo=True)
 
 def run_guarded(db, statements, revisions, owner):
     try:
-        db.batch(statements)
+        editor_batch(db, statements, owner)
     except Exception as error:
         for service_id, expected in revisions.items():
             row = db.fetch_one(
@@ -83,7 +113,7 @@ def save_edit(db, service_id, payload, update, extra=()):
     owner = payload["user_id"]
     revision = payload["revision"]
     supplied = request.headers.get("X-Service-Revision")
-    if supplied is not None and supplied != str(revision):
+    if (owner < 0 or supplied is not None) and supplied != str(revision):
         raise ServiceConflict
     statements = checkpoint(owner, service_id, revision, "Before edit")
     run_guarded(db, [*statements, *extra, update], {service_id: revision}, owner)
@@ -212,7 +242,7 @@ def register_history_routes(bp):
     @login_required
     def service_history(service_id):
         db = get_database_gateway()
-        owner = g.user["id"]
+        owner = plan_owner(service_id)
         revision = request.form.get("revision", type=int)
         current = db.fetch_one(
             "select revision from services where user_id=? and id=?",
@@ -267,6 +297,46 @@ def register_history_routes(bp):
                     ),
                 ]
             )
+            if owner < 0 and "music" in snapshot:
+                # Preserve private cues on retained pieces. Deleted assignments
+                # and private cues are intentionally never restored from history.
+                originals = " from service_history h,json_each(h.snapshot,'$.music') j where h.user_id=? and h.service_id=? and h.id=?"
+                params = (owner, service_id, row["id"])
+                fields = ", ".join(
+                    f"json_extract(j.value,'$.{name}')" for name in MUSIC
+                )
+                updates = ", ".join(f"{name}=excluded.{name}" for name in MUSIC[1:])
+                statements.extend(
+                    [
+                        SQL(
+                            "delete from service_music where service_id=? and id not in (select json_extract(j.value,'$.id')"
+                            + originals
+                            + ")",
+                            (service_id, *params),
+                        ),
+                        SQL(
+                            f"insert into service_music(service_id,{','.join(MUSIC)}) select h.service_id,{fields}"
+                            + originals
+                            + f" on conflict(id) do update set {updates} where service_music.service_id=excluded.service_id",
+                            params,
+                        ),
+                    ]
+                )
+            if owner < 0 and "wording" in snapshot:
+                statements.extend(
+                    [
+                        SQL(
+                            "delete from user_text_overrides where user_id=?", (owner,)
+                        ),
+                        SQL(
+                            """insert into user_text_overrides(user_id,text_id,replacement_text,base_text_hash)
+                        select ?,json_extract(j.value,'$.text_id'),json_extract(j.value,'$.replacement_text'),
+                        json_extract(j.value,'$.base_text_hash') from service_history h,json_each(h.snapshot,'$.wording') j
+                        where h.user_id=? and h.service_id=? and h.id=?""",
+                            (owner, owner, service_id, row["id"]),
+                        ),
+                    ]
+                )
             if action != "restore":
                 statements.append(
                     SQL(

@@ -1,0 +1,33 @@
+{% if team.can_coordinate %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/ministry.css') }}">
+<details class="ministry-panel" id="ministry">
+<summary>Ministry views and assignments</summary>
+<p>Open a view to add private instructions for people who have accepted.</p>
+<div class="ministry-row">
+{% for key,label in ministries.items() %}
+<a class="button" href="{{ url_for('main.ministry_view',service_id=service.id,ministry=key) }}">{{ label }} view</a>
+{% endfor %}
+</div>
+{% for item in ministry_assignments(service.id) %}
+<div class="ministry-row">
+<div>{{ item.position }} · {{ item.name or 'Vacant' }} <small>{{ item.status|capitalize }}</small></div>
+<details><summary>Remove</summary>
+<form method="post" action="{{ url_for('main.manage_ministry',service_id=service.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="assignment" value="{{ item.id }}">
+<p>This also removes any private instructions for this assignment.</p>
+<button class="plan-submit" name="action" value="remove">Remove assignment</button></form></details>
+</div>
+{% endfor %}
+<form method="post" action="{{ url_for('main.manage_ministry',service_id=service.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="ministry-fields">
+<label>Ministry view<select name="ministry">{% for key,label in ministries.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Role (optional)<input name="position" maxlength="80" placeholder="First lesson"></label>
+<label>Participant’s account email<input name="email" type="email" required maxlength="254"></label>
+</div>
+<p>They’ll see an invitation in Services. Accepting gives access only to this view, with no editing rights.</p>
+<button class="plan-submit" name="action" value="invite">Invite participant</button>
+</form>
+</details>
+{% endif %}

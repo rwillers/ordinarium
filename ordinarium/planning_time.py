@@ -91,7 +91,7 @@ def register_schedule_context(bp):
         ):
             row = get_database_gateway().fetch_one(
                 "select planning_metadata from services where id=? and user_id=?",
-                (service_id, g.user["id"]),
+                (service_id, g.get("plan_owner", g.user["id"])),
             )
             if row:
                 return {"planning_metadata": read_metadata(row["planning_metadata"])}
