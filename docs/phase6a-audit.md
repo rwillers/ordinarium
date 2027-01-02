@@ -4,13 +4,18 @@ Reviewed [main at b98bc64](https://github.com/rwillers/ordinarium/tree/b98bc6448
 
 ## Source status
 
-The controlling source is the ACNA 2019 Book of Common Prayer, Anglican Standard Text (AST) and Additional Directions. The 1662 Order is a rearrangement of this rite. Importing a historical English prayer book would change the text and the scope. The [tracker](../TODO.md#eucharistic-ordering-from-additional-directions) agrees with all 20 entries in this [secondary transcription of Additional Directions](https://github.com/frpaulas/pb2019/blob/45fb92de3960e64801aee19f2befd6cf33ab58b7/src/lib/data/services/139-144_additional_directions_eucharist.json#L242-L353). The [transcribed AST footnote](https://github.com/frpaulas/pb2019/blob/45fb92de3960e64801aee19f2befd6cf33ab58b7/src/lib/data/services/105-122_anglican_standard.json#L1030) locates distribution immediately after the cup words. The second Lord’s Prayer follows distribution. The remaining consecration text is an alternative post-Communion prayer. Present one choice there. Do not automatically say both endings.
+The project owner supplied the 2019 ACNA Book of Common Prayer as BCP-2019-MASTER-5th-PRINTING-05022022-3.pdf (814 PDF pages, SHA-256 b304782a708be12220aab4cfc406a777ccf5eaf55fd02e39798c53701ebf4538). The source file stays outside the repository. The following references use printed pages followed by PDF pages in parentheses.
 
-The [official site](https://bcp2019.anglicanchurch.net/) was inaccessible from the audit environment (403). No authoritative full source or redistribution terms were located in the checkout or targeted Drive search. The secondary witness identifies passages to verify. It does not establish permission to reuse material. Before shipping the preset, record the official edition, page, URL or file digest, errata, proofreader and permitted uses. Check the footnote and its adjacent note separately, the opening prayer lead-in and ending, Communion invitations, Exhortation and post-Communion alternatives. Confirm permission and attribution for web, modifications, print, Word, offline and presentation separately. No conclusion that permission is denied.
+- Additional Directions pp. 142–143 (152–153) agree with all 20 entries in the [tracker](../TODO.md#eucharistic-ordering-from-additional-directions). This is a rearrangement of the Anglican Standard Text, not a separate historic edition.
+- Page 116 (126) uses two distinct marks. The dagger comments on a paragraph absent from the historical book. Retain that paragraph. The double dagger after the cup words marks distribution. The Lord’s Prayer follows distribution. The remaining consecration text is an alternative post-Communion prayer. Offer one ending at a time.
+- Pages 118–120 (128–130) distinguish the ordinary introduction, optional invitation, distribution and thanksgiving. Additional Directions do not specify a separate opening introduction. Confirm the editorial treatment of the lead-in before enabling the preset.
+- Page 112 (122) makes the Exhortation optional. Page 140 (150) identifies Advent I, Lent I and Trinity Sunday as traditional occasions. The 1662 list includes the Exhortation without brackets. Recommend including it in the preset with an explicit omission option, without imposing a new rule on the other orders. The full text is on pp. 147–148 (157–158).
+
+The copyright notice (PDF p. 4) credits ACNA for both the book and the New Coverdale Psalter. It encourages churches to incorporate selections in worship materials. It directs other permission requests to Anglican House Publishers, Rights and Permissions, at info@anglicanhousepublishers.org. Confirm the scope of hosted storage, search, editing, parish distribution, offline access and exports before adding a corpus, including any separate Psalter and third-party conditions. No blanket app license is inferred from noncommercial status. Keep the independent Scripture API restrictions in force. Check errata and document an independent liturgical proofread before release.
 
 ## AST mapping
 
-Fresh SQLite schema contains 29 stock rows each for AST and Renewed Ancient Text. IDs below document the current catalog. Future logic should use named roles in a versioned rite definition. Confirm all textual decisions against the official edition.
+Fresh SQLite schema contains 29 stock rows each for AST and Renewed Ancient Text. IDs below document the current catalog. Future logic should use named roles in a versioned rite definition. The mapping is source-checked. Review the resulting service against the book before release.
 
 | Order | Element | Current source and treatment |
 | --- | --- | --- |
@@ -23,7 +28,7 @@ Fresh SQLite schema contains 29 stock rows each for AST and Renewed Ancient Text
 | 7 | Sermon | 1273 |
 | 8 | Offertory | 1279, keep sentence and music |
 | 9 | Prayers of the People | 1275, check trailing Exhortation rubric |
-| 10 | Exhortation | Rubric only in 1275. Verify full source on pp. 147–148 and frequency directions. Avoid a duplicate rubric. |
+| 10 | Exhortation | Rubric only in 1275. See pp. 147–148 and frequency directions above. Avoid a duplicate rubric. |
 | 11 | Confession and Absolution | 1276 |
 | 12 | Comfortable Words | 1277 |
 | 13 | Sursum Corda | 1280, retain preface |
@@ -31,7 +36,7 @@ Fresh SQLite schema contains 29 stock rows each for AST and Renewed Ancient Text
 | 15 | Prayer of Humble Access | 1285, moves before consecration |
 | 16 | Consecration and administration | 1282 through the double dagger after the cup words, then distribution in 1287. Distinguish invitations from distribution. |
 | 17 | Lord’s Prayer | Preserve the existing 1283 identity here. |
-| 18 | Post Communion Prayer | 1288 or the remainder of 1282, pending source confirmation. Apply memorial wording options to the correct segment. |
+| 18 | Post Communion Prayer | 1288 or the remainder of 1282, as directed on p. 116. Apply memorial wording options to the correct segment. |
 | 19 | Gloria | 1267, retain seasonal review |
 | 20 | Blessing | 1289 |
 
@@ -45,8 +50,12 @@ Preview the seven stock rows outside the list individually. These are Acclamatio
 
 ## Verification and later sources
 
-35 existing tests passed across service comparison, Planning Center sync, document editions, planning defaults and text override rendering. Isolated probes exposed repeated-row loss, same-title comparison loss and the duplicate publication guard. These observations describe the starting point. No new functionality was tested or deployed.
+35 existing tests passed across service comparison, Planning Center sync, document editions, planning defaults and text override rendering. Isolated probes exposed repeated-row loss, same-title comparison loss and the duplicate publication guard. These observations describe the starting point. The implementation checks below are separate from this baseline.
 
 For each PR, require independent code and usability review, keyboard and responsive checks at 320, 390, 768 and 1280 pixels, local SQLite and gateway tests. Include personal and parish templates, named versions, change of order during review, exports, role-specific copies, links, offline navigation, approval after editing and simulated Planning Center retries. Use synthetic Scripture only. Require a separate liturgical comparison for the preset.
 
 For 6B, verify Office texts, canticles, calendar exceptions, lectionary tables and cycle rules, and New Coverdale Psalter rights independently. Keep references where rights are unresolved. For 6C and 6D, source the proper rites with their directions, including combined baptism and confirmation, before defining composition rules. For 6E compare text import, native document support, presentation interchange and live control on real operator workflows, platform/version support, formatting, offline reliability, privacy and maintenance. Do not select an approach until that evaluation.
+
+## 6A.1 verification
+
+Use a synthetic AST plan containing both prayer placements. No public preset is enabled. [Plan on a phone](screenshots/ord6-placements.png) shows the two independently selectable rows. Check that disabling the opening survives a reload, copying to a parish, undo and redo without moving music or private data. Existing numeric IDs remain readable. The existing order, disabled and snapshot JSON fields hold explicit placement keys, so no new schema or database reset is required. Older application versions ignore new keys. Keep the preset unavailable until all readers and writers support them.
