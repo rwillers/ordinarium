@@ -28,6 +28,10 @@ PRAYERS = {
     "post_communion",
 }
 MUSIC = {
+    "invitatory",
+    "canticle_1",
+    "canticle_2",
+    "nunc_dimittis",
     "kyrie",
     "trisagion",
     "gloria",

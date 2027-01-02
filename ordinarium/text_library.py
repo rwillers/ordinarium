@@ -75,6 +75,8 @@ def _choices(owner, source, overrides):
     saved, data = load_service_for_text(source["id"], owner)
     if not saved:
         return
+    from .offices import OFFICES
+
     parts = {}
     rows = build_rendered_ordinaries(
         source["id"],
@@ -83,6 +85,7 @@ def _choices(owner, source, overrides):
         user_id=owner,
         link_lesson_references=False,
         reading_destination="search",
+        document_details=saved["rite"] in OFFICES,
         overrides_by_text_id=overrides,
         stable_choices=True,
         selected_fragments=parts,
@@ -94,7 +97,12 @@ def _choices(owner, source, overrides):
             continue
         kind, value = "custom" if row["type"] == "custom" else "prayer", None
         if kind != "custom":
-            if title in LESSONS:
+            if reading := row.get("document_reading"):
+                kind, value = "reading", reading["reference"]
+                if reading["key"] == "psalm" and not value.lower().startswith("ps"):
+                    value = "Psalm " + value
+                text = value
+            elif title in LESSONS:
                 kind, value = "reading", parts.get(LESSONS[title])
             elif row["title"] in PROPERS:
                 kind = PROPERS[row["title"]]

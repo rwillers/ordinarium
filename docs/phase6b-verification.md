@@ -27,3 +27,11 @@ The 2019 BCP, fifth printing, pp. 11–31, 41–56 and 79–88 supplies the rite
 
 - Run `pytest tests/test_office*.py tests/test_placements.py tests/test_review_exceptions.py tests/test_recurrence.py` and `pytest tests/browser_offices.py` with Chromium. Review [desktop planning](screenshots/office-plan.png) and [mobile settings](screenshots/office-settings-mobile.png).
 - Verify same-day Offices, two-year split and restored positions, lay and ordained leadership, sermon positions, Easter week invitatory, Lent, source references, audience permissions, date changes, undo, publication and offline editions. Keep live Scripture previews out of automation.
+
+## 6B.4 · Compline and combined verification
+
+Compline uses the short readings and psalms of pp. 57–65. The default is Psalms 4, 31:1–6, 91 and 134 with Jeremiah 14:9. Choose Other to specify a different reference. Selecting an appointed reading again removes the custom replacement. The Gloria Patri follows the psalms. Blank collect selections follow the Saturday rotation. A bishop or priest may pronounce absolution as directed on p. 65. No additional formula has been supplied.
+
+- Run `pytest tests/test_compline_text.py tests/test_daily_office_outputs.py tests/test_office*.py`. Check print and document output, service review, offline editions, references in search and Planning Center payloads and frozen service isolation.
+- Run `pytest tests/browser_compline.py tests/browser_offices.py tests/browser_date_review.py` with Playwright and Chromium. Verify grouped creation, settings, custom ranges, switching back to an appointed reading, multiple collects, save and reload, and Celebrate navigation. Compare [desktop](screenshots/compline-desktop.png) and [mobile](screenshots/compline-mobile.png).
+- Test the three Offices alongside both Eucharistic rites. No live ESV text or external Planning Center calls are needed. The Daily Office lectionary includes whole chapters and open-ended citations outside the existing conservative ESV preview rules. Those always remain references.

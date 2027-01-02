@@ -62,10 +62,13 @@ def _option_issues(rite, options, tokens):
 
 
 def _omission_labels(service, disabled):
-    from .office_plan import ROLES, TITLES
+    from .office_plan import ROLES, role_title
 
     if service.get("rite") in ROLES:
-        return {token: TITLES[role] for token, role in ROLES[service["rite"]].items()}
+        return {
+            token: role_title(service["rite"], role)
+            for token, role in ROLES[service["rite"]].items()
+        }
     if not has_app_context() or not disabled:
         return {}
     labels = {}

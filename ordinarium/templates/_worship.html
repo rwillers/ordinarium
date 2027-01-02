@@ -54,7 +54,7 @@
 		</select>
 	</label>
 	<label><input type="checkbox" name="rubrics" checked> Show rubrics</label>
-	<label><input type="checkbox" name="directions" checked> Show celebrant directions</label>
+	<label><input type="checkbox" name="directions" checked> Show {{ 'officiant' if is_office(rite) else 'celebrant' }} directions</label>
 	<button type="button" data-reset-appearance>Reset appearance</button>
 	<div data-settings-status role="status"></div>
 </dialog>
