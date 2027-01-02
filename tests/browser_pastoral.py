@@ -7,6 +7,7 @@ import pytest
     "slug,title,key,value,person",
     [
         ("burial", "Burial of the Dead", "age", "child", "deceased"),
+        ("marriage", "Holy Matrimony", "rings", "none", "bride"),
     ],
 )
 def test_pastoral(

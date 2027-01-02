@@ -92,6 +92,8 @@ def compose(items, order, options):
                 row["text"] = row["text"].replace(
                     "Deacon or Priest", "Deacon or other Minister appointed"
                 )
+            if slug == "marriage":
+                row["text"] = module(slug).adapt(part, row["text"], options)
             if slug == "vigil":
                 row["text"] = module(slug).adapt(part, row["text"], options)
                 if part == "second_lesson":

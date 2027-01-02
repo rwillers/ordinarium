@@ -96,9 +96,13 @@ def get_service_record(gateway: DatabaseGateway, service_id, user_id=None):
 
 
 def serialize_service_payload(payload):
+    from .pastoral import display_title
+
     return {
         "user_id": payload.get("user_id"),
-        "title": payload.get("title"),
+        "title": display_title(
+            payload.get("service_option_values"), payload.get("title")
+        ),
         "rite": payload.get("rite"),
         "text_order": dump_json_value(payload.get("text_order")),
         "text_disabled": dump_json_value(payload.get("text_disabled")),

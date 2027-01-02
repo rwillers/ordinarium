@@ -2,7 +2,7 @@
 
 import unicodedata
 
-TITLES = {"burial": "Burial of the Dead"}
+TITLES = {"marriage": "Holy Matrimony", "burial": "Burial of the Dead"}
 ROLES = {
     "burial": {"deceased": "Name of the deceased"},
     "marriage": {"groom": "Groom", "bride": "Bride"},
@@ -114,7 +114,13 @@ def render(slug, options, parts):
             key, title, text = part
             for role in roles(slug):
                 marker = "{{ pastoral_" + role + " }}"
-                name = names.get(role, "N.")
+                full = slug == "marriage" and key in {
+                    "banns",
+                    "declaration",
+                    "address",
+                    "address_intention",
+                }
+                name = names.get(role, "N.N." if full else "N.")
                 text = text.replace(marker + ".", name.rstrip(".") + ".").replace(
                     marker, name
                 )
@@ -162,3 +168,35 @@ def check_day(options, day):
         raise ScheduleError(
             "Choose a service without Communion on Good Friday or Holy Saturday."
         )
+
+
+VARIANTS = {
+    "burial": (
+        "special.burial_plan",
+        {
+            "reception": "Reception of the Body",
+            "committal": "The Committal",
+            "delayed": "Delayed Committal",
+        },
+    ),
+    "marriage": (
+        "special.marriage_service",
+        {
+            "banns": "Banns of Marriage",
+            "declaration": "Declaration of Intention",
+            "signing": "Signing of the Declaration of Intention",
+        },
+    ),
+}
+
+
+def display_title(options, title):
+    """Update generated titles when the service changes. Preserve parish titles."""
+    if not isinstance(options, dict):
+        return title
+    slug = options.get("special.rite")
+    if slug in VARIANTS:
+        key, variants = VARIANTS[slug]
+        if not title or title == TITLES[slug] or title in variants.values():
+            return variants.get(options.get(key), TITLES[slug])
+    return title
