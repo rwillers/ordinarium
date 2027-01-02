@@ -1,3 +1,4 @@
+from .triduum import links
 from .special import fields as special_fields
 from .reading_choices import available_choices, extra_readings, selections, LABELS
 from datetime import date
@@ -181,7 +182,7 @@ def build_plan_context(
         appointments = available_choices(
             service_data["service_date"], observance_handle
         )
-    if service_option_values.get("special.rite") == "palm":
+    if service_option_values.get("special.rite") in ("palm", "friday", "saturday"):
         from .passion import appointments as passion_appointments
 
         refs, _ = passion_appointments(
@@ -191,6 +192,9 @@ def build_plan_context(
     chosen = selections(lesson_overrides)
     return {
         "office_groups": office_groups,
+        "triduum_links": links(
+            db, user_id, service_id, service_data["service_date"], service_option_values
+        ),
         "special_fields": list(special_fields(service_option_values)),
         "reading_choices": appointments,
         "reading_labels": LABELS,

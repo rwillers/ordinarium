@@ -32,7 +32,7 @@ def open_plan(page, owner, service_factory, slug, day, title, season):
         season=season,
         service_option_values={"special.rite": slug},
     )
-    page.goto("/service/307")
+    page.goto("/service/307", timeout=20000)
     expect(page.locator(".plan-row[draggable=true]")).to_have_count(0)
     expect(page.locator(".plan-row input[name=ordinaries]:visible")).to_have_count(0)
     expect(page.locator("[data-plan-preset-select]")).to_have_count(0)
@@ -144,3 +144,113 @@ def test_palm_settings(planner, auth_client, service_factory):
     save(page, settings)
     expect(row).to_contain_text("Kate Brooks")
     expect(row).not_to_contain_text("Ann Hall")
+
+
+def test_maundy_settings(planner, auth_client, service_factory):
+    page = planner
+    trigger, settings = open_plan(
+        page,
+        auth_client[1],
+        service_factory,
+        "maundy",
+        "2027-03-25",
+        "Maundy Thursday",
+        "Holy Week",
+    )
+    settings.locator('[name="special.sentences"]').select_option("yes")
+    expect(settings.locator("[data-sentences]")).to_be_visible()
+    capture(page, "maundy-settings")
+    settings.locator('[name="special.washing"]').select_option("no")
+    expect(settings.locator('[name="special.address"]')).to_be_hidden()
+    settings.locator('[name="special.linked"]').select_option("yes")
+    save(page, settings)
+    expect(page.locator("#linked-plans")).to_contain_text("Triduum")
+    trigger.click()
+    expect(settings.locator('[name="special.washing"]')).to_have_value("no")
+
+
+def test_friday_settings(planner, auth_client, service_factory):
+    page = planner
+    for number, slug, day, title in [
+        (305, "maundy", "2027-03-25", "Maundy Thursday"),
+        (306, "saturday", "2027-03-27", "Holy Saturday"),
+    ]:
+        service_factory(
+            auth_client[1],
+            number,
+            rite="Anglican Standard Text",
+            service_date=day,
+            title=title,
+            season="Holy Week",
+            service_option_values={"special.rite": slug, "special.linked": "yes"},
+        )
+    trigger, settings = open_plan(
+        page,
+        auth_client[1],
+        service_factory,
+        "friday",
+        "2027-03-26",
+        "Good Friday",
+        "Holy Week",
+    )
+
+    def field(key):
+        return settings.locator(f'[name="special.{key}"]')
+
+    field("reserved").select_option("yes")
+    field("linked").select_option("yes")
+    capture(page, "friday-settings")
+    field("friday_leader").select_option("deacon")
+    expect(field("reserved")).to_be_hidden()
+    settings.locator("summary").first.click()
+    settings.locator("summary").nth(1).click()
+    field("readers").select_option("parts")
+    field("narrator").fill("Ann Hall")
+    field("crowd").select_option("Choir")
+    settings.locator("summary").nth(1).click()
+    settings.locator("summary").last.click()
+    field("anthem_one").select_option("yes")
+    save(page, settings)
+    expect(page.locator('[data-plan-token="special:friday:passion"]')).to_contain_text(
+        "Ann Hall"
+    )
+    expect(
+        page.locator('[data-plan-token="special:friday:distribution"]')
+    ).to_have_count(0)
+    links = page.locator("#linked-plans a")
+    expect(links).to_have_count(2)
+    expect(links.first).to_contain_text("Thursday, March 25, 2027")
+    capture(page, "triduum-linked")
+    page.get_by_role("button", name="Undo", exact=True).click()
+    expect(links).to_have_count(0)
+    page.get_by_role("button", name="Redo", exact=True).click()
+    expect(links).to_have_count(2)
+    links.last.click()
+    expect(page.locator("#plan-observance-display")).to_contain_text("Holy Saturday")
+
+
+def test_saturday_settings(planner, auth_client, service_factory):
+    page = planner
+    trigger, settings = open_plan(
+        page,
+        auth_client[1],
+        service_factory,
+        "saturday",
+        "2027-03-27",
+        "Holy Saturday",
+        "Holy Week",
+    )
+    settings.locator('[name="special.saturday_psalm"]').select_option("31:1-6")
+    settings.locator('[name="special.homily"]').select_option("yes")
+    capture(page, "saturday-settings")
+    save(page, settings)
+    expect(
+        page.locator("[data-reading-summary]").filter(has_text="Psalm 31:1")
+    ).to_have_count(1)
+    expect(
+        page.locator(
+            '[data-plan-token="special:saturday:reading"] [data-service-option-edit]'
+        )
+    ).to_be_visible()
+    trigger.click()
+    expect(settings.locator('[name="special.homily"]')).to_have_value("yes")

@@ -324,11 +324,9 @@ def register_service_share_routes(bp):
             if wants_json:
                 return jsonify({"ok": False, "error": "Service not found."}), 404
             return render_error("Service not found.", 404)
-        if proper_key == "proper_preface" and service_data["service_option_values"].get(
-            "special.rite"
-        ):
+        if special.fixed_proper(service_data["service_option_values"], proper_key):
             return (
-                jsonify(ok=False, error="The preface is appointed for this liturgy."),
+                jsonify(ok=False, error="This text is appointed for the liturgy."),
                 400,
             )
         if proper_text_id is not None:
@@ -590,13 +588,9 @@ def register_service_share_routes(bp):
 
         if proper_patch:
             proper_key = proper_patch.get("proper_key")
-            if proper_key == "proper_preface" and service_data[
-                "service_option_values"
-            ].get("special.rite"):
+            if special.fixed_proper(service_data["service_option_values"], proper_key):
                 return (
-                    jsonify(
-                        ok=False, error="The preface is appointed for this liturgy."
-                    ),
+                    jsonify(ok=False, error="This text is appointed for the liturgy."),
                     400,
                 )
             mode = proper_patch.get("mode")

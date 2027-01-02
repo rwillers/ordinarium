@@ -597,7 +597,7 @@ def build_rendered_ordinaries(
         "lesson_2": "lesson_2_reference",
         "gospel": "gospel_reference",
     }
-    if special == "palm":
+    if special in ("palm", "friday", "saturday"):
         from .passion import appointments
 
         fixed, cues = appointments(options, saved_service["service_date"])

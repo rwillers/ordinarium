@@ -67,27 +67,36 @@ window.addEventListener('pagehide', () => {
             form.elements.namedItem('special.absolution').closest('label').hidden = authorized
             return
         }
-        if (dialog.dataset.liturgy === 'palm') {
-            const order = current['special.order']
-            const palms = order !== 'eucharist'
-            const eucharist = order !== 'palms'
+        const show = (name, visible) => {
+            const field = form.elements.namedItem('special.' + name)
+            field.closest('label').hidden = field.disabled = !visible
+        }
+        const rite = dialog.dataset.liturgy
+        if (rite === 'maundy') {
+            show('address', current['special.washing'] === 'yes')
+            form.querySelector('[data-sentences]').hidden = current['special.sentences'] !== 'yes'
+            return
+        }
+        if (rite === 'palm' || rite === 'friday') {
+            const passion = current['special.order'] !== 'palms'
             const parts = current['special.readers'] === 'parts'
-            const show = (name, visible) => {
-                const field = form.elements.namedItem('special.' + name)
-                field.closest('label').hidden = field.disabled = !visible
+            if (rite === 'palm') {
+                const palms = current['special.order'] !== 'eucharist'
+                show('palm_leader', !passion)
+                show('procession', palms)
+                show('halt', palms && current['special.procession'] === 'yes')
+                show('creed', current['special.order'] === 'both')
+                show('psalm', passion)
+            } else {
+                show('reserved', current['special.friday_leader'] === 'priest')
             }
-            show('palm_leader', !eucharist)
-            show('procession', palms)
-            show('halt', palms && current['special.procession'] === 'yes')
-            show('creed', order === 'both')
-            show('psalm', eucharist)
-            show('passion', eucharist)
-            show('readers', eucharist)
-            show('reader', eucharist && !parts)
+            show('passion', passion)
+            show('readers', passion)
+            show('reader', passion && !parts)
             for (const name of ['narrator', 'jesus', 'pilate', 'others', 'crowd']) {
-                show(name, eucharist && parts)
+                show(name, passion && parts)
             }
-            form.elements.namedItem('special.readers').closest('details').hidden = !eucharist
+            form.elements.namedItem('special.readers').closest('details').hidden = !passion
             return
         }
         const litany = current['office.mission'] === 'litany'

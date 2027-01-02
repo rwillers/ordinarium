@@ -76,12 +76,15 @@ def liturgy(row, catalogue, observance):
         else {}
     )
     order = options.get("special.order", "both")
-    if slug == "palm":
+    if slug in ("palm", "friday", "saturday"):
         from .passion import appointments
 
-        fixed, _ = appointments(options, payload["service_date"])
+        fixed, _ = appointments(
+            {**options, "special.rite": slug}, payload["service_date"]
+        )
         refs.update(fixed)
         lessons = {key: value for key, value in lessons.items() if key not in fixed}
+    if slug == "palm":
         entry = ("Triumphal Entry Gospel", refs.pop("procession_gospel"), False)
         if order == "palms":
             return [entry]
@@ -89,15 +92,17 @@ def liturgy(row, catalogue, observance):
         (key.replace("_", " ").title(), lessons.get(key) or ref, bool(lessons.get(key)))
         for key, ref in refs.items()
     ]
-    if slug == "palm":
+    if slug in ("palm", "friday"):
         result[-1] = ("Passion Gospel", refs["gospel"], False)
-        if order != "eucharist":
+        if slug == "palm" and order != "eucharist":
             result.insert(0, entry)
     for key, label, kind in (
         ("collect_of_the_day", "Collect", "collect"),
         ("proper_preface", "Preface", "proper_preface"),
         ("acclamation", "Acclamation", "acclamation"),
     ):
+        if slug in ("friday", "saturday") and kind == "proper_preface":
+            continue
         if slug and kind == "acclamation" and order != "eucharist":
             continue
         if (
@@ -105,6 +110,16 @@ def liturgy(row, catalogue, observance):
             and kind == "proper_preface"
             and options.get("special.communion") == "no"
         ):
+            continue
+        if slug in ("friday", "saturday") and kind == "collect":
+            from .special import module
+
+            text = next(
+                part[2]
+                for part in module(slug).sequence(options)
+                if isinstance(part, tuple) and part[0].endswith("_collect")
+            )
+            result.append((label, text.split("\n\n")[-1].replace("**", ""), False))
             continue
         replacement = None if slug and kind == "proper_preface" else propers.get(key)
         if replacement:
@@ -213,7 +228,7 @@ def resolve_rows(db, owner, specs):
         except ValueError as error:
             errors.append(str(error))
         options = resolve_observance_options(day)
-        handle = spec.get("handle")
+        handle = None if requested or special_key(source) else spec.get("handle")
         chosen = (
             next((o for o in options if o.handle == handle), None)
             if handle
@@ -276,6 +291,7 @@ def check_existing(db, owner, batch, rows):
     by_day = {}
     for saved in db.fetch_all(
         """select id,service_date,creation_token,rite,
+        json_extract(service_option_values,'$."special.rite"') as special,
         json_extract(planning_metadata,'$.zone') as zone,
         json_extract(planning_metadata,'$.fold') as fold,
         json_extract(planning_metadata,'$.time') as clock,
@@ -289,6 +305,7 @@ def check_existing(db, owner, batch, rows):
     for row in rows:
         meta = row["meta"]
         slot = dict(
+            special=special_key(row["payload"]),
             rite=row["payload"]["rite"],
             clock=meta["time"],
             zone=meta["zone"],
@@ -300,6 +317,7 @@ def check_existing(db, owner, batch, rows):
             item
             for item in entries
             if (item["rite"] or DEFAULT_RITE) == slot["rite"]
+            and item["special"] == slot["special"]
             and all(
                 item[key] in (None, "")
                 or slot[key] in (None, "")

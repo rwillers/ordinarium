@@ -259,6 +259,7 @@
 		</h3>
 		{% if not liturgy %}{% include "_service_history.html" %}{% endif %}
 	</div>
+	<div id="linked-plans">{% include "_triduum_links.html" %}</div>
 	<div id="plan-season-row" class="plan-meta plan-meta-inline">
 		<p class="plan-meta-copy">
 			Season: <span id="plan-season-display">{{ service.season or 'Auto-detect' }}</span>
@@ -777,6 +778,7 @@
 				lessonAlternateOptions = data.lesson_alternate_options
 				readingChoices = data.reading_choices
 				readingSelections = data.reading_selections
+				document.querySelector('#linked-plans').innerHTML = data.linked_plans
 				document.querySelector('#additional-readings').innerHTML = data.extra_readings
 				refreshReadings()
 				planServiceDate.value = data.service.service_date || ''

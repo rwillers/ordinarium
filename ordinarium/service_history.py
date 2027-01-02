@@ -211,6 +211,7 @@ def history_response(db, owner, service_id, revision):
         },
         ok=True,
         rows=render_template("_service_rows.html", **context),
+        linked_plans=render_template("_triduum_links.html", **context),
         extra_readings=render_template("_extra_readings.html", **context),
         reading_choices=context["reading_choices"],
         reading_selections=context["reading_selections"],

@@ -11,6 +11,9 @@ import pytest
     [
         ("ash", "2027-02-10", "Imposition of ashes"),
         ("palm", "2027-03-21", "The Passion"),
+        ("maundy", "2027-03-25", "Stripping of the Altar"),
+        ("friday", "2027-03-26", "The Solemn Collects"),
+        ("saturday", "2027-03-27", "The Grace"),
     ],
 )
 def test_special_outputs(app, auth_client, service_factory, slug, day, marker):

@@ -11,3 +11,9 @@ Check February 10, 2027. See pp. 543–552. Move the Invitation with its silence
 ## 6C.2 · Palm Sunday
 
 BCP pp. 554–558. Choose March 21, 2027 and verify the entry Gospel is Mark 11:1–11a and the shorter Passion is Mark 15:1–39. Compare [reader assignments](screenshots/palm-readers.png) with the [mobile plan](screenshots/palm-plan-mobile.png). Reader names appear in the service, including shared and printed copies. Check the parts and the standing and kneeling cues in the reader edition. Saved templates omit names. Repeat in Years A and C with the longer Passion and check the procession appears once. Run the special tests above and `pytest tests/test_passion_outputs.py`.
+
+## 6C.3 · The Triduum
+
+BCP pp. 559–580 and 689. Choose March 25–27, 2027. Verify the fixed propers on Maundy Thursday. The calendar offers the displaced Annunciation on Monday after the octave as a planning convention and preserves previously selected observances. Evening scheduling uses 4 p.m. local time as an editorial lower bound. The optional Canadian opening sentences are referenced by page, and the foot-washing anthems by citation.
+
+Use [Link this service](screenshots/triduum-linked.png) in two plans. Verify the link disappears on undo, stays within the workspace and year, and never appears on shared copies. Check [Friday settings](screenshots/friday-settings-mobile.png), the Solemn Collects, reserved Communion only, one Lord’s Prayer and the silent departure. Verify both Saturday collects, psalms and prayers. Run `pytest tests/test_triduum.py tests/test_special*.py tests/browser_special.py` with Chromium.

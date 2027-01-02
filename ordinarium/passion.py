@@ -16,10 +16,31 @@ NAMES = ("reader", "narrator", "jesus", "pilate", "others")
 def locked(options):
     if options.get("special.rite") == "palm":
         return ("procession_gospel", "gospel", "psalm")
+    if options.get("special.rite") == "friday":
+        return ("gospel",)
+    if options.get("special.rite") == "saturday":
+        return ("psalm",)
     return ()
 
 
 def appointments(options, day):
+    if options.get("special.rite") == "saturday":
+        return {
+            "psalm": "Psalm "
+            + options.get("special.saturday_psalm", "130").replace("-", "–")
+        }, {}
+    if options.get("special.rite") == "friday":
+        ref = (
+            "John 19:1–37"
+            if options.get("special.passion") == "short"
+            else "John 18:1–19:37"
+        )
+        return {"gospel": ref}, dict(
+            evangelist="John",
+            stand_at="John 19:17",
+            kneel_after="John 19:30",
+            assignments=assignments(options),
+        )
     cycle = resolve_subcycle(date.fromisoformat(day))
     book, entry, full, short, stand, kneel = CYCLES[cycle]
     passage = short if options.get("special.passion") == "short" else full
