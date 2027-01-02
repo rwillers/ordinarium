@@ -237,7 +237,7 @@ def register_ministry(bp):
         notes = _notes(service_id, ministry)
         from .service_review import digest
 
-        stamp = digest([actor, coordinator, roles, notes])
+        stamp = digest([actor, coordinator, roles, notes, service["revision"]])
         if request.args.get("access"):
             return (
                 "",
