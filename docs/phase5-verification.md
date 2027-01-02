@@ -27,3 +27,7 @@ Apply SQLite migrations 051–057 or D1 migrations 0014–0020 in sequence with 
 Shared plans use a separate non-login storage identity per service. No member credentials or personal history are transferred. Membership is checked independently of the preferred parish. Workspace removal closes online access. It cannot recall a document or an offline copy already saved.
 
 Automated tests use synthetic participants and simulated Planning Center responses. Run the regular pytest suite plus the opt-in browser tests for workspace, team services, discussion, approval, ministry, participants and music with Playwright and Chromium. Check SQLite and the D1 gateway fixture. Real-device testing and a consented Planning Center check remain for combined acceptance.
+
+### [Editor permissions](screenshots/ord5-role-ux-phone.png)
+
+Invite an editor and select all three additional permissions. Change the role to Viewer before saving. Verify the additional permissions are unavailable, and save. Reopen the member as an editor and check that no old permissions return.
