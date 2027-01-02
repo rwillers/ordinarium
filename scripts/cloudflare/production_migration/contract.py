@@ -35,6 +35,9 @@ MIGRATED_TABLES = (
     "service_publications",
     "ministry_assignments",
     "ministry_notes",
+    "parish_roster_delegates",
+    "ministry_plans",
+    "ministry_roster_links",
 )
 
 REFERENCE_TABLES = {
