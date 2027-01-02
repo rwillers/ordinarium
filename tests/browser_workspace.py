@@ -19,7 +19,7 @@ def test_workspace_switch_and_invite(planner, app, auth_client, user_factory):
     page.set_viewport_size(dict(width=320, height=800))
     assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth")
     page.get_by_role("button", name="Invite to workspace").press("Enter")
-    expect(page.get_by_text("Editor · Invited · Publish")).to_be_visible()
+    expect(page.get_by_text("Editor · Invitation pending · Can publish")).to_be_visible()
     check_layout(page, "team")
     page.goto("/settings#workspaces")
     expect(page.locator("#workspaces")).to_be_visible()

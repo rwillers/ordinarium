@@ -33,7 +33,7 @@
 {% for member in members %}
 <article>
 <h3>{{ member.email }}</h3>
-<p>{{ member.role|capitalize }} · {{ 'Invited' if member.status=='invited' else 'Member' }}{% if member.can_approve %} · Approve{% endif %}{% if member.can_publish %} · Publish{% endif %}{% if member.can_coordinate %} · Coordinate{% endif %}{% if member.transfer_pending %} · Ownership offered{% endif %}</p>
+<p>{{ member.role|capitalize }} · {{ 'Invitation pending' if member.status=='invited' else 'Member' }}{% if member.can_approve %} · Can approve{% endif %}{% if member.can_publish %} · Can publish{% endif %}{% if member.can_coordinate %} · Can coordinate{% endif %}{% if member.transfer_pending %} · Ownership offered{% endif %}</p>
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="member_id" value="{{ member.user_id }}">
