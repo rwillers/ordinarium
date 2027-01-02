@@ -5,6 +5,7 @@
 <p>{{ day }}</p>
 <nav class="home-links"><a href="{{ url_for('main.service_view',service_id=service.id) }}">View liturgy</a>
 {% if team.can_edit %}<a href="{{ url_for('main.review_service',service_id=service.id) }}">Review service</a>{% endif %}</nav>
+{% include '_team_approval.html' %}
 {% if team.can_edit and library|selectattr('kind','equalto','wording')|list %}
 <details>
 <summary>Use parish wording</summary>

@@ -31,6 +31,8 @@ MIGRATED_TABLES = (
     "service_threads",
     "service_comments",
     "team_alerts",
+    "service_approvals",
+    "service_publications",
 )
 
 REFERENCE_TABLES = {

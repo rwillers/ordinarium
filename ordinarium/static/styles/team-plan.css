@@ -18,3 +18,5 @@
 .team-breadcrumb a {color:var(--wine);text-underline-offset:.18em}
 .team-breadcrumb a:last-child {margin-inline-start:1.25rem}
 .parish-plans>.home-links {margin-block:1rem}
+.history-bar:has([data-plan-stage]) {flex-wrap:wrap}
+.history-bar [data-plan-stage] {font:1rem/1.4 var(--header-font-family);color:var(--wine)}

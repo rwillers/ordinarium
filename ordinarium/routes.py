@@ -47,8 +47,10 @@ register_service_comparison(bp)
 
 __all__ = ["bp", "create_password_reset_token"]
 
+from .team_approval import register_approval
 from .team_services import register_team_services
 register_team_services(bp)
 
 from .team_discussion import register_discussion
 register_discussion(bp)
+register_approval(bp)

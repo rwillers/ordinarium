@@ -40,6 +40,8 @@ EXCLUDED_TABLES = {
     "service_threads",
     "service_comments",
     "team_alerts",
+    "service_approvals",
+    "service_publications",
 }
 EXCLUDED_OBJECT_PREFIXES = ("clear_service_reviewers", "clear_service_reviewers_notice", "clear_service_reviewers_role", "clear_service_reviewers_owner", "sync_id_sequence_", "service_history_limit")
 EXCLUDED_INDEXES = {
