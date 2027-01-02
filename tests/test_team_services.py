@@ -169,3 +169,54 @@ def test_wording_undo_and_redo(app, auth_client):
                 .fetchone()[0]
                 == expected
             )
+
+
+def test_team_new_resolves_calendar_with_or_without_a_template(app, auth_client):
+    import json
+    from datetime import date
+    from ordinarium.liturgical_calendar import resolve_observance
+
+    client, owner = auth_client
+    pid = shared(app, owner)
+    path = f"/workspaces/{pid}/new"
+    rite = "Renewed Ancient Text"
+    with app.app_context():
+        db = get_db()
+        observance = resolve_observance(date(2027, 3, 7))
+        template = dict(
+            service={"rite": rite},
+            order_tokens=[],
+            disabled_tokens=[],
+            custom_rows=[],
+            service_option_values={},
+        )
+        db.execute(
+            "insert into workspace_library values ('lenten',?,'template','Lent',?)",
+            (pid, json.dumps(template)),
+        )
+        db.commit()
+    for start, day, title in (
+        ("rite:" + rite, "2027-03-07", ""),
+        ("template:lenten", "2027-03-07", "Choir service"),
+        ("rite:" + rite, "", ""),
+    ):
+        result = client.post(path, data=dict(start=start, day=day, title=title))
+        assert result.status_code == 302
+        sid = int(result.location.rsplit("/", 1)[1])
+        with app.app_context():
+            row = (
+                get_db()
+                .execute(
+                    "select season,observance_handle,title from services where id=?",
+                    (sid,),
+                )
+                .fetchone()
+            )
+            if not day:
+                assert tuple(row) == (None, None, None)
+            else:
+                assert tuple(row) == (
+                    "Lent",
+                    observance.handle,
+                    title or observance.name,
+                )
