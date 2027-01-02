@@ -133,8 +133,8 @@ def review_office(row):
         refs = readings(
             payload["rite"], row["day"], options, payload["observance_handle"]
         )
-    except ValueError as error:
-        row["errors"].append(str(error))
+    except ValueError:
+        row["errors"].append("Check the date and the readings in Office settings.")
         refs = {}
     labels = {
         "psalm": "Psalms",

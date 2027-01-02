@@ -167,3 +167,28 @@ def test_split_cycle_restores_position_after_reorder(app, auth_client, service_f
             "canticle_2",
             "creed",
         ]
+
+
+def test_office_errors_do_not_disclose_exception_details(
+    auth_client, service_factory, monkeypatch
+):
+    client, owner = auth_client
+    service_factory(owner, 312, rite=MORNING, service_date="2027-01-05")
+
+    def unavailable(*args):
+        raise ValueError("private diagnostic")
+
+    monkeypatch.setattr("ordinarium.offices.readings", unavailable)
+    path = "/service/312"
+    patch = {
+        "option_values": {"office.psalm_selection": "23"},
+        "row_token": "text:710003",
+    }
+    for response in (
+        client.patch(path, data={"service_date": "2027-01-06", "autosave": 1}),
+        client.post(path + "/service-options", json=patch),
+        client.post(path + "/service-option-preview", json=patch),
+    ):
+        assert response.status_code == 400
+        assert "private diagnostic" not in response.text
+        assert "Check the" in response.json["error"]
