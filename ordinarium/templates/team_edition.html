@@ -24,6 +24,8 @@
 <input type="hidden" name="action" value="publish">
 <button class="plan-submit primary-action" name="mode" value="fixed">Publish a fixed link</button>
 {% if continuing and continuing.expired %}<p>The continuing link expired. Change its expiry or revoke it in Manage links before continuing.</p>
+{% elif continuing and continuing.submission_order > item.submission_order %}
+<p>The continuing link already points to a <a href="{{ url_for('main.team_edition',service_id=service.id,edition_id=continuing.edition_id) }}">newer copy</a>.</p>
 {% elif not continuing or continuing.edition_id!=item.edition_id %}
 <details><summary>Continuing link</summary>
 {% if continuing %}
@@ -48,9 +50,12 @@
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {% if own %}<label class="pub-check"><input type="checkbox" name="self_approval" value="yes" required>I’m the only editor. Record that I approved my own submission.</label>{% endif %}
-<p>Approving this copy keeps it private until a publisher creates or updates a link.</p>
+{% set participants = {'reader':'readers', 'musician':'musicians', 'celebrant':'clergy'}.get(item.audience) %}
+{% if participants %}<p>Assigned {{ participants }} see the latest approved copy. Approval leaves public links unchanged.</p>
+{% else %}<p>Approving this copy keeps it private until a publisher creates or updates a link.</p>{% endif %}
 <button name="action" value="approve" class="plan-submit primary-action">Approve this copy</button>
 </form>
+{% elif needs_delegate %}<p>You’re the only approver. To finish this review, <a href="{{ url_for('main.workspace_team',parish_id=team.id) }}">grant another editor approval rights</a> and ask them to approve this copy.</p>
 {% elif own %}<p>Another approver must sign off on your submission. The owner can grant approval rights to an editor.</p>
 {% else %}<p>Awaiting a parish approver.</p>{% endif %}
 </section>

@@ -5,12 +5,17 @@
 <option value="viewer">Viewer · read shared services</option>
 <option value="editor" {% if member and member.role=='editor' %}selected{% endif %}>Editor · change shared content</option>
 </select></label>
-<fieldset>
+<fieldset data-editor-permissions>
 <legend>Additional editor permissions</legend>
 <label class="auth-toggle"><input type="checkbox" name="can_approve" {% if member and member.can_approve %}checked{% endif %}>Approve services</label>
 <label class="auth-toggle"><input type="checkbox" name="can_publish" {% if member and member.can_publish %}checked{% endif %}>Publish services</label>
 <label class="auth-toggle"><input type="checkbox" name="can_coordinate" {% if member and member.can_coordinate %}checked{% endif %}>Coordinate ministry assignments</label>
 </fieldset>
+{% if member and member.role == 'editor' %}
+<p class="viewer-hint" role="status">Saving as Viewer removes editing access and all extra permissions.</p>
+{% else %}
+<p class="viewer-hint">Choose Editor to allow approval, publishing or ministry coordination.</p>
+{% endif %}
 {% endmacro %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static',filename='styles/planning_defaults.css') }}">
@@ -61,4 +66,5 @@
 </article>
 {% endfor %}
 </div>
+<script src="{{ url_for('static',filename='scripts/workspace_team.js') }}"></script>
 {% endblock %}
