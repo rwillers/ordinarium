@@ -202,3 +202,15 @@ def test_membership_removal_ends_ministry_access(app, auth_client, user_factory)
             "delete from workspace_members where parish_id=? and user_id=?", (parish, person)
         )
     assert client.get(VIEW).status_code == 404
+
+
+def test_open_reader_detects_new_service_revision(app, auth_client, user_factory):
+    client, owner = auth_client
+    shared(app, owner)
+    person = user_factory(email="change@example.org")
+    assign(app, client, owner, person, "change@example.org")
+    switch(client, person)
+    stamp = re.search('data-access="([^"]+)"', client.get(VIEW).text)[1]
+    with app.app_context():
+        get_database_gateway().execute("update services set revision=revision+1 where id=911")
+    assert client.get(VIEW + "?access=" + stamp).status_code == 409
