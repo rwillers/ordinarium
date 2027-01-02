@@ -149,3 +149,31 @@ def test_grants_and_stale(app, auth_client, user_factory):
         )
     assert client.get(path).status_code == 404
     assert client.get("/share/unsafe").status_code == 404
+
+
+def test_submission_order_survives_reverse_import(app, auth_client):
+    from ordinarium.team_approval import stages
+
+    client, owner = auth_client
+    shared(app, owner)
+    first = submit(client)
+    with app.app_context():
+        db = get_database_gateway()
+        db.execute("update services set revision=revision+1 where id=911")
+    second = submit(client)
+    with app.app_context():
+        db = get_database_gateway()
+        rows = db.fetch_all(
+            "select * from service_approvals order by submission_order desc"
+        )
+        db.execute("delete from service_approvals")
+        for row in rows:
+            db.execute(
+                "insert into service_approvals values("
+                + ",".join("?" for _ in row)
+                + ")",
+                tuple(row.values()),
+            )
+        history = stages(dict(id=911, revision=1))
+        assert second.endswith(history[0]["edition_id"])
+        assert first.endswith(history[1]["edition_id"])
