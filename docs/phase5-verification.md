@@ -1,5 +1,7 @@
 # Phase 5 · Parish collaboration
 
+[Review and publication on mobile](screenshots/ord5-approval-ux-phone.png) · Change the edition before submitting. Check the updated preview, then submit. When only the owner can approve, have another editor submit. After advancing a continuing link, open the earlier copy and follow the link to the current edition.
+
 ## Start a parish plan
 
 In Settings, create a parish under Parish defaults or open an existing parish under Parish workspaces. Use **Manage team** to invite planners who already have Ordinarium accounts. They accept in Settings. Choosing parish defaults alone never grants team access.
