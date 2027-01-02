@@ -190,6 +190,8 @@ def build_plan_context(
         vigil_lessons = LESSONS
         appointments = {}
     if service_option_values.get("special.rite") in (
+        "burial",
+        "marriage",
         "palm",
         "friday",
         "saturday",

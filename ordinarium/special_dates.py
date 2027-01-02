@@ -37,7 +37,7 @@ def configure(payload, requested=None, source=None):
     available = choices(day) if day else {}
     if key in pastoral.TITLES and payload["rite"] == AST:
         payload.setdefault("service_option_values", {})["special.rite"] = key
-        if not source and requested and {"friday", "saturday"}.intersection(available):
+        if (source or requested) and {"friday", "saturday"}.intersection(available):
             payload["service_option_values"]["special." + key + "_communion"] = "no"
         pastoral.check_day((source or payload)["service_option_values"], day)
         payload["title"] = pastoral.TITLES[key]

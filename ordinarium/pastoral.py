@@ -2,7 +2,7 @@
 
 import unicodedata
 
-TITLES = {}
+TITLES = {"burial": "Burial of the Dead"}
 ROLES = {
     "burial": {"deceased": "Name of the deceased"},
     "marriage": {"groom": "Groom", "bride": "Bride"},

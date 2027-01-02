@@ -88,6 +88,10 @@ def compose(items, order, options):
             }.get(part)
             if label:
                 row["placement_label"] = label
+            if slug in ("burial", "marriage") and part == "gospel":
+                row["text"] = row["text"].replace(
+                    "Deacon or Priest", "Deacon or other Minister appointed"
+                )
             if slug == "vigil":
                 row["text"] = module(slug).adapt(part, row["text"], options)
                 if part == "second_lesson":
@@ -146,5 +150,9 @@ def compose(items, order, options):
 def fixed_proper(options, key):
     slug = options.get("special.rite")
     return bool(
-        slug and (key == "proper_preface" or slug in ("friday", "saturday", "vigil"))
+        slug
+        and (
+            key == "proper_preface"
+            or slug in ("burial", "marriage", "friday", "saturday", "vigil")
+        )
     )
