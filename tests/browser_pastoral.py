@@ -8,6 +8,7 @@ import pytest
     [
         ("burial", "Burial of the Dead", "age", "child", "deceased"),
         ("marriage", "Holy Matrimony", "rings", "none", "bride"),
+        ("baptism", "Holy Baptism", "candidates", "both", "children"),
     ],
 )
 def test_pastoral(

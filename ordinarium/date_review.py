@@ -81,12 +81,27 @@ def liturgy(row, catalogue, observance):
         settings = {**payload.get("service_option_values", {}), **options}
         rite = special.module(slug)
         occasion = pastoral.preface(slug, settings)
+        payload["title"] = pastoral.display_title(settings, payload["title"])
         if hasattr(rite, "appointments"):
-            result = [
-                (key.replace("_", " ").title(), ref, False)
-                for key, ref in rite.appointments(settings).items()
-                if ref
-            ]
+            row["fixed_readings"] = True
+            result = []
+            appointments = rite.appointments(settings)
+            labels = {
+                "first_lesson": "lesson_1",
+                "second_lesson": "lesson_2",
+                "psalm": "psalm",
+                "gospel": "gospel",
+                "reading": "gospel",
+            }
+            for part in rite.sequence(settings):
+                key = part if isinstance(part, str) else part[0]
+                if key in labels:
+                    slot = labels[key]
+                    result.append(
+                        (slot.replace("_", " ").title(), appointments[slot], False)
+                    )
+                elif key in ("second_psalm", "delayed_lesson"):
+                    result.append((part[1], part[2].strip("*"), False))
             if rite.uses_communion(settings):
                 result.append(
                     ("Preface", catalogue.get(("proper_preface", occasion)), False)
@@ -426,7 +441,11 @@ def review(specs=None, *, schedule=None, continuation_id=None):
         row["skip"] = action == "skip" or (
             bool(row["existing"]) and action != "another"
         )
-        if not row["options"] and not row.get("office"):
+        if (
+            not row["options"]
+            and not row.get("office")
+            and not row.get("fixed_readings")
+        ):
             row["accepted"] = form.get(f"accept_{row['index']}") == "1"
             if not row["accepted"]:
                 row["errors"].append(
