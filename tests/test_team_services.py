@@ -132,3 +132,40 @@ def test_revocation_between_check_and_batch(
             get_db().execute("select revision from services where id=911").fetchone()[0]
             == 0
         )
+
+
+def test_wording_undo_and_redo(app, auth_client):
+    import json
+    from ordinarium.text_overrides import canonical_text_hash
+
+    client, owner = auth_client
+    pid = shared(app, owner)
+    with app.app_context():
+        db = get_db()
+        text = db.execute("select text from texts where id=70").fetchone()[0]
+        payload = dict(
+            text_id=70,
+            replacement_text="Local wording",
+            base_text_hash=canonical_text_hash(text),
+        )
+        db.execute(
+            "insert into workspace_library values('word',?,'wording','Parish',?)",
+            (pid, json.dumps(payload)),
+        )
+        db.commit()
+    assert (
+        client.post("/service/911/wording/word", data=dict(revision=0)).status_code
+        == 302
+    )
+    for revision, action, expected in [(1, "undo", 0), (2, "redo", 1)]:
+        res = client.post(
+            "/service/911/history", data=dict(revision=revision, action=action)
+        )
+        assert res.status_code == 302
+        with app.app_context():
+            assert (
+                get_db()
+                .execute("select count(*) from user_text_overrides where user_id=-911")
+                .fetchone()[0]
+                == expected
+            )
