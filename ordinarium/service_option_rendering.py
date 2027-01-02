@@ -22,6 +22,22 @@ def apply_greeting_response_preference(ordinaries, greeting_response_form):
     return updated
 
 
+def preserves_own_text(output):
+    """Prescribed pastoral texts can share a title with a Eucharistic row."""
+    return (
+        output.get("type") == "custom"
+        or output.get("house_use_applied")
+        or str(output.get("token")).startswith(
+            (
+                "special:burial:",
+                "special:marriage:",
+                "special:baptism:",
+                "special:confirmation:",
+            )
+        )
+    )
+
+
 def apply_service_option_overrides(ordinaries, service_option_values, season=None):
     if not isinstance(ordinaries, list) or not ordinaries:
         return ordinaries
@@ -31,18 +47,7 @@ def apply_service_option_overrides(ordinaries, service_option_values, season=Non
     updated = []
     for item in ordinaries:
         output = dict(item)
-        if (
-            output.get("type") == "custom"
-            or output.get("house_use_applied")
-            or str(output.get("token")).startswith(
-                (
-                    "special:burial:",
-                    "special:marriage:",
-                    "special:baptism:",
-                    "special:confirmation:",
-                )
-            )
-        ):
+        if preserves_own_text(output):
             updated.append(output)
             continue
         title = _normalize_title(output.get("title"))
