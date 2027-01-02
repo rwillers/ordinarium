@@ -1,5 +1,5 @@
 from .infrastructure import DatabaseStatement
-from .placements import PLACEMENTS
+from .placements import PLACEMENTS, placement_options
 from .planning_time import read_metadata
 from .plan_tokens import parse_json_object, parse_plan_tokens
 from .service_defaults import DEFAULT_RITE
@@ -203,6 +203,11 @@ def configuration_statements(
     ):
         if key in fields:
             payload[key] = source[key]
+    if "order" in fields or "service_option_values" in fields:
+        payload["service_option_values"] = placement_options(
+            parse_plan_tokens(payload["text_order"]),
+            parse_json_object(payload.get("service_option_values")),
+        )
     origins = custom_origins(source)
     remapped = {
         new_token: origins.get(old_token, old_token)

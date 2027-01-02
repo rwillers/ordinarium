@@ -9,7 +9,7 @@ from flask import g, redirect, render_template, request, url_for
 from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
-from .placements import placement_title, source_token
+from .placements import placement_options, placement_title, source_token
 from .planning_defaults import active_parish, template_choices
 from .service_option_registry import SERVICE_OPTION_DEFINITIONS
 from .service_copy import REUSABLE, COPY_FIELDS, _merge_tokens, placement_visibility
@@ -145,6 +145,10 @@ def apply_season(db, row, rules, choice, titles):
         source["custom_rows"] = overlay["custom_rows"]
     if "service_option_values" in fields:
         source["service_option_values"].update(overlay["service_option_values"])
+    if "service_option_values" in source:
+        source["service_option_values"] = placement_options(
+            source["order_tokens"], source["service_option_values"]
+        )
     row["source"] = source
     row["changes"] = [
         (COPY_FIELDS[k], describe(base, k, titles), describe(source, k, titles))

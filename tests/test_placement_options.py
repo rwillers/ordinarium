@@ -63,3 +63,23 @@ def test_opening_form_preview_save_and_reset(auth_client, service_factory):
         assert result.status_code == 200
         assert preview(OPENING, {}) == expected
         assert preview(LATER, {}) == inherited
+
+
+def test_unavailable_placement_rejects_stale_form(auth_client, service_factory):
+    client, owner = auth_client
+    service_factory(
+        owner, 6054, rite="Anglican Standard Text", service_date="2027-03-07"
+    )
+    path = "/service/6054/service-option"
+    assert (
+        client.post(
+            path, data={"option_key": KEY, "option_value": "traditional"}
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            path + "s", json={"option_values": {KEY: "traditional"}}
+        ).status_code
+        == 400
+    )

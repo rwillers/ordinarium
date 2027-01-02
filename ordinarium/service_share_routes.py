@@ -38,10 +38,23 @@ def register_service_share_routes(bp):
             output[key] = raw_value
         return output
 
-    def _apply_option_patch(rite, existing_values, patch_values):
-        merged = dict(existing_values or {})
+    def _available(service, key, value):
+        return (
+            key != "lords_prayer.opening_form"
+            or value is None
+            or "text:1283:opening" in parse_plan_tokens(service.get("text_order"))
+        )
+
+    def _apply_option_patch(service, patch_values):
+        rite = service.get("rite")
+        merged = dict(service.get("service_option_values") or {})
         for option_key, raw_value in patch_values.items():
             option_value = normalize_service_option_value(option_key, raw_value)
+            if not _available(service, option_key, option_value):
+                return (
+                    None,
+                    "The opening prayer is no longer in this plan. Refresh before saving.",
+                )
             if not is_valid_service_option_value(rite, option_key, option_value):
                 return None, f"Invalid option value for {option_key}."
             if option_value is None:
@@ -378,7 +391,9 @@ def register_service_share_routes(bp):
                 return jsonify({"ok": False, "error": "Service not found."}), 404
             return render_error("Service not found.", 404)
 
-        if not is_valid_service_option_value(
+        if not _available(
+            service_data, option_key, option_value
+        ) or not is_valid_service_option_value(
             service_data.get("rite"), option_key, option_value
         ):
             if wants_json:
@@ -416,8 +431,7 @@ def register_service_share_routes(bp):
         if not service_data:
             return jsonify({"ok": False, "error": "Service not found."}), 404
         merged_values, error_message = _apply_option_patch(
-            service_data.get("rite"),
-            service_data.get("service_option_values") or {},
+            service_data,
             patch_values,
         )
         if error_message:
@@ -451,8 +465,7 @@ def register_service_share_routes(bp):
         overrides_by_text_id = load_user_text_overrides(plan_owner(service_id))
 
         merged_values, error_message = _apply_option_patch(
-            service_data.get("rite"),
-            service_data.get("service_option_values") or {},
+            service_data,
             patch_values,
         )
         if error_message:

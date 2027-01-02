@@ -66,3 +66,35 @@ def test_additional_placement_preserves_existing_remote_link(app):
             ["Prayer · Opening"] if len(links) == 1 else []
         )
     assert result["changes"][0][1] == "new"
+
+
+def test_copy_keeps_only_applicable_prayer_forms(app, auth_client, service_factory):
+    from ordinarium.service_copy import (
+        create_service_from_copy,
+        load_service_copy_source,
+    )
+
+    _, owner = auth_client
+    key = "lords_prayer.opening_form"
+    common = {"lords_prayer.form": "traditional"}
+    both = {**common, key: "contemporary"}
+    service_factory(
+        owner,
+        966,
+        rite=AST,
+        text_order=json.dumps([OPENING, PRAYER]),
+        service_option_values=both,
+    )
+    with app.app_context():
+        db = get_database_gateway()
+        source = load_service_copy_source(db, 966, owner)
+
+        def copied(fields, initial):
+            sid = create_service_from_copy(db, owner, source, initial, fields)
+            return load_service_copy_source(db, sid, owner)["service_option_values"]
+
+        assert copied(["service_option_values"], {}) == common
+        assert copied(["order", "service_option_values"], {}) == both
+        source["order_tokens"] = [PRAYER]
+        assert copied(["order"], {"service_option_values": both}) == common
+        assert source["service_option_values"] == both
