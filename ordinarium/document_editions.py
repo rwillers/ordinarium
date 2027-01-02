@@ -106,7 +106,8 @@ def filter_edition(context, audience, selected):
         if audience == "reader" and not (reading or local):
             continue
         if audience != "celebrant":
-            if reading:
+            passion = token.endswith(":passion")
+            if reading and not passion:
                 row["title"] = reading_label(reading["key"])
             if (
                 local
@@ -137,7 +138,7 @@ def filter_edition(context, audience, selected):
                 row["text"] = "\n\n".join(
                     ([reading["reference"]] if reading else []) + cues
                 )
-            elif not local:
+            elif not local and not passion:
                 row["text"] = _public_text(row["text"], audience == "musician")
             if audience == "reader" and reading:
                 row["reader_lesson"] = True

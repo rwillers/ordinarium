@@ -82,3 +82,65 @@ def test_ash_settings(planner, auth_client, service_factory):
     page.get_by_role("link", name="Edit liturgy", exact=True).click()
     trigger.click()
     expect(leader).to_have_value("priest")
+
+
+def test_palm_settings(planner, auth_client, service_factory):
+    page = planner
+    trigger, settings = open_plan(
+        page,
+        auth_client[1],
+        service_factory,
+        "palm",
+        "2027-03-21",
+        "Palm Sunday",
+        "Holy Week",
+    )
+
+    def field(key):
+        return settings.locator(f'[name="special.{key}"]')
+
+    expect(page.locator(".extra-reading")).to_have_count(0)
+    expect(field("palm_leader")).to_be_hidden()
+    capture(page, "palm-settings")
+    field("order").select_option("palms")
+    expect(field("palm_leader")).to_be_visible()
+    expect(settings.locator("summary").last).to_be_hidden()
+    field("palm_leader").select_option("lay")
+    field("procession").select_option("no")
+    expect(field("halt")).to_be_hidden()
+    field("order").select_option("eucharist")
+    expect(field("procession")).to_be_hidden()
+    expect(field("creed")).to_be_hidden()
+    field("order").select_option("both")
+    field("procession").select_option("yes")
+    settings.locator("summary").first.click()
+    settings.locator("summary").last.click()
+    field("passion").select_option("short")
+    field("readers").select_option("parts")
+    expect(field("reader")).to_be_hidden()
+    field("narrator").fill("Ann Hall")
+    field("jesus").fill("Ian Jones")
+    field("pilate").fill("Ted Stone")
+    field("others").fill("Mary Price")
+    capture(page, "palm-parts")
+    save(page, settings)
+    row = page.locator('[data-plan-token="special:palm:passion"]')
+    expect(row.locator("[data-reading-summary]")).to_contain_text("Mark 15")
+    expect(row).to_contain_text("Ann Hall")
+    expect(row).to_contain_text("Congregation")
+    expect(row.locator("[data-service-option-edit]")).to_have_count(0)
+    expect(
+        page.locator(
+            '[data-plan-token="special:palm:procession_gospel"] [data-reading-summary]'
+        )
+    ).to_contain_text("Mark 11")
+    row.scroll_into_view_if_needed()
+    capture(page, "palm-roles")
+    trigger.click()
+    settings.locator("summary").last.click()
+    expect(field("narrator")).to_have_value("Ann Hall")
+    field("readers").select_option("single")
+    field("reader").fill("Kate Brooks")
+    save(page, settings)
+    expect(row).to_contain_text("Kate Brooks")
+    expect(row).not_to_contain_text("Ann Hall")

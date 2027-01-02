@@ -15,7 +15,18 @@
 			{% set lesson_kind = 'gospel' %}
 		{% endif %}
 	{% endif %}
-	{% set is_offertory = ordinary.title == 'The Offertory' %}
+	{% set required_reading = '' %}
+    {% if service_option_values.get('special.rite') == 'palm' %}
+        {% if ordinary.token == 'special:palm:passion' %}
+            {% set required_reading = 'gospel' %}
+        {% elif ordinary.token == 'special:palm:procession_gospel' %}
+            {% set required_reading = 'procession_gospel' %}
+        {% elif lesson_kind == 'psalm' %}
+            {% set required_reading = 'psalm' %}
+            {% set lesson_kind = '' %}
+        {% endif %}
+    {% endif %}
+    {% set is_offertory = ordinary.title == 'The Offertory' %}
 	{% set proper_key = '' %}
 	{% set proper_selected_id = '' %}
 	{% set service_option_key = '' %}
@@ -181,8 +192,13 @@
 					</span>
 					{% if service_option_key == 'consecration.memorial_form' %}
 						<small>Conclusion of the Prayer of Consecration. Use Reorder to change the ending.</small>
-					{% elif lesson_kind %}
-						<small data-reading-summary>{{ lesson_overrides.get(lesson_kind) or lesson_defaults.get(lesson_kind) or 'No appointed reading' }}</small>
+					{% elif required_reading %}
+                        <small data-reading-summary>{{ lesson_defaults.get(required_reading) or 'No appointed reading' }}</small>
+                        {% if ordinary.assignments %}
+                            {% for line in ordinary.assignments.splitlines() %}<small class="passion-assignment">{{ line }}</small>{% endfor %}
+                        {% endif %}
+                    {% elif lesson_kind %}
+                        <small data-reading-summary>{{ lesson_overrides.get(lesson_kind) or lesson_defaults.get(lesson_kind) or 'No appointed reading' }}</small>
 					{% elif ordinary.text %}
 						{% if ordinary.type == 'custom' or ordinary.house_use_applied or office_groups %}
 							<small>{{ ordinary.text | markdown_user | striptags | clean | truncate(200) }}</small>

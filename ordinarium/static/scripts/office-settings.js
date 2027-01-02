@@ -35,7 +35,7 @@ window.addEventListener('pagehide', () => {
 	let initial
 
 	function values() {
-		const result = Object.fromEntries(fields.map(field => [field.name, field.value.trim()]))
+		const result = Object.fromEntries(fields.map(field => [field.name, field.disabled ? (field.options?.[0].value || '') : field.value.trim()]))
         for (const [select,input] of replacements) {
             if (select.value !== 'custom') result[input.name] = ''
         }
@@ -53,7 +53,7 @@ window.addEventListener('pagehide', () => {
             input.disabled = !input.required
             input.closest('label').hidden = !input.required
         }
-        const current = values()
+        const current = Object.fromEntries(fields.map(field => [field.name, field.value]))
 		const toggle = (key, visible) => {
 			const field = form.elements.namedItem('office.' + key)
 			if (field) field.closest('label').hidden = !visible
@@ -65,6 +65,29 @@ window.addEventListener('pagehide', () => {
             communion.closest('label').hidden = authorized
             if (authorized) communion.value = 'no'
             form.elements.namedItem('special.absolution').closest('label').hidden = authorized
+            return
+        }
+        if (dialog.dataset.liturgy === 'palm') {
+            const order = current['special.order']
+            const palms = order !== 'eucharist'
+            const eucharist = order !== 'palms'
+            const parts = current['special.readers'] === 'parts'
+            const show = (name, visible) => {
+                const field = form.elements.namedItem('special.' + name)
+                field.closest('label').hidden = field.disabled = !visible
+            }
+            show('palm_leader', !eucharist)
+            show('procession', palms)
+            show('halt', palms && current['special.procession'] === 'yes')
+            show('creed', order === 'both')
+            show('psalm', eucharist)
+            show('passion', eucharist)
+            show('readers', eucharist)
+            show('reader', eucharist && !parts)
+            for (const name of ['narrator', 'jesus', 'pilate', 'others', 'crowd']) {
+                show(name, eucharist && parts)
+            }
+            form.elements.namedItem('special.readers').closest('details').hidden = !eucharist
             return
         }
         const litany = current['office.mission'] === 'litany'
@@ -96,6 +119,7 @@ window.addEventListener('pagehide', () => {
 		trigger.addEventListener('click', () => {
 			if (saver.conflict || document.querySelector('[data-history][aria-busy=true]')) return
 			for (const field of fields) {
+				field.disabled = false
 				field.value = serviceOptionValues[field.name] || field.options?.[0].value || ''
 			}
 			for (const [select,input] of replacements) {

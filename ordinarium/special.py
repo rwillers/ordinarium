@@ -6,8 +6,8 @@ from .liturgical_dates import easter_date
 from .placements import RITES
 
 AST = "Anglican Standard Text"
-TITLES = {"ash": "Ash Wednesday"}
-DATES = {-46: ("ash",)}
+TITLES = {"ash": "Ash Wednesday", "palm": "Palm Sunday"}
+DATES = {-46: ("ash",), -7: ("palm",)}
 
 
 def choices(day):
@@ -80,6 +80,10 @@ def compose(items, order, options):
                 disabled=False,
                 default_order=len(rows),
             )
+        if row["token"].endswith(":passion"):
+            from .passion import assignments
+
+            row["assignments"] = assignments(options).replace("**", "")
         rows[row["token"]] = row
     custom = {i["token"]: i for i in items if i["type"] == "custom"}
     anchor = None

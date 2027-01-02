@@ -400,6 +400,7 @@ def build_rendered_ordinaries(
     special = options.get("special.rite")
     if special:
         from .special import TITLES
+
         title = TITLES[special]
     use_remainder = is_1662 and options.get("order1662.ending") == "remainder"
     if use_remainder:
@@ -596,6 +597,26 @@ def build_rendered_ordinaries(
         "lesson_2": "lesson_2_reference",
         "gospel": "gospel_reference",
     }
+    if special == "palm":
+        from .passion import appointments
+
+        fixed, cues = appointments(options, saved_service["service_date"])
+        propers.update(cues)
+        for key, reference in fixed.items():
+            prop = key + "_reference"
+            override_map[key] = prop
+            plain_lesson_defaults[prop] = reference
+            propers[prop] = _render_lesson_reference(
+                reference,
+                bible_translation,
+                link_lesson_references=link_lesson_references,
+            )
+        lesson_overrides = {k: v for k, v in lesson_overrides.items() if k not in fixed}
+        from .reading_choices import selections
+
+        lesson_overrides["_readings"] = {
+            k: v for k, v in selections(lesson_overrides).items() if k not in fixed
+        }
     for override_key, prop_key in override_map.items():
         custom_value = lesson_overrides.get(override_key)
         if custom_value:

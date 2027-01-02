@@ -194,11 +194,21 @@ def register_service_share_routes(bp):
         custom_passage = normalize_value(request.form.get("custom_passage"))
         canonical_passage = normalize_value(request.form.get("canonical_passage"))
 
+        from .passion import locked
+
+        db = get_database_gateway()
+        service_data = load_service_payload(db, service_id, plan_owner(service_id))
+        if not service_data:
+            return jsonify(ok=False, error="Service not found."), 404
+        if lesson_key in locked(service_data["service_option_values"]):
+            return (
+                jsonify(
+                    ok=False,
+                    error="Use Liturgy settings to choose the appointed reading.",
+                ),
+                400,
+            )
         if "source" in request.form:
-            db = get_database_gateway()
-            service_data = load_service_payload(db, service_id, plan_owner(service_id))
-            if not service_data:
-                return jsonify(ok=False, error="Service not found."), 404
             try:
                 overrides = update_reading(
                     service_data, lesson_key, dict(request.form, mode=mode)
@@ -233,12 +243,6 @@ def register_service_share_routes(bp):
             flash("Custom passage is required.", "error")
             return redirect(url_for("main.service", service_id=service_id))
 
-        db = get_database_gateway()
-        service_data = load_service_payload(db, service_id, plan_owner(service_id))
-        if not service_data:
-            if wants_json:
-                return jsonify({"ok": False, "error": "Service not found."}), 404
-            return render_error("Service not found.", 404)
         if mode == "canonical":
             alternate_options = _resolve_lesson_reference_alternates(
                 service_data.get("service_date"),

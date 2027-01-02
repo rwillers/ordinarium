@@ -10,6 +10,7 @@ import pytest
     "slug,day,marker",
     [
         ("ash", "2027-02-10", "Imposition of ashes"),
+        ("palm", "2027-03-21", "The Passion"),
     ],
 )
 def test_special_outputs(app, auth_client, service_factory, slug, day, marker):

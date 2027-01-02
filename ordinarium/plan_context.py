@@ -181,6 +181,13 @@ def build_plan_context(
         appointments = available_choices(
             service_data["service_date"], observance_handle
         )
+    if service_option_values.get("special.rite") == "palm":
+        from .passion import appointments as passion_appointments
+
+        refs, _ = passion_appointments(
+            service_option_values, service_data["service_date"]
+        )
+        lesson_defaults.update(refs)
     chosen = selections(lesson_overrides)
     return {
         "office_groups": office_groups,

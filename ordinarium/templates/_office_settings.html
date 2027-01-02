@@ -7,7 +7,12 @@
 			<p>{{ service.service_date|full_date if service.service_date else '' }}</p>
 		</div>
 		<div class="office-groups">
-			{% for title, keys in ([('', special_fields)] if special_fields else office_groups) %}
+			{% set groups = [('', special_fields)] if special_fields else office_groups %}
+            {% if special_rite == 'palm' %}
+                {% set passion = ['special.passion', 'special.readers', 'special.reader', 'special.narrator', 'special.jesus', 'special.pilate', 'special.others', 'special.crowd'] %}
+                {% set groups = [('Palms and Eucharist', special_fields|reject('in', passion)), ('The Passion and its readers', special_fields|select('in', passion))] %}
+            {% endif %}
+            {% for title, keys in groups %}
             {% if title %}
 			<details {% if loop.first %}open{% endif %}>
 				<summary>{{ title }}</summary>
@@ -27,7 +32,7 @@
 				<label>
 					<span>{{ definition.label }}</span>
 					{% if definition.input_type == 'text' %}
-					<input type="text" name="{{ key }}" maxlength="{{ definition.max_length or 200 }}" placeholder="{{ definition.placeholder }}"{% if definition.suggestions %} list="choices-{{ key }}"{% endif %}>
+					<input type="text" name="{{ key }}" maxlength="{{ definition.max_length or 200 }}" placeholder="{{ definition.placeholder }}"{% if key.startswith('special.') %} autocomplete="off" pattern="[\p{L}\p{Mn}\p{Mc} .,'’‘\-‐‑]+" title="Use letters, spaces, apostrophes, periods, commas or hyphens."{% endif %}{% if definition.suggestions %} list="choices-{{ key }}"{% endif %}>
 					{% if definition.suggestions %}
 					<datalist id="choices-{{ key }}">
 						{% for suggestion in definition.suggestions %}<option value="{{ suggestion }}"></option>{% endfor %}
@@ -41,7 +46,8 @@
                     {% if key in ('office.night_reading','office.night_psalms') %}<option value="custom">Other…</option>{% endif %}
 					</select>
 					{% endif %}
-					{% if key == 'special.leader' and special_rite == 'ash' %}
+					{% if key == 'special.readers' %}<small>Names are optional. They appear in shared and printed copies.</small>{% endif %}
+                    {% if key == 'special.leader' and special_rite == 'ash' %}
                     <small data-authorization hidden>A deacon or lay person needs the bishop’s authorization when no priest is present. The Lord’s Prayer follows the Peace without Communion.</small>
                     {% endif %}
                     {% if key == 'office.mission' %}<small data-litany-note hidden>The Great Litany concludes the Office. Any sermon follows the lessons.</small>{% endif %}
