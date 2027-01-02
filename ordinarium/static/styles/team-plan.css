@@ -1,0 +1,20 @@
+.parish-plans {overflow-wrap:anywhere; font:1rem/1.5 var(--header-font-family)}
+#page.team-page {max-width:44rem;margin:1.25rem auto 4rem}
+#page.team-page h1 {font-size:clamp(1.85rem,4vw,2.45rem);line-height:1.15;margin:1.5rem 0 .75rem}
+#page .parish-plans h3, #page.team-page h3 {margin:0;font-size:1.25rem}
+.parish-plans article,.parish-plans section {border-top:1px solid var(--rule);padding:1rem 0}
+.parish-plans p {margin:.35rem 0 .75rem}
+.parish-plans summary {cursor:pointer;color:var(--wine);padding-block:.7rem}
+.parish-plans .copy-text {white-space:pre-wrap; font:1.1rem/1.55 var(--body-font-family,serif)}
+.team-fields {display:grid;gap:1rem;grid-template-columns:minmax(0,1fr);margin:1.25rem 0}
+.team-fields :is(input,select,button,fieldset) {min-width:0;max-width:100%;box-sizing:border-box}
+.team-fields button {justify-self:start;min-height:44px}
+.team-fields .plan-field {display:grid;gap:.35rem}
+.team-fields .plan-field :is(input,select) {width:100%;min-height:44px}
+.team-fields fieldset {display:grid; gap:.65rem;padding:.9rem;border:1px solid var(--rule)}
+.parish-plans .home-links {flex-wrap:wrap;align-items:center}
+@media print {.team-page,.workspace-switch,.parish-plans,.team-breadcrumb {display:none!important}}
+.team-breadcrumb {margin:1.5rem 0 .75rem;font:1rem/1.5 var(--header-font-family);overflow-wrap:anywhere}
+.team-breadcrumb a {color:var(--wine);text-underline-offset:.18em}
+.team-breadcrumb a:last-child {margin-inline-start:1.25rem}
+.parish-plans>.home-links {margin-block:1rem}

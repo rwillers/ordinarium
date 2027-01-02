@@ -7,6 +7,7 @@ from datetime import date
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
+from .plan_access import plan_owner
 from .auth_session import login_required
 from .db import get_database_gateway
 from .planning_defaults import ACTIVE_OWNER, active_parish
@@ -62,6 +63,15 @@ def layout_for(db, owner, service_id):
     )
     if not service:
         return {}
+    if owner < 0:
+        parish = db.fetch_one(
+            """select p.owner_id,p.id from workspace_resources w
+            join parishes p on p.id=w.parish_id where w.resource_id=?""",
+            (owner,),
+        )
+        return (
+            _stored(db, parish["owner_id"], "parish:" + parish["id"]) if parish else {}
+        )
     template_id = read_metadata(service["planning_metadata"]).get("template_id")
     layout = {}
     for values in _layers(db, owner, template_id):
@@ -207,7 +217,7 @@ def register_documents(bp):
     @bp.route("/service/<int:service_id>/documents", methods=["GET", "POST"])
     @login_required
     def prepare_documents(service_id):
-        owner = g.user["id"]
+        owner = plan_owner(service_id)
         service, data = load_service_for_text(service_id, owner)
         if not service:
             abort(404)

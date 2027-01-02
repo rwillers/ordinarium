@@ -69,10 +69,13 @@ def register_offline(bp):
     @login_required
     def offline_copy(service_id):
         from .editions import resolve_edition
+        from .plan_access import plan_owner
         from .worship import prepare_reader
 
         owner = g.user["id"]
-        edition = resolve_edition(service_id, owner, destination="offline")
+        edition = resolve_edition(
+            service_id, plan_owner(service_id, read=True), destination="offline"
+        )
         if not edition:
             abort(404)
         reviewed = request.form.get("stamp")

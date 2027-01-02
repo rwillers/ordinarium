@@ -25,6 +25,8 @@ MIGRATED_TABLES = (
     "parish_memberships",
     "parish_templates",
     "workspace_members",
+    "workspace_resources",
+    "workspace_library",
 )
 
 REFERENCE_TABLES = {

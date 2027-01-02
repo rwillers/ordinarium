@@ -1,0 +1,22 @@
+{% extends 'team_page.html' %}
+{% block location %}New service{% endblock %}
+{% block team_content %}
+<h1>New service</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="team-fields">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label class="plan-field">Service title (optional)<input name="title" maxlength="120" value="{{ request.form.title }}"></label>
+<label class="plan-field">Date (optional)<input type="date" name="day" value="{{ request.form.day }}"></label>
+<label class="plan-field">Rite or parish template<select name="start" required>
+{% for rite in team_rites() %}<option value="rite:{{ rite }}" {% if request.form.get('start','rite:Renewed Ancient Text')=='rite:'~rite %}selected{% endif %}>{{ rite }}</option>{% endfor %}
+{% for item in library if item.kind=='template' %}<option value="template:{{ item.id }}" {% if request.form.start=="template:"~item.id %}selected{% endif %}>Parish · {{ item.name }} ({{ item.data.service.rite }})</option>{% endfor %}
+</select></label>
+{% if library|selectattr('kind','equalto','wording')|list %}
+<fieldset><legend>Include parish wording</legend>
+{% for item in library if item.kind=='wording' %}
+<label><input type="checkbox" name="wording" value="{{ item.id }}" {% if item.id in request.form.getlist("wording") %}checked{% endif %}> {{ item.name }}</label>
+{% endfor %}</fieldset>
+{% endif %}
+<button class="plan-submit primary-action">Create service</button>
+</form>
+{% endblock %}

@@ -1,0 +1,134 @@
+import re
+from ordinarium.db import get_db
+from team_helpers import shared, member
+from test_workspace import signed
+
+
+def test_scope_and_stale_tab(app, auth_client, user_factory):
+    client, owner = auth_client
+    pid = shared(app, owner)
+    editor = user_factory(email="editor2@example.com")
+    reader = user_factory(email="reader2@example.com")
+    outsider = user_factory(email="other2@example.com")
+    shared(app, outsider, 912)
+    member(app, pid, editor)
+    member(app, pid, reader, role="viewer")
+    base = "/service/911"
+    other = signed(app, outsider)
+    viewer = signed(app, reader)
+    writer = signed(app, editor)
+    for path in ("", "/team", "/view", "/documents", "/edit-liturgy", "/review"):
+        assert other.get(base + path).status_code == 404
+        assert writer.get(base + path).status_code == 200
+        assert viewer.get(base + path).status_code == (
+            200 if path in ("/team", "/view") else 404
+        )
+    assert writer.get(base + "/publish").status_code == 404
+    assert writer.post(base + "/share").status_code != 200
+    assert viewer.patch(base, data={"title": "No"}).status_code == 404
+    assert (
+        writer.patch(
+            base,
+            data=dict(title="Yes", autosave=1),
+            headers={"X-Service-Revision": "0"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.patch(
+            base,
+            data=dict(title="Lost", autosave=1),
+            headers={"X-Service-Revision": "0"},
+        ).status_code
+        == 409
+    )
+    assert writer.post(base + "/offline").json["account"] == str(editor)
+    with app.app_context():
+        db = get_db()
+        db.execute("delete from workspace_members where user_id=?", (editor,))
+        db.commit()
+    assert writer.get(base + "/team").status_code == 404
+    assert writer.post(base + "/offline").status_code == 404
+    assert (
+        writer.patch(
+            base, data=dict(title="No", autosave=1), headers={"X-Service-Revision": "1"}
+        ).status_code
+        == 404
+    )
+
+
+def test_copy_and_library(app, auth_client, service_factory, user_factory):
+    client, owner = auth_client
+    pid = shared(app, owner)
+    service_factory(owner, 725, title="Original", service_date="2027-03-07")
+    start = "/workspaces/" + pid
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "insert into service_custom_templates(id,user_id,title,text) values(711,?,'Hymn','Verse')",
+            (owner,),
+        )
+        db.execute(
+            "update services set planning_metadata=? where id=725",
+            ('{"pco_plan_template_id":"secret"}',),
+        )
+        db.commit()
+    for source in ["element:711", "service:725"]:
+        data = {"source": source, "name": "Opening hymn"}
+        preview = client.post(start + "/copy", data=data)
+        stamp = re.search('name="stamp" value="([^"]+)"', preview.text)[1]
+        response = client.post(
+            start + "/copy", data=dict(data, confirm="yes", stamp=stamp)
+        )
+        assert response.status_code == 302
+    assert "Opening hymn" in client.get(response.location).text
+    with app.app_context():
+        row = (
+            get_db()
+            .execute("select * from services where title='Original' and user_id<0")
+            .fetchone()
+        )
+        assert "secret" not in row["planning_metadata"]
+        assert (
+            get_db().execute("select user_id from services where id=725").fetchone()[0]
+            == owner
+        )
+    assert client.get(start + "/new").status_code == 200
+    assert (
+        client.post(
+            start + "/new",
+            data=dict(start="rite:Renewed Ancient Text", title="A new plan"),
+        ).status_code
+        == 302
+    )
+
+
+def test_revocation_between_check_and_batch(
+    app, auth_client, user_factory, monkeypatch
+):
+    from ordinarium.infrastructure import SQLiteGateway
+
+    pid = shared(app, auth_client[1])
+    editor = user_factory(email="removed@example.com")
+    member(app, pid, editor)
+    writer = signed(app, editor)
+    original = SQLiteGateway.batch
+
+    def remove_first(db, statements):
+        db.execute("delete from workspace_members where user_id=?", (editor,))
+        return original(db, statements)
+
+    monkeypatch.setattr(SQLiteGateway, "batch", remove_first)
+    assert (
+        writer.patch(
+            "/service/911",
+            data=dict(title="Lost", autosave=1),
+            headers={"X-Service-Revision": "0"},
+        ).status_code
+        == 404
+    )
+    with app.app_context():
+        assert (
+            get_db().execute("select revision from services where id=911").fetchone()[0]
+            == 0
+        )

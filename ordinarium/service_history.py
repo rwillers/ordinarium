@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import flash, g, jsonify, redirect, render_template, request, url_for
 
+from .plan_access import plan_owner, editor_batch
 from .auth_session import login_required
 from .plan_context import build_plan_context
 from .planning_time import read_metadata
@@ -67,7 +68,7 @@ def checkpoint(owner, service_id, revision, label, kind="undo", clear_redo=True)
 
 def run_guarded(db, statements, revisions, owner):
     try:
-        db.batch(statements)
+        editor_batch(db, statements, owner)
     except Exception as error:
         for service_id, expected in revisions.items():
             row = db.fetch_one(
@@ -83,7 +84,7 @@ def save_edit(db, service_id, payload, update, extra=()):
     owner = payload["user_id"]
     revision = payload["revision"]
     supplied = request.headers.get("X-Service-Revision")
-    if supplied is not None and supplied != str(revision):
+    if (owner < 0 or supplied is not None) and supplied != str(revision):
         raise ServiceConflict
     statements = checkpoint(owner, service_id, revision, "Before edit")
     run_guarded(db, [*statements, *extra, update], {service_id: revision}, owner)
@@ -212,7 +213,7 @@ def register_history_routes(bp):
     @login_required
     def service_history(service_id):
         db = get_database_gateway()
-        owner = g.user["id"]
+        owner = plan_owner(service_id)
         revision = request.form.get("revision", type=int)
         current = db.fetch_one(
             "select revision from services where user_id=? and id=?",

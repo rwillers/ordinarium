@@ -6,6 +6,8 @@ import json
 
 from flask import g, request, redirect, render_template, url_for, flash, abort
 
+from .plan_access import plan_owner, editor_batch
+from .infrastructure import DatabaseStatement as SQL
 from .auth_session import login_required
 from .db import get_database_gateway
 from .planning_time import read_metadata
@@ -124,7 +126,7 @@ def register_review(bp):
         destination = request.args.get("destination", "owner")
         if destination not in DESTINATIONS:
             abort(404)
-        review = check_service(service_id, g.user["id"], destination)
+        review = check_service(service_id, plan_owner(service_id), destination)
         if not review:
             abort(404)
         if request.method == "POST":
@@ -154,7 +156,7 @@ def register_review(bp):
                     "error",
                 )
                 return redirect(review_url(service_id, destination))
-            update = get_database_gateway().execute(
+            statement = SQL(
                 """update services set planning_metadata=json_set(coalesce(planning_metadata,'{}'),'$.accepted_findings',json(?))
                 where id=? and user_id=? and revision=? and planning_metadata is ?""",
                 (
@@ -162,11 +164,14 @@ def register_review(bp):
                         sorted((set(selected) - one_time) | review["preserved"])
                     ),
                     service_id,
-                    g.user["id"],
+                    plan_owner(service_id),
                     review["revision"],
                     review["service"]["planning_metadata"],
                 ),
             )
+            update = editor_batch(
+                get_database_gateway(), [statement], plan_owner(service_id)
+            )[-1].metadata
             if not update.changes:
                 flash("The service changed. Check the latest version.", "error")
             elif download:
@@ -177,7 +182,7 @@ def register_review(bp):
                     service_id,
                     review["service"],
                     review["data"],
-                    g.user["id"],
+                    plan_owner(service_id),
                     reviewed=True,
                 )
             else:

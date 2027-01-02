@@ -1,0 +1,46 @@
+{% extends 'team_page.html' %}
+{% block location %}Copy from Personal{% endblock %}
+{% block team_content %}
+<h1>Copy from Personal</h1>
+<p>Your original stays private. The copy belongs to {{ team.name }}.</p>
+{% if choices %}
+<form method="post" class="team-fields">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label class="plan-field">What would you like to copy?
+<select name="source" required>
+<option value="">Choose an item</option>
+{% for group,label in [('service','Services'),('template','Service templates'),('element','Reusable elements'),('wording','House wording')] %}
+{% if choices|selectattr('kind','equalto',group)|list %}
+<optgroup label="{{ label }}">
+{% for row in choices if row.kind==group %}{% set value=group~':'~row.id %}
+<option value="{{ value }}" {% if key==value %}selected{% endif %}>{{ row.name }}{% if row.day %} · {{ team_day(row.day) }}{% endif %}</option>
+{% endfor %}</optgroup>
+{% endif %}
+{% endfor %}</select></label>
+<button class="plan-submit">Review copy</button>
+</form>
+{% else %}<p>There are no personal items to copy yet.</p>{% endif %}
+{% if data %}
+<section><h2>{{ selected.name }}</h2>
+{% if data.service %}
+<p>{{ data.service.rite }}{% if selected.day %} · {{ team_day(selected.day) }}{% endif %}</p>
+<p>The copy includes the order, hidden sections, supported choices{% if selected.kind=='service' %}, readings and propers{% endif %}. It leaves out free-text options, personal settings, history, people and links.</p>
+{% for group,items in [('Liturgical choices',data.service_option_values),('Readings',data.lesson_overrides),('Propers',data.proper_overrides)] %}
+{% if items %}
+<h3>{{ group }}</h3>
+<dl>{% for name,value in items.items() if name!='_readings' %}
+<dt>{{ name|replace('_',' ')|capitalize }}</dt><dd>{{ value|join(', ') if value is sequence and value is not string else value }}</dd>
+{% endfor %}</dl>
+{% endif %}
+{% endfor %}
+{% for row in data.custom_rows %}<h3>{{ row.title }}</h3><p class="copy-text">{{ row.text }}</p>{% endfor %}
+{% else %}<p class="copy-text">{{ data.text or data.replacement_text }}</p>{% endif %}
+<form method="post" class="team-fields">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="stamp" value="{{ stamp }}">
+<input type="hidden" name="source" value="{{ key }}">
+{% if selected.kind!='service' %}<label class="plan-field">Parish library name<input required maxlength="120" name="name" value="{{ selected.name }}"></label>{% endif %}
+<button class="plan-submit primary-action" name="confirm" value="yes">Copy to {{ team.name }}</button>
+</form></section>
+{% endif %}
+{% endblock %}

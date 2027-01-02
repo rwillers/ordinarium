@@ -46,3 +46,6 @@ register_text_library(bp)
 register_service_comparison(bp)
 
 __all__ = ["bp", "create_password_reset_token"]
+
+from .team_services import register_team_services
+register_team_services(bp)

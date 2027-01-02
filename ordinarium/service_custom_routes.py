@@ -2,6 +2,7 @@ import json
 
 from flask import flash, g, jsonify, redirect, request, url_for
 
+from .plan_access import plan_owner
 from .auth_session import login_required
 from .infrastructure import DatabaseStatement
 from .db import get_database_gateway
@@ -50,7 +51,7 @@ def register_service_custom_routes(bp):
             return redirect(url_for("main.service", service_id=service_id))
 
         db = get_database_gateway()
-        service_data = load_service_payload(db, service_id, g.user["id"])
+        service_data = load_service_payload(db, service_id, plan_owner(service_id))
         if not service_data:
             if is_autosave:
                 return jsonify({"ok": False, "error": "Service not found."}), 404
@@ -58,7 +59,7 @@ def register_service_custom_routes(bp):
         if custom_id:
             element = db.fetch_one(
                 "select id from service_custom_elements where id=? and service_id=? and user_id=? limit 1",
-                (custom_id, service_id, g.user["id"]),
+                (custom_id, service_id, plan_owner(service_id)),
             )
             if not element:
                 if is_autosave:
@@ -89,7 +90,7 @@ def register_service_custom_routes(bp):
         custom_id = db.allocate_id("service_custom_elements")
         change = DatabaseStatement(
             "insert into service_custom_elements (id, service_id, user_id, title, text) values (?, ?, ?, ?, ?)",
-            (custom_id, service_id, g.user["id"], title, text_value),
+            (custom_id, service_id, plan_owner(service_id), title, text_value),
         )
         custom_token = f"custom:{custom_id}"
 
@@ -102,7 +103,7 @@ def register_service_custom_routes(bp):
             order_tokens = [f"text:{row['id']}" for row in text_rows]
             custom_rows = db.fetch_all(
                 "select id from service_custom_elements where service_id=? and user_id=? order by created_at, id",
-                (service_id, g.user["id"]),
+                (service_id, plan_owner(service_id)),
             )
             order_tokens.extend([f"custom:{row['id']}" for row in custom_rows])
             order_tokens.append(custom_token)
@@ -141,14 +142,14 @@ def register_service_custom_routes(bp):
     def service_delete_custom_element(service_id, custom_id):
         wants_json = "application/json" in request.headers.get("Accept", "")
         db = get_database_gateway()
-        service_data = load_service_payload(db, service_id, g.user["id"])
+        service_data = load_service_payload(db, service_id, plan_owner(service_id))
         if not service_data:
             if wants_json:
                 return jsonify({"ok": False, "error": "Service not found."}), 404
             return render_error("Service not found.", 404)
         element = db.fetch_one(
             "select id from service_custom_elements where id=? and service_id=? and user_id=? limit 1",
-            (custom_id, service_id, g.user["id"]),
+            (custom_id, service_id, plan_owner(service_id)),
         )
         if not element:
             if wants_json:
@@ -156,7 +157,7 @@ def register_service_custom_routes(bp):
             return render_error("Custom element not found.", 404)
         change = DatabaseStatement(
             "delete from service_custom_elements where id=? and service_id=? and user_id=?",
-            (custom_id, service_id, g.user["id"]),
+            (custom_id, service_id, plan_owner(service_id)),
         )
 
         token = f"custom:{custom_id}"
