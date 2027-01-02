@@ -1,5 +1,6 @@
 CREATE TABLE service_approvals (
-  edition_id TEXT PRIMARY KEY NOT NULL REFERENCES service_editions(id) ON DELETE CASCADE,
+  submission_order INTEGER PRIMARY KEY AUTOINCREMENT,
+  edition_id TEXT UNIQUE NOT NULL REFERENCES service_editions(id) ON DELETE CASCADE,
   service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
   revision INTEGER NOT NULL,
   audience TEXT NOT NULL,
