@@ -40,11 +40,13 @@ def placement_title(token, title):
 
 
 def is_stock_token(token, rite=None):
+    if not isinstance(token, str):
+        return False
+    if rite in RITES:
+        return source_token(token) in RITES[rite].roles
     if token in PLACEMENTS:
-        return rite is None or (
-            rite in RITES and source_token(token) in RITES[rite].roles
-        )
-    return isinstance(token, str) and token.startswith("text:") and token[5:].isdigit()
+        return rite is None
+    return token.startswith("text:") and token[5:].isdigit()
 
 
 def role_for(token):

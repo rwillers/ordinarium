@@ -11,7 +11,8 @@ def test_two_independent_rows(planner, auth_client, service_factory):
         auth_client[1],
         660,
         rite=AST,
-        service_date="2027-02-07",
+        title="Sunday Eucharist",
+        service_date="2027-03-07",
         text_order=json.dumps([OPENING, PRAYER]),
     )
     page.goto("/service/660")

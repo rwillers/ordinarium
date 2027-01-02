@@ -37,6 +37,8 @@ def test_explicit_placement_only(app):
         (AST, [OPENING, OPENING], []),
         (AST, ["text:1283:invented"], []),
         (RAT, [OPENING], []),
+        (AST, ["text:89"], []),
+        (AST, ["text:99999"], []),
         (AST, [PRAYER], [OPENING]),
     ],
 )

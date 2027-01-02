@@ -119,7 +119,10 @@ def register_service_persist_routes(bp):
                 ),
             }
         )
-        if not valid_placement_order(
+        order_changed = "ids" in request.form or "disabled" in request.form
+        if (
+            order_changed or payload["rite"] != existing_data["rite"]
+        ) and not valid_placement_order(
             payload["rite"],
             parse_plan_tokens(payload["text_order"]),
             parse_plan_tokens(payload["text_disabled"]),
