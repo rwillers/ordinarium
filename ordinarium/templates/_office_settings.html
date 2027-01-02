@@ -1,14 +1,16 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/office-settings.css') }}">
 <dialog id="office-settings" data-liturgy="{{ special_rite or '' }}" aria-labelledby="office-heading"
 	{% if office_groups and config.ESV_PREVIEWS_ENABLED and service_id %}data-preview="{{ url_for('main.esv_preview', service_id=service_id) }}"{% endif %}>
-	<form method="post" action="{{ url_for('main.service_option_values', service_id=service_id) }}">
+	<form {% if pastoral_groups %}data-visibility="{{ url_for('main.pastoral_visibility',slug=special_rite) }}"{% endif %} method="post"  action="{{ url_for('main.service_option_values', service_id=service_id) }}">
 		<div class="office-heading">
 			<h3 id="office-heading" tabindex="-1" autofocus>{{ service.title if special_rite else service.rite }} settings</h3>
 			<p>{{ service.service_date|full_date if service.service_date else '' }}</p>
 		</div>
 		<div class="office-groups">
 			{% set groups = [('', special_fields)] if special_fields else office_groups %}
-            {% if special_rite == 'vigil' %}
+            {% if pastoral_groups %}
+                {% set groups = pastoral_groups %}
+            {% elif special_rite == 'vigil' %}
                 {% set groups = [
                     ('Service of Light', ['special.vigil_leader', 'special.mark', 'special.studs', 'special.linked']),
                     ('Service of Lessons', ['special.lessons', 'special.alternate']),
@@ -29,6 +31,9 @@
             {% if title %}
 			<details {% if special_rite == 'vigil' %}name="vigil-parts" {% endif %}{% if loop.first %}open{% endif %}>
 				<summary>{{ title }}</summary>
+                {% if title == 'Participants' %}
+                <p class="template-hint">Names are optional. Plan editors can see them. Changing participants resets sharing to placeholders. Review names before including them in shared services, downloads and Planning Center. Copies and templates omit participant fields.</p>
+                {% endif %}
             {% endif %}
 				<div class="office-fields">
 				{% for key in keys %}

@@ -1,0 +1,7 @@
+{% if pastoral_services() %}
+<optgroup label="Pastoral services" data-pastoral>
+    {% for key, title in pastoral_services().items() %}
+    <option value="special:{{ key }}"{% if request.form.start == 'special:' ~ key %} selected{% endif %}>{{ title }}</option>
+    {% endfor %}
+</optgroup>
+{% endif %}

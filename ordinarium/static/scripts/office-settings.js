@@ -48,7 +48,54 @@ window.addEventListener('pagehide', () => {
 		return Object.entries(values()).filter(([key, value]) => JSON.stringify(initial[key]) !== JSON.stringify(value))
 	}
 
-	function refreshFields() {
+    let requestNumber = 0
+    let participantKeys
+    const visibility = form.dataset.visibility
+    const display = form.elements.namedItem('special.include_names')
+    if (visibility) {
+        form.addEventListener('input', event => {
+            if (event.target.name.startsWith('special.person_')) display.value = 'omit'
+        })
+    }
+
+    async function updatePastoralFields() {
+        const number = ++requestNumber
+        const submit = form.querySelector('[type=submit]')
+        submit.disabled = true
+        const options = Object.fromEntries(fields.filter(field => field.options && field !== display)
+            .map(field => [field.name, field.value]))
+        try {
+            const response = await fetch(visibility, {
+                method: 'POST',
+                headers: { ...csrfHeaders, 'Content-Type': 'application/json' },
+                body: JSON.stringify(options)
+            })
+            const data = await response.json()
+            if (number !== requestNumber) return
+            const active = new Set(data.fields)
+            if (!response.ok || !active.size) throw new Error()
+            const participants = data.fields.filter(key => key.startsWith('special.person_')).join()
+            if (participantKeys != null && participants !== participantKeys) display.value = 'omit'
+            participantKeys = participants
+            for (const field of fields) {
+                field.closest('label').hidden = field.disabled = !active.has(field.name)
+            }
+            for (const group of form.querySelectorAll('details')) {
+                group.hidden = !group.querySelector('label:not([hidden])')
+            }
+            error.textContent = ''
+            submit.disabled = false
+        } catch {
+            if (number === requestNumber) error.textContent = 'Unable to check the settings. Reopen them to try again.'
+        }
+    }
+
+    function refreshFields(event) {
+        if (visibility) {
+            if (!event) participantKeys = null
+            if (!event || (event.target.options && event.target !== display)) updatePastoralFields()
+            return
+        }
 		for (const [select,input] of replacements) {
             input.required = select.value === 'custom'
             input.disabled = !input.required
@@ -173,7 +220,10 @@ window.addEventListener('pagehide', () => {
             const first = form.elements.namedItem(key).options?.[0].value
 			patch[key] = !value || value === first ? null : value
 		}
-		if (!Object.keys(patch).length) return dialog.close()
+		if (visibility && Object.keys(patch).length) {
+            patch[display.name] = display.disabled || display.value !== 'show' ? null : 'show'
+        }
+        if (!Object.keys(patch).length) return dialog.close()
 		error.textContent = ''
 		busy = true
 		form.inert = true

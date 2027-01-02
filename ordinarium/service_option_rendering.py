@@ -31,7 +31,18 @@ def apply_service_option_overrides(ordinaries, service_option_values, season=Non
     updated = []
     for item in ordinaries:
         output = dict(item)
-        if output.get("type") == "custom" or output.get("house_use_applied"):
+        if (
+            output.get("type") == "custom"
+            or output.get("house_use_applied")
+            or str(output.get("token")).startswith(
+                (
+                    "special:burial:",
+                    "special:marriage:",
+                    "special:baptism:",
+                    "special:confirmation:",
+                )
+            )
+        ):
             updated.append(output)
             continue
         title = _normalize_title(output.get("title"))

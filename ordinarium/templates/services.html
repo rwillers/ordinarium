@@ -302,6 +302,7 @@
 					<label for="service-rite-select">Rite</label>
 					<select name="rite" id="service-rite-select">
 						{% from '_rite_options.html' import rite_choices %}{{ rite_choices(rite_options, default_rite) }}
+{% include '_pastoral_choices.html' %}
 					</select>
 				</p>
 				<div class="plan-field starting-options" role="group" aria-labelledby="starting-point">

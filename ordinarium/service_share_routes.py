@@ -1,5 +1,5 @@
 from .plan_access import plan_owner
-from . import special
+from . import special, pastoral
 from .reading_choices import selections, update_reading, remove_selection, reading_label
 from .planning_time import read_metadata
 from flask import flash, g, jsonify, redirect, render_template_string, request, url_for
@@ -26,6 +26,20 @@ PROPER_OVERRIDE_TYPES = {
 
 
 def register_service_share_routes(bp):
+    @bp.post("/pastoral/<slug>/fields")
+    @login_required
+    def pastoral_visibility(slug):
+        if slug not in pastoral.TITLES:
+            return jsonify(ok=False), 404
+        choices = special.module(slug).OPTIONS
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or any(
+            k not in choices or not isinstance(v, str) or v not in choices[k][1]
+            for k, v in data.items()
+        ):
+            return jsonify(ok=False), 400
+        return jsonify(fields=sorted(pastoral.visible(slug, data)))
+
     def _normalize_option_patch_payload(value):
         if not isinstance(value, dict):
             return None
@@ -75,8 +89,20 @@ def register_service_share_routes(bp):
                 merged[option_key] = option_value
         if merged.get("special.rite"):
             try:
+                if merged["special.rite"] in pastoral.TITLES:
+                    if (
+                        any(k.startswith(pastoral.PREFIX) for k in patch_values)
+                        or pastoral.visible(merged["special.rite"], merged)
+                        != pastoral.visible(
+                            merged["special.rite"], service["service_option_values"]
+                        )
+                    ) and pastoral.DISPLAY not in patch_values:
+                        merged.pop(pastoral.DISPLAY, None)
                 special.validate(merged)
-            except ValueError:
+                pastoral.check_day(merged, service.get("service_date"))
+            except ValueError as exc:
+                if merged.get("special.rite") in pastoral.TITLES:
+                    return None, str(exc)
                 return None, "Check the selected leader and the service options."
         from .offices import OFFICES, readings
         from datetime import date

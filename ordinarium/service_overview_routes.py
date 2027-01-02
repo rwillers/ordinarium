@@ -17,6 +17,7 @@ from .planning_defaults import (
 )
 from .planning_time import ScheduleError, validate_schedule
 from .special import TITLES
+from . import pastoral
 from .special_dates import configure, selection, special_key
 from .db import get_database_gateway
 from .error_pages import render_error
@@ -455,6 +456,7 @@ def register_service_overview_routes(bp):
     def services_create():
         return _create_service_from_request()
 
+    bp.add_app_template_global(lambda: pastoral.TITLES, "pastoral_services")
     bp.add_app_template_global(lambda rite: rite in OFFICES, "is_office")
 
     @bp.route("/services/new", methods=["GET", "POST"])
@@ -677,6 +679,13 @@ def register_service_overview_routes(bp):
                     "Copy liturgical options only between services of the same liturgy.",
                     400,
                 )
+            if "service_option_values" in fields:
+                try:
+                    pastoral.check_day(
+                        source_copy["service_option_values"], payload["service_date"]
+                    )
+                except ScheduleError as exc:
+                    return render_error(exc.user_message, 400)
             custom = (
                 db.fetch_all(
                     "select id,title,text from service_custom_elements where service_id=? order by id",

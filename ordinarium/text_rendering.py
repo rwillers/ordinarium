@@ -477,8 +477,13 @@ def build_rendered_ordinaries(
     offertory_sentence = _resolve_offertory_sentence(
         db, OFFERTORY_DEFAULT_PREFIX, saved_data.get("offertory_sentence_id")
     )
-    proper_preface = None
-    if season:
+    from .pastoral import preface
+
+    occasion = preface(special, options)
+    proper_preface = (
+        fetch_text("proper_preface", "occasion", occasion) if occasion else None
+    )
+    if not proper_preface and season:
         proper_preface = fetch_text(
             "proper_preface", "season", season, random_choice=True
         )

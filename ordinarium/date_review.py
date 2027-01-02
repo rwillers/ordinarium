@@ -50,7 +50,7 @@ def appointments(db, owner):
         if row["filter_type"] == "proper":
             k = (key, "proper", row["filter_content"])
             catalogue.setdefault(k, []).append((row["default_order"] or 0, value))
-        elif row["filter_type"] == "season":
+        elif row["filter_type"] in ("season", "occasion"):
             catalogue.setdefault((key, row["filter_content"]), value)
         elif (row["filter_type"], row["filter_content"]) in (
             ("other", "At Any Time"),
@@ -75,6 +75,23 @@ def liturgy(row, catalogue, observance):
         if "service_option_values" in fields
         else {}
     )
+    from . import pastoral, special
+
+    if slug in pastoral.TITLES:
+        settings = {**payload.get("service_option_values", {}), **options}
+        rite = special.module(slug)
+        occasion = pastoral.preface(slug, settings)
+        if hasattr(rite, "appointments"):
+            result = [
+                (key.replace("_", " ").title(), ref, False)
+                for key, ref in rite.appointments(settings).items()
+                if ref
+            ]
+            if rite.uses_communion(settings):
+                result.append(
+                    ("Preface", catalogue.get(("proper_preface", occasion)), False)
+                )
+            return result
     if slug == "vigil":
         from .vigil_lessons import DATA, selection
 
@@ -109,6 +126,12 @@ def liturgy(row, catalogue, observance):
         ("proper_preface", "Preface", "proper_preface"),
         ("acclamation", "Acclamation", "acclamation"),
     ):
+        if slug in pastoral.TITLES and kind == "proper_preface":
+            if not rite.uses_communion(settings):
+                continue
+            if occasion:
+                result.append((label, catalogue.get((kind, occasion)), False))
+                continue
         if slug in ("friday", "saturday") and kind == "proper_preface":
             continue
         if slug and kind == "acclamation" and order != "eucharist":

@@ -143,7 +143,7 @@
 	{% if ordinary.title == 'The Prayer of Humble Access' and service_option_values.get('humble_access.grace_intro') %}
 		{% set service_option_indicator_value = 'set' %}
 	{% endif %}
-	{% if ordinary.house_use_applied or office_groups %}
+	{% if ordinary.house_use_applied or office_groups or (pastoral_groups and ordinary.token.startswith('special:')) %}
 		{% set lesson_kind = '' %}
 		{% set is_offertory = false %}
 		{% set proper_key = '' %}

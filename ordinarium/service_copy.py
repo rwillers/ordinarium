@@ -3,6 +3,7 @@ import json
 from .infrastructure import DatabaseStatement
 from .office_plan import ROLES
 from .passion import NAMES
+from .pastoral import anonymous, PREFIX
 from .placements import PLACEMENTS, EXHORTATION, placement_options
 from .order_1662_rules import align_copy, remember
 from .planning_time import read_metadata
@@ -102,7 +103,7 @@ def template_configuration(source):
         "disabled_tokens": source["disabled_tokens"],
         "service_option_values": {
             k: v
-            for k, v in source["service_option_values"].items()
+            for k, v in anonymous(source["service_option_values"]).items()
             if k
             not in (
                 *("special." + name for name in NAMES),
@@ -164,6 +165,9 @@ def placement_visibility(order, disabled):
 def configuration_statements(
     db, user_id, source, target_id, payload, fields, new=False
 ):
+    prior_options = (
+        {} if new else parse_json_object(payload.get("service_option_values"))
+    )
     before = parse_plan_tokens(payload.get("text_order"))
     prior = remember(
         parse_plan_tokens(payload.get("text_disabled")),
@@ -227,7 +231,14 @@ def configuration_statements(
         "service_option_values",
     ):
         if key in fields:
-            payload[key] = source[key]
+            payload[key] = (
+                {
+                    **anonymous(source[key]),
+                    **{k: v for k, v in prior_options.items() if k.startswith(PREFIX)},
+                }
+                if key == "service_option_values"
+                else source[key]
+            )
     if "order" in fields or "service_option_values" in fields:
         payload["service_option_values"] = placement_options(
             parse_plan_tokens(payload["text_order"]),
