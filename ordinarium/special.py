@@ -12,13 +12,15 @@ TITLES = {
     "maundy": "Maundy Thursday",
     "friday": "Good Friday",
     "saturday": "Holy Saturday",
+    "vigil": "The Great Vigil of Easter",
 }
 DATES = {
     -46: ("ash",),
     -7: ("palm",),
     -3: ("maundy",),
     -2: ("friday",),
-    -1: ("saturday",),
+    -1: ("saturday", "vigil"),
+    0: ("vigil",),
 }
 
 
@@ -77,6 +79,10 @@ def compose(items, order, options):
             }.get(part)
             if label:
                 row["placement_label"] = label
+            if slug == "vigil":
+                row["text"] = module(slug).adapt(part, row["text"], options)
+                if part == "second_lesson":
+                    row["placement_label"] = "Epistle"
             if part == "collect" and not row.get("house_use_applied"):
                 row["text"] = row["text"].replace("*Officiant*", "*Celebrant*")
             if part in ("first_lesson", "second_lesson"):
@@ -105,6 +111,10 @@ def compose(items, order, options):
                 disabled=False,
                 default_order=len(rows),
             )
+        if row["token"].startswith("special:vigil:lesson_"):
+            from .vigil_lessons import DATA
+
+            row["reference"] = DATA[int(key.split("_")[-1]) - 1][1]
         if row["token"].endswith(":passion"):
             from .passion import assignments
 
@@ -126,4 +136,6 @@ def compose(items, order, options):
 
 def fixed_proper(options, key):
     slug = options.get("special.rite")
-    return bool(slug and (key == "proper_preface" or slug in ("friday", "saturday")))
+    return bool(
+        slug and (key == "proper_preface" or slug in ("friday", "saturday", "vigil"))
+    )

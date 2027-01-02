@@ -33,7 +33,7 @@
 </div>
 {% if not row.done %}
 <p class="observance-name">{{ row.payload.title or 'No appointed observance' }}</p>
-<p class="service-source">{{ row.payload.rite }} · {{ row.meta.template_name or (row.source.service.title if row.source else 'Rite defaults') }}</p>
+<p class="service-source">{% if not row.special %}{{ row.payload.rite }} · {% endif %}{{ row.meta.template_name or (row.source.service.title if row.source else 'Rite defaults') }}</p>
 {% for match in row.existing %}
 <p>Already planned · {{ match.clock or 'Date only' }} {{ match.location or '' }}
 {% if match.id %}<a href="{{ url_for('main.service',service_id=match.id) }}">View existing</a>{% else %}Earlier in this review{% endif %}</p>

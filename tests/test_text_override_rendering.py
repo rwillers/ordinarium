@@ -100,7 +100,7 @@ def test_house_use_applies_to_anonymous_share_and_is_account_scoped(
     )
     owner_share = str(uuid.uuid4())
     other_share = str(uuid.uuid4())
-    dangerous = HOUSE_ACCLAMATION + "\n\n<script>alert(1)</script> {{ 7 * 7 }}"
+    dangerous = HOUSE_ACCLAMATION + "\n\n<script>alert(1)</script> calculation={{ 7 * 7 }}"
     with app.app_context():
         candidates = get_database_gateway().fetch_all(
             """
@@ -157,8 +157,8 @@ def test_house_use_applies_to_anonymous_share_and_is_account_scoped(
     other_page = client.get(f"/share/{other_share}").get_data(as_text=True)
     assert "Blessed be God: Father, Son, and Holy Spirit" in owner_page
     assert "Blessed be God: Father, Son, and Holy Spirit" not in other_page
-    assert "{{ 7 * 7 }}" in owner_page
-    assert "49" not in owner_page
+    assert "calculation={{ 7 * 7 }}" in owner_page
+    assert "calculation=49" not in owner_page
     assert "<script>alert(1)</script>" not in owner_page
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in owner_page
     assert "House use applied" not in owner_page

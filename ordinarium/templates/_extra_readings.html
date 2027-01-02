@@ -1,4 +1,4 @@
-{% if extra_readings and service_option_values.get('special.rite') != 'palm' %}
+{% if extra_readings and service_option_values.get('special.rite') not in ('palm', 'vigil') %}
 <details class="extra-readings">
 	<summary>Additional readings ({{ extra_readings|length }})</summary>
 	<p class="template-hint">Choose which readings to include. {% if extra_readings|length > 1 %}Numbers pair each optional Vigil lesson with its response.{% endif %}</p>

@@ -3293,6 +3293,7 @@
 </div>
 
 <script src="{{ url_for('static', filename='scripts/service_dialogs.js') }}"></script>
+{% if special_rite == 'vigil' %}<script src="{{ url_for('static', filename='scripts/vigil-settings.js') }}"></script>{% endif %}
 {% if office_groups or special_fields %}
 <script src="{{ url_for('static', filename='scripts/office-settings.js') }}"></script>
 {% endif %}

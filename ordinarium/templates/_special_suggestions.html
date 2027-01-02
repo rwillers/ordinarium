@@ -1,4 +1,9 @@
+<style>
+    #special-suggestions:not([hidden]) { display: flex; gap: 8px; flex-wrap: wrap; }
+    #special-suggestions button { flex: 1 1 auto; min-height: 44px; }
+</style>
 <div id="special-suggestions" role="group" aria-label="Appointed liturgies" hidden></div>
+<small id="vigil-window" class="template-hint" hidden>Schedule the Vigil after sunset on Holy Saturday or before sunrise on Easter Day.</small>
 <script>
 function suggestLiturgies(select, choices) {
     const host = document.getElementById("special-suggestions")
@@ -17,7 +22,8 @@ function suggestLiturgies(select, choices) {
             const button = document.createElement("button")
             button.type = "button"
             button.className = "plan-submit"
-            button.textContent = "Use " + label + " liturgy"
+            button.textContent = key === "vigil" ? "Plan the Great Vigil of Easter" :
+                key === "saturday" ? "Plan Holy Saturday" : "Use " + label + " liturgy"
             button.onclick = () => {
                 select.value = value
                 select.dispatchEvent(new Event("change", {bubbles:true}))
@@ -37,6 +43,7 @@ function suggestLiturgies(select, choices) {
         const active = select.value.startsWith("special:")
         if (!active) select.dataset.previous = select.value
         host.hidden = active || !host.childElementCount
+        document.getElementById("vigil-window").hidden = select.value !== "special:vigil"
         const row = document.getElementById("service-observance-row")
         if (row) row.hidden = active
     }

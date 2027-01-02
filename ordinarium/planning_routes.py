@@ -242,7 +242,14 @@ def register_planning_routes(bp):
         )
         if not parish or parish["owner_id"] != owner or not item:
             return render_error("Template not found.", 404)
+        from .special_dates import special_key
+
         config = parish_snapshot(json.loads(item["configuration"]), template_id)
+        if special_key(config):
+            return render_error(
+                "Use the parish library for a special liturgy. Parish defaults apply to every date.",
+                400,
+            )
         old = db.fetch_one(
             "select id,name from parish_templates where parish_id=? and rite=?",
             (parish["id"], item["rite"]),
@@ -386,7 +393,9 @@ def register_planning_routes(bp):
                 from .triduum import validate_time
 
                 validate_time(
-                    service["service_option_values"].get("special.rite"), values
+                    service["service_option_values"].get("special.rite"),
+                    values,
+                    service["service_date"],
                 )
                 if values.get("export_format", "pdf") not in ("pdf", "docx"):
                     raise ValueError("Choose PDF or Word.")

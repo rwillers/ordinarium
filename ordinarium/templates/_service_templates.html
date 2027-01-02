@@ -11,7 +11,7 @@
 		<div class="template-name">
 			<strong>{{ item.name }}</strong>
 			{% if item.is_default %}<span>Default</span>{% endif %}
-			<small>{{ item.rite }}{% if item.parish %} · {{ parish.name }}{% endif %}{% if item.settings.time %} · {{ item.settings.time }}{% endif %}</small>
+			<small>{{ item.rite_label or item.rite }}{% if item.parish %} · {{ parish.name }}{% endif %}{% if item.settings.time %} · {{ item.settings.time }}{% endif %}</small>
 		</div>
 		<button class="plan-submit" type="button" data-use-template="{{ item.id }}" data-rite="{{ item.rite }}">Add services</button>
         {% if item.parish %}
@@ -26,12 +26,12 @@
         {% else %}
         {% call dropdown_menu(variant='icon', toggle_aria_label='Manage ' ~ item.name, toggle_classes='plan-menu-toggle', layered=true) %}
             <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.template_preferences',template_id=item.id) }}">Template preferences</a>
-            {% if parish and parish.owner_id==g.user.id %}
+            {% if not item.special and parish and parish.owner_id==g.user.id %}
             <a class="dropdown-menu-item" role="menuitem" href="{{ url_for('main.publish_template',template_id=item.id) }}">Review parish default</a>
             {% endif %}
             <form method="post" action="{{ url_for('main.manage_service_template', template_id=item.id) }}">
 				<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-				<button class="dropdown-menu-item" role="menuitem" name="action" value="{{ 'clear' if item.is_default else 'default' }}">{{ 'Clear default' if item.is_default else 'Make default for this rite' }}</button>
+{% if not item.special or item.is_default %}				<button class="dropdown-menu-item" role="menuitem" name="action" value="{{ 'clear' if item.is_default else 'default' }}">{{ 'Clear default' if item.is_default else 'Make default for this rite' }}</button>{% endif %}
 				<button class="dropdown-menu-item dropdown-menu-delete" role="menuitem" name="action" value="delete" data-delete-template>Delete template</button>
 			</form>
 		{% endcall %}

@@ -182,7 +182,18 @@ def build_plan_context(
         appointments = available_choices(
             service_data["service_date"], observance_handle
         )
-    if service_option_values.get("special.rite") in ("palm", "friday", "saturday"):
+    vigil_lessons = []
+    if service_option_values.get("special.rite") == "vigil":
+        from .vigil_lessons import LESSONS
+
+        vigil_lessons = LESSONS
+        appointments = {}
+    if service_option_values.get("special.rite") in (
+        "palm",
+        "friday",
+        "saturday",
+        "vigil",
+    ):
         from .passion import appointments as passion_appointments
 
         refs, _ = passion_appointments(
@@ -191,6 +202,7 @@ def build_plan_context(
         lesson_defaults.update(refs)
     chosen = selections(lesson_overrides)
     return {
+        "vigil_lessons": vigil_lessons,
         "office_groups": office_groups,
         "triduum_links": links(
             db, user_id, service_id, service_data["service_date"], service_option_values

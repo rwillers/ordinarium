@@ -51,6 +51,8 @@ def resolve_subcycle(service_date):
 def resolve_observance(service_date, handle=None):
     if not service_date:
         return None
+    if handle == "EasterEve" and service_date == easter_date(service_date.year):
+        service_date -= timedelta(days=1)
     options = resolve_observance_options(service_date, preserve=handle)
     if not options:
         return None

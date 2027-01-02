@@ -206,7 +206,10 @@ def parish_snapshot(configuration, template_id):
     snapshot["service_option_values"] = {
         key: value
         for key, value in snapshot["service_option_values"].items()
-        if SERVICE_OPTION_DEFINITIONS.get(key, {}).get("input_type") != "text"
+        if (
+            key == "special.lessons"
+            or SERVICE_OPTION_DEFINITIONS.get(key, {}).get("input_type") != "text"
+        )
         and isinstance(value, (str, list))
         and (
             isinstance(value, str)
