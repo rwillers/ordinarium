@@ -64,3 +64,61 @@ def test_reading_picker(planner, auth_client, service_factory):
     extras.locator("summary").click()
     expect(vigil.locator("[data-reading-summary]")).to_contain_text("Psalm (114)")
     expect(vigil.locator("[data-reading-summary]")).to_contain_text("New Coverdale")
+
+
+def test_coverdale_display_and_custom_range(planner, app):
+    from ordinarium.scripture_activation import confirm_preview
+
+    page = planner
+    app.config.update(WEB_DISABLED=True)
+    with app.app_context():
+        confirm_preview()
+    page.goto("/service/101")
+    psalm = page.locator('[data-lesson-kind="psalm"]')
+    edit = psalm.locator("[data-service-option-edit]")
+    edit.click()
+    dialog = page.get_by_role("dialog")
+    source = dialog.locator("[data-reading-source]")
+    display = dialog.locator("[data-reading-display]")
+    choice = dialog.locator("[data-reading-choice]")
+    preview = dialog.locator("#service-option-preview-content")
+    expect(source.locator("option[value=WEB]")).to_have_count(0)
+    source.select_option("NEW_COVERDALE")
+    expect(display).to_be_visible()
+    display.select_option("full")
+    source.select_option("NIV")
+    expect(display).to_be_hidden()
+    expect(display).to_have_value("reference")
+    source.select_option("NEW_COVERDALE")
+    expect(display).to_have_value("full")
+    choice.select_option("custom")
+    dialog.locator("[data-legacy-lesson-custom-input]").fill("Psalm 119:1–8")
+    expect(dialog.get_by_role("status").filter(has_text="whole psalm")).to_be_visible()
+    page.wait_for_function(
+        "document.querySelector('#service-option-preview-content').innerText.length > 300"
+    )
+    expect(preview).to_contain_text("119")
+    assert preview.inner_text().count("*") >= 8
+    assert preview.locator("br").count() >= 8
+    for width in (1280, 768, 390, 320):
+        page.set_viewport_size({"width": width, "height": 880})
+        assert dialog.evaluate("node => node.scrollWidth <= node.clientWidth")
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= window.innerWidth"
+        )
+        capture = os.environ.get("READING_SCREENSHOTS")
+        if capture:
+            dialog.evaluate("node => node.scrollTop = 0")
+            page.screenshot(path=Path(capture) / f"coverdale-{width}.png")
+            preview.evaluate("node => node.scrollIntoView({block: 'center'})")
+            page.screenshot(path=Path(capture) / f"coverdale-preview-{width}.png")
+    dialog.get_by_role("button", name="Save", exact=True).click()
+    expect(psalm.locator("[data-reading-summary]")).to_contain_text("Full text")
+    page.reload()
+    edit.click()
+    expect(display).to_have_value("full")
+    expect(source).to_have_value("NEW_COVERDALE")
+    expect(choice).to_have_value("custom")
+    expect(dialog.locator("[data-legacy-lesson-custom-input]")).to_have_value(
+        "Psalm 119:1–8"
+    )

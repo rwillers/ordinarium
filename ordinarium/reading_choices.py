@@ -112,7 +112,7 @@ def update_reading(service, key, patch):
         raise ValueError("Choose a valid translation, portion and display.")
     if source == "WEB" and web_retired() and saved.get(key, {}).get("source") != "WEB":
         raise ValueError("World English Bible is unavailable for new readings.")
-    if display == "full" and source != "WEB":
+    if display == "full" and source not in ("WEB", "NEW_COVERDALE"):
         raise ValueError("Only references are available for this edition.")
     item_id = None
     if mode == "omit" and key not in LESSON_KEY_BY_READING.values():
@@ -145,6 +145,10 @@ def update_reading(service, key, patch):
         or not citation.lower().startswith(("psalm ", "psalms ", "ps "))
     ):
         raise ValueError("Choose the New Coverdale Psalter only for a psalm.")
+    if source == "NEW_COVERDALE" and display == "full":
+        from .psalter import portions
+
+        portions(citation)
     saved[key] = dict(
         citation=citation,
         source=source,
