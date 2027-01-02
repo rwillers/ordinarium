@@ -4,7 +4,7 @@ from .offices import OFFICES
 from .planning_time import ScheduleError
 from .special import AST, choices
 
-HANDLES = {"ash": "AshWednesday"}
+HANDLES = {"ash": "AshWednesday", "palm": "PalmSunday"}
 
 
 def selection(value):

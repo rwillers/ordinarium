@@ -7,3 +7,7 @@ Run `pytest tests/test_special*.py` and `CHROMIUM_PATH=/usr/bin/chromium pytest 
 ## 6C.1 · Ash Wednesday
 
 Check February 10, 2027. See pp. 543–552. Move the Invitation with its silence, omit ashes, change the Officiant and check the prayer for pardon replaces absolution. With Communion, resume at the Offertory with the Lenten preface. Otherwise follow the Peace with the Lord’s Prayer. Verify the [desktop](screenshots/ash-settings.png) and [mobile](screenshots/ash-settings-mobile.png) settings.
+
+## 6C.2 · Palm Sunday
+
+BCP pp. 554–558. Choose March 21, 2027 and verify the entry Gospel is Mark 11:1–11a and the shorter Passion is Mark 15:1–39. Compare [reader assignments](screenshots/palm-readers.png) with the [mobile plan](screenshots/palm-plan-mobile.png). Reader names appear in the service, including shared and printed copies. Check the parts and the standing and kneeling cues in the reader edition. Saved templates omit names. Repeat in Years A and C with the longer Passion and check the procession appears once. Run the special tests above and `pytest tests/test_passion_outputs.py`.

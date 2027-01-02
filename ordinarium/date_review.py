@@ -69,16 +69,44 @@ def liturgy(row, catalogue, observance):
     refs = _resolve_lesson_references(
         payload["service_date"], payload["observance_handle"]
     )
+    slug = special_key(payload)
+    options = (
+        source.get("service_option_values", {})
+        if "service_option_values" in fields
+        else {}
+    )
+    order = options.get("special.order", "both")
+    if slug == "palm":
+        from .passion import appointments
+
+        fixed, _ = appointments(options, payload["service_date"])
+        refs.update(fixed)
+        lessons = {key: value for key, value in lessons.items() if key not in fixed}
+        entry = ("Triumphal Entry Gospel", refs.pop("procession_gospel"), False)
+        if order == "palms":
+            return [entry]
     result = [
         (key.replace("_", " ").title(), lessons.get(key) or ref, bool(lessons.get(key)))
         for key, ref in refs.items()
     ]
+    if slug == "palm":
+        result[-1] = ("Passion Gospel", refs["gospel"], False)
+        if order != "eucharist":
+            result.insert(0, entry)
     for key, label, kind in (
         ("collect_of_the_day", "Collect", "collect"),
         ("proper_preface", "Preface", "proper_preface"),
         ("acclamation", "Acclamation", "acclamation"),
     ):
-        replacement = propers.get(key)
+        if slug and kind == "acclamation" and order != "eucharist":
+            continue
+        if (
+            slug == "ash"
+            and kind == "proper_preface"
+            and options.get("special.communion") == "no"
+        ):
+            continue
+        replacement = None if slug and kind == "proper_preface" else propers.get(key)
         if replacement:
             value = catalogue.get((kind, str(replacement)))
             if not value:

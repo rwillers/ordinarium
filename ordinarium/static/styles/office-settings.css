@@ -93,3 +93,8 @@
 #page .plan-row input[name=ordinaries][hidden] { display: none; }
 #page .plan-list-table:has(input[name=ordinaries][hidden]):not(:has([data-custom-id])) .shared-table-select { display: none; }
 #page #office-settings[data-liturgy=ash] .office-fields label:last-child { grid-column: auto; }
+
+#office-settings .office-fields label:has([name="special.order"], [name="special.reader"], [name="special.passion"]) { grid-column: 1/-1; }
+#page #office-settings[data-liturgy=palm] .office-fields label:has([name="special.crowd"]) { grid-column: 1/-1; }
+
+#page .plan-item .passion-assignment { display: block; overflow-wrap: anywhere; }

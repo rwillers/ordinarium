@@ -2,6 +2,7 @@ import json
 
 from .infrastructure import DatabaseStatement
 from .office_plan import ROLES
+from .passion import NAMES
 from .placements import PLACEMENTS, EXHORTATION, placement_options
 from .order_1662_rules import align_copy, remember
 from .planning_time import read_metadata
@@ -104,6 +105,7 @@ def template_configuration(source):
             for k, v in source["service_option_values"].items()
             if k
             not in (
+                *("special." + name for name in NAMES),
                 "office.first",
                 "office.second",
                 "office.psalm_selection",
