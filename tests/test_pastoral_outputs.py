@@ -9,6 +9,7 @@ from test_date_review import ticket, PATH
     "slug,person,marker",
     [
         ("burial", "deceased", "Commendation"),
+        ("marriage", "bride", "The Consent"),
     ],
 )
 def test_pastoral_outputs(slug, person, marker, app, auth_client, service_factory):
@@ -84,3 +85,29 @@ def test_burial_communion_and_appointments(auth_client, service_factory):
         ).status_code
         == 400
     )
+
+
+def test_wedding_appointments_and_signing(auth_client, service_factory):
+    client, owner = auth_client
+    service_factory(
+        owner,
+        392,
+        rite=AST,
+        title="Holy Matrimony",
+        service_date="2027-05-09",
+        season="Easter",
+        service_option_values={
+            "special.rite": "marriage",
+            "special.marriage_communion": "yes",
+        },
+    )
+    assert "love of wife and husband" in client.get("/service/392/view").text
+    assert (
+        client.post(
+            "/service/392/service-options",
+            json={"option_values": {"special.marriage_service": "banns"}},
+        ).status_code
+        == 200
+    )
+    view = client.get("/service/392/view").text
+    assert "Banns of Marriage" in view and "love of wife and husband" not in view

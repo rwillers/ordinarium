@@ -401,7 +401,9 @@ def build_rendered_ordinaries(
     if special:
         from .special import TITLES
 
-        title = TITLES[special]
+        from .pastoral import display_title
+
+        title = display_title(options, TITLES[special])
     if special == "vigil":
         options = {
             "dismissal.alleluia_mode": "on",
