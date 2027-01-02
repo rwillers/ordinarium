@@ -38,7 +38,12 @@ def register_service_share_routes(bp):
             for k, v in data.items()
         ):
             return jsonify(ok=False), 400
-        return jsonify(fields=sorted(pastoral.visible(slug, data)))
+        defaults = {}
+        if slug == "burial":
+            from .special_burial import automatic_readings
+
+            defaults = automatic_readings(data)
+        return jsonify(fields=sorted(pastoral.visible(slug, data)), defaults=defaults)
 
     def _normalize_option_patch_payload(value):
         if not isinstance(value, dict):

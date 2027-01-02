@@ -14,6 +14,8 @@ NAMES = ("reader", "narrator", "jesus", "pilate", "others")
 
 
 def locked(options):
+    if options.get("special.rite") in ("burial", "marriage"):
+        return ("lesson_1", "psalm", "lesson_2", "gospel")
     if options.get("special.rite") == "vigil":
         return ("lesson_1", "psalm", "lesson_2", "gospel", "vigil_psalm")
     if options.get("special.rite") == "palm":
@@ -26,6 +28,10 @@ def locked(options):
 
 
 def appointments(options, day):
+    if options.get("special.rite") in ("burial", "marriage"):
+        from .special import module
+
+        return module(options["special.rite"]).appointments(options), {}
     if options.get("special.rite") == "vigil":
         return {"lesson_2": "Romans 6:3–11", "gospel": "Matthew 28:1–10"}, {}
     if options.get("special.rite") == "saturday":

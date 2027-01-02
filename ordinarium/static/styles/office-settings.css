@@ -171,3 +171,8 @@
 #page #office-settings .vigil-count [data-lesson-count] { padding: 0; }
 #page #office-settings [data-add-lesson] { flex-shrink: 0; }
 #page #office-settings [data-add-lesson][hidden] { display: none; }
+#page #office-settings .participant-note {
+    margin-bottom: 16px;
+    color: var(--muted);
+    font: .95rem/1.5 var(--header-font-family);
+}

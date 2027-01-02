@@ -16,6 +16,10 @@
 		{% endif %}
 	{% endif %}
 	{% set required_reading = '' %}
+    {% if special_rite in ('burial','marriage') %}
+        {% set required_reading = 'gospel' if ordinary.token.endswith(':reading') else lesson_kind %}
+        {% set lesson_kind = '' %}
+    {% endif %}
     {% if service_option_values.get('special.rite') in ('palm', 'friday', 'saturday') %}
         {% if ordinary.token in ('special:palm:passion', 'special:friday:passion') %}
             {% set required_reading = 'gospel' %}

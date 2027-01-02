@@ -12,6 +12,7 @@ from .db import get_database_gateway
 from .error_pages import render_error
 from .liturgical_calendar import resolve_observance
 from .service_option_rendering import (
+    preserves_own_text,
     apply_greeting_response_preference,
     apply_service_option_overrides,
 )
@@ -163,7 +164,7 @@ def _apply_service_option_text_swaps(
     updated = []
     for item in ordinaries:
         output = dict(item)
-        if output.get("type") == "custom" or output.get("house_use_applied"):
+        if preserves_own_text(output):
             updated.append(output)
             continue
         title = output.get("title") or ""
@@ -615,9 +616,9 @@ def build_rendered_ordinaries(
         "lesson_2": "lesson_2_reference",
         "gospel": "gospel_reference",
     }
-    if special == "vigil":
+    if special in ("burial", "marriage", "vigil"):
         lesson_overrides = {}
-    if special in ("palm", "friday", "saturday", "vigil"):
+    if special in ("burial", "marriage", "palm", "friday", "saturday", "vigil"):
         from .passion import appointments
 
         fixed, cues = appointments(options, saved_service["service_date"])
@@ -788,6 +789,19 @@ def build_rendered_ordinaries(
 
         choices = selections(lesson_overrides)
         for row in rendered:
+            if row["token"] in (
+                "special:burial:second_psalm",
+                "special:burial:delayed_lesson",
+            ):
+                row["document_reading"] = dict(
+                    key=(
+                        "psalm" if row["token"].endswith("second_psalm") else "lesson_1"
+                    ),
+                    reference=row["text"].strip("*"),
+                    full=False,
+                    source=SOURCES.get(bible_translation, "selected translation"),
+                )
+                continue
             if row["token"].startswith("special:vigil:lesson_"):
                 from .vigil_lessons import DATA
 

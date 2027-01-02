@@ -53,6 +53,11 @@ window.addEventListener('pagehide', () => {
     const visibility = form.dataset.visibility
     const display = form.elements.namedItem('special.include_names')
     if (visibility) {
+        for (const group of form.querySelectorAll('details')) {
+            group.addEventListener('toggle', () => {
+                if (group.open && dialog.open) group.querySelector('summary').scrollIntoView({block:'nearest'})
+            })
+        }
         form.addEventListener('input', event => {
             if (event.target.name.startsWith('special.person_')) display.value = 'omit'
         })
@@ -78,6 +83,7 @@ window.addEventListener('pagehide', () => {
             if (participantKeys != null && participants !== participantKeys) display.value = 'omit'
             participantKeys = participants
             for (const field of fields) {
+                if (data.defaults[field.name]) field.options[0].textContent = data.defaults[field.name]
                 field.closest('label').hidden = field.disabled = !active.has(field.name)
             }
             for (const group of form.querySelectorAll('details')) {

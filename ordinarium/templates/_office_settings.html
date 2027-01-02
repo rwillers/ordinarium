@@ -29,10 +29,10 @@
             {% endif %}
             {% for title, keys in groups %}
             {% if title %}
-			<details {% if special_rite == 'vigil' %}name="vigil-parts" {% endif %}{% if loop.first %}open{% endif %}>
+			<details {% if pastoral_groups %}name="pastoral-parts" {% elif special_rite == 'vigil' %}name="vigil-parts" {% endif %}{% if loop.first %}open{% endif %}>
 				<summary>{{ title }}</summary>
                 {% if title == 'Participants' %}
-                <p class="template-hint">Names are optional. Plan editors can see them. Changing participants resets sharing to placeholders. Review names before including them in shared services, downloads and Planning Center. Copies and templates omit participant fields.</p>
+                <p class="participant-note">Names are optional. Plan editors can see them. Changing participants resets sharing to placeholders. Review names before including them in shared services, downloads and Planning Center.</p>
                 {% endif %}
             {% endif %}
 				<div class="office-fields">
