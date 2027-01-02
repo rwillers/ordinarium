@@ -2098,3 +2098,127 @@ BEGIN
     SELECT s.id FROM services s JOIN workspace_resources w ON w.resource_id=s.user_id WHERE w.parish_id=OLD.id
   );
 END;
+
+CREATE TABLE service_approvals (
+  submission_order INTEGER PRIMARY KEY AUTOINCREMENT,
+  edition_id TEXT UNIQUE NOT NULL REFERENCES service_editions(id) ON DELETE CASCADE,
+  service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  audience TEXT NOT NULL,
+  stamp TEXT NOT NULL,
+  selected TEXT NOT NULL CHECK(json_valid(selected)),
+  submitted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  approved_at TEXT,
+  self_approved INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(service_id,stamp)
+);
+CREATE TABLE service_publications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  edition_id TEXT NOT NULL REFERENCES service_approvals(edition_id) ON DELETE CASCADE,
+  link_id TEXT NOT NULL REFERENCES service_links(id) ON DELETE CASCADE,
+  published_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(edition_id,link_id)
+);
+ALTER TABLE service_links ADD COLUMN advancing_audience TEXT;
+CREATE UNIQUE INDEX idx_advancing_audience ON service_links(service_id,advancing_audience)
+  WHERE revoked_at IS NULL AND advancing_audience IS NOT NULL;
+
+CREATE TABLE ministry_assignments (
+  id TEXT PRIMARY KEY NOT NULL,
+  service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+  ministry TEXT NOT NULL CHECK (ministry IN ('clergy','reader','musician')),
+  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('invited','accepted','declined','vacant')),
+  position TEXT NOT NULL,
+  invited_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(service_id,ministry,user_id)
+);
+CREATE INDEX idx_ministry_user ON ministry_assignments(user_id,status);
+
+CREATE TABLE ministry_notes (
+  id TEXT PRIMARY KEY NOT NULL,
+  assignment_id TEXT NOT NULL REFERENCES ministry_assignments(id) ON DELETE CASCADE,
+  occurrence_key TEXT NOT NULL,
+  author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_ministry_notes ON ministry_notes(assignment_id);
+
+CREATE TRIGGER retire_parish_assignments_member AFTER DELETE ON workspace_members
+WHEN OLD.status='accepted' AND NOT EXISTS(SELECT 1 FROM parishes WHERE id=OLD.parish_id AND owner_id=OLD.user_id)
+BEGIN
+  DELETE FROM ministry_assignments WHERE user_id=OLD.user_id AND service_id IN (
+    SELECT s.id FROM services s JOIN workspace_resources w ON s.user_id=w.resource_id
+    WHERE w.parish_id=OLD.parish_id
+  );
+END;
+
+CREATE TRIGGER retire_parish_assignments_owner AFTER UPDATE OF owner_id ON parishes
+WHEN OLD.owner_id<>NEW.owner_id
+BEGIN
+  DELETE FROM ministry_assignments WHERE user_id=OLD.owner_id AND service_id IN (
+    SELECT s.id FROM services s JOIN workspace_resources w ON s.user_id=w.resource_id
+    WHERE w.parish_id=OLD.id
+  );
+END;
+
+CREATE TABLE parish_roster_delegates (
+  parish_id TEXT PRIMARY KEY NOT NULL REFERENCES parishes(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  grant_id TEXT NOT NULL UNIQUE,
+  organization_id TEXT,
+  organization_name TEXT
+);
+CREATE TABLE ministry_plans (
+  service_id INTEGER PRIMARY KEY REFERENCES services(id) ON DELETE CASCADE,
+  grant_id TEXT NOT NULL REFERENCES parish_roster_delegates(grant_id) ON DELETE CASCADE,
+  plan_id TEXT NOT NULL,
+  service_type_id TEXT NOT NULL,
+  plan_name TEXT NOT NULL,
+  checked_at TEXT
+);
+CREATE TABLE ministry_roster_links (
+  assignment_id TEXT PRIMARY KEY NOT NULL REFERENCES ministry_assignments(id) ON DELETE CASCADE,
+  service_id INTEGER NOT NULL REFERENCES ministry_plans(service_id) ON DELETE CASCADE,
+  team_member_id TEXT NOT NULL,
+  UNIQUE(service_id,team_member_id)
+);
+
+CREATE TRIGGER retire_parish_delegates_member AFTER DELETE ON workspace_members
+WHEN OLD.status='accepted' AND NOT EXISTS(SELECT 1 FROM parishes WHERE id=OLD.parish_id AND owner_id=OLD.user_id)
+BEGIN
+  DELETE FROM parish_roster_delegates WHERE user_id=OLD.user_id AND parish_id=OLD.parish_id;
+END;
+
+CREATE TRIGGER retire_parish_delegates_owner AFTER UPDATE OF owner_id ON parishes
+WHEN OLD.owner_id<>NEW.owner_id
+BEGIN
+  DELETE FROM parish_roster_delegates WHERE user_id=OLD.owner_id AND parish_id=OLD.id;
+END;
+
+CREATE TABLE service_music (
+  id TEXT PRIMARY KEY NOT NULL,
+  service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+  occurrence_key TEXT NOT NULL,
+  placement TEXT NOT NULL CHECK (placement IN ('before','after')),
+  title TEXT NOT NULL,
+  number TEXT NOT NULL,
+  tune TEXT NOT NULL,
+  credit TEXT NOT NULL,
+  bulletin INTEGER NOT NULL DEFAULT 0,
+  musician INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_service_music ON service_music(service_id,occurrence_key);
+CREATE TABLE rehearsal_cues (
+  music_id TEXT NOT NULL REFERENCES service_music(id) ON DELETE CASCADE,
+  assignment_id TEXT NOT NULL REFERENCES ministry_assignments(id) ON DELETE CASCADE,
+  author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  PRIMARY KEY (music_id,assignment_id,author_id)
+);

@@ -79,6 +79,13 @@ def resolve_edition(
         return None
     originals = context["ordinaries"]
     context, choices, included = filter_edition(context, audience, selected)
+    if owner < 0 and audience in ("bulletin", "musician"):
+        # Include only surviving anchors before stamping, previewing or freezing
+        # the edition. Re-opening a fixed edition bypasses this resolver.
+        from .team_music import with_music
+
+        anchors = [dict(key=r["token"], disabled=False) for r in originals]
+        context = with_music(dict(id=service_id), anchors, context, audience)
     tokens = {row["token"] for row in context["ordinaries"]}
     # Review each selected row before reducing it to a heading or music cue.
     review_rows = [row for row in originals if row["token"] in tokens]

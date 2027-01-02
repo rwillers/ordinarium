@@ -198,9 +198,23 @@ def register_documents(bp):
 
         if extension not in {"pdf", "docx"}:
             abort(404)
+        owner = g.user["id"]
+        db = get_database_gateway()
+        if not db.fetch_one(
+            "select 1 from services where id=? and user_id=?", (service_id, owner)
+        ):
+            from .team_services import team_service
+
+            team, service = team_service(service_id)
+            if not team["can_edit"] or not db.fetch_one(
+                "select 1 from service_approvals where service_id=? and edition_id=? and approved_at is not null",
+                (service_id, edition_id),
+            ):
+                abort(404)
+            owner = service["user_id"]
         edition = owner_fixed_edition(
             service_id,
-            g.user["id"],
+            owner,
             edition_id,
             "word" if extension == "docx" else "pdf",
         )

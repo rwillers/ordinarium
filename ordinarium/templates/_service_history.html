@@ -7,7 +7,11 @@
 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ path }}"/></svg>
 {%- endmacro %}
 <div class="history-bar">
-	<span id="save-feedback" role="status" aria-live="polite"></span>
+	{% if g.plan_team %}
+    {% set stages = team_stages(dict(id=service_id, revision=revision)) %}
+    <a href="{{ url_for('main.team_approval', service_id=service_id) }}" data-plan-stage>{{ stages[0].status ~ ' · ' ~ stages[0].title if stages and stages[0].revision==revision else 'Draft' }}</a>
+    {% endif %}
+    <span id="save-feedback" role="status" aria-live="polite"></span>
 	<form method="post" action="{{ history_url }}" data-history aria-label="Edit history">
 		{{ history_fields() }}
 		<button class="history-action" name="action" value="undo" title="Undo" aria-label="Undo" {% if not has_undo %}disabled{% endif %}>

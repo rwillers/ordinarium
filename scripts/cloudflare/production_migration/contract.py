@@ -31,6 +31,15 @@ MIGRATED_TABLES = (
     "service_threads",
     "service_comments",
     "team_alerts",
+    "service_approvals",
+    "service_publications",
+    "ministry_assignments",
+    "ministry_notes",
+    "parish_roster_delegates",
+    "ministry_plans",
+    "ministry_roster_links",
+    "service_music",
+    "rehearsal_cues",
 )
 
 REFERENCE_TABLES = {
