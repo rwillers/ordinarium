@@ -170,3 +170,96 @@ def test_march_templates_and_plan_times(app, auth_client, service_factory):
             "2027-03-14T12:00:00Z",
             "2027-03-14T14:00:00Z",
         ]
+
+
+def test_saved_custom_days_and_weekly_coverage(app, auth_client):
+    from datetime import date
+    from ordinarium.planning_calendar import missing_slots
+
+    client, owner = auth_client
+    saved = client.post(
+        PATH,
+        data=pattern(
+            name="Early week",
+            save="1",
+            active="1",
+            weekday="custom",
+            selected_days=["0", "2", "2"],
+        ),
+        follow_redirects=True,
+    )
+    assert saved.status_code == 200 and "Early week" in saved.text
+    with app.app_context():
+        row = (
+            get_db()
+            .execute(
+                "select data from planning_library where kind='schedule' and user_id=?",
+                (owner,),
+            )
+            .fetchone()
+        )
+        data = dict(json.loads(row[0]), key="saved")
+    assert data["weekdays"] == [0, 2]
+    assert len(missing_slots(date(2027, 3, 8), [], [data])) == 2
+    assert len(missing_slots(date(2027, 3, 10), [], [data])) == 2
+    assert not missing_slots(date(2027, 3, 9), [], [data])
+    for invalid in ([], ["7"], ["1", "-1"]):
+        assert (
+            client.post(
+                PATH, data=pattern(weekday="custom", selected_days=invalid)
+            ).status_code
+            == 400
+        )
+
+
+def test_daily_weekdays_and_custom_ranges(auth_client):
+    client, _ = auth_client
+    for repeat, count in [("daily", 16), ("weekdays", 10), ("custom", 4)]:
+        response = client.post(
+            PATH, data=pattern(weekday=repeat, selected_days=["1", "3"])
+        )
+        assert f"{count} proposed" in response.text
+        assert ("Sunday, March 7, 2027" in response.text) == (repeat == "daily")
+        assert ("Monday, March 8, 2027" in response.text) == (repeat != "custom")
+    leap = client.post(
+        PATH, data=pattern(day="2028-02-01", span="month", weekday="daily")
+    )
+    assert "58 proposed" in leap.text and "Tuesday, February 29, 2028" in leap.text
+
+
+def test_only_same_rite_and_matching_slot_are_duplicates(auth_client, service_factory):
+    client, owner = auth_client
+    service_factory(owner, 101, rite="Morning Prayer", service_date="2027-03-07")
+    page = client.post(PATH, data=pattern(span="day", time=["08:00", "08:00"]))
+    assert "2 to create" in page.text
+    same = client.post(
+        PATH,
+        data=pattern(span="day", time=["08:00", "08:00"], location=["Nave", "Nave"]),
+    )
+    assert "1 to create" in same.text and "Earlier in this review" in same.text
+    service_factory(owner, 102, service_date="2027-03-07")
+    assert "0 to create" in client.post(PATH, data=pattern(span="day")).text
+
+
+def test_long_schedule_reviews_whole_days_in_retryable_groups(app, auth_client):
+    client, owner = auth_client
+    first = client.post(PATH, data=pattern(end="2028-02-20"))
+    assert "Group 1" in first.text and "100 proposed" in first.text
+    data = {f"action_{i}": "skip" for i in range(99)}
+    data.update(ticket=token(first), confirm="1")
+    second = client.post(REVIEW, data=data)
+    assert "Group 2" in second.text and "2 to create" in second.text
+    assert "Sunday, February 20, 2028" in second.text
+    assert (
+        client.post(REVIEW, data=dict(ticket=token(second), confirm="1")).status_code
+        == 302
+    )
+    replay = client.post(REVIEW, data=data)
+    assert "0 to create" in replay.text and "Created · View service" in replay.text
+    with app.app_context():
+        assert (
+            get_db()
+            .execute("select count(*) from services where user_id=?", (owner,))
+            .fetchone()[0]
+            == 3
+        )

@@ -12,6 +12,7 @@ from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
 from .liturgical_calendar import resolve_observance_options, resolve_season
+from .offices import OFFICES, office_title, review_office
 from .plan_lessons import _resolve_lesson_references
 from .planning_defaults import resolve_request_defaults
 from .planning_time import validate_schedule
@@ -194,6 +195,8 @@ def resolve_rows(db, owner, specs):
                 "That observance is unavailable. Choose an observance for this date."
             )
         title = (chosen.name or chosen.alternative_name) if chosen else None
+        if rite in OFFICES:
+            title = office_title(rite, chosen)
         payload = blank_service_payload(owner, rite)
         payload.update(
             service_date=day.isoformat(),
@@ -213,6 +216,11 @@ def resolve_rows(db, owner, specs):
             fields=spec["fields"] if mode == "copy" else list(REUSABLE),
         )
         apply_season(db, row, rules, spec.get("preset"), titles)
+        if rite in OFFICES:
+            row["office"] = True
+            review_office(row)
+            rows.append(row)
+            continue
         row["texts"] = liturgy(row, catalogue, chosen)
         row["exception"] = bool(
             errors
@@ -229,7 +237,9 @@ def check_existing(db, owner, batch, rows):
     start, end = min(r["day"] for r in rows), max(r["day"] for r in rows)
     by_day = {}
     for saved in db.fetch_all(
-        """select id,service_date,creation_token,
+        """select id,service_date,creation_token,rite,
+        json_extract(planning_metadata,'$.zone') as zone,
+        json_extract(planning_metadata,'$.fold') as fold,
         json_extract(planning_metadata,'$.time') as clock,
         json_extract(planning_metadata,'$.location') as location
         from services where user_id=? and service_date between ? and ? order by id""",
@@ -239,28 +249,60 @@ def check_existing(db, owner, batch, rows):
             continue
         by_day.setdefault(saved["service_date"], []).append(dict(saved))
     for row in rows:
-        clock = row["meta"]["time"]
+        meta = row["meta"]
+        slot = dict(
+            rite=row["payload"]["rite"],
+            clock=meta["time"],
+            zone=meta["zone"],
+            location=meta["location"],
+            fold=meta.get("fold"),
+        )
         entries = by_day.setdefault(row["day"].isoformat(), [])
         row["existing"] = [
             item
             for item in entries
-            if not clock or not item["clock"] or item["clock"] == clock
+            if (item["rite"] or DEFAULT_RITE) == slot["rite"]
+            and all(
+                item[key] in (None, "")
+                or slot[key] in (None, "")
+                or item[key] == slot[key]
+                for key in ("clock", "zone", "location", "fold")
+            )
         ]
         if row["existing"]:
             row["exception"] = True
-        entries.append(dict(clock=clock, location=row["meta"]["location"], id=None))
+        entries.append(dict(slot, id=None))
 
 
-def review(specs=None):
+def schedule_portion(schedule):
+    # Keep all of a day's services together, with at most 100 rows per review.
+    slots = schedule["slots"]
+    limit = 100 // len(slots)
+    dates = schedule["days"]
+    specs = [
+        dict(slot, day=day, mode="template" if slot["template_id"] else "defaults")
+        for day in dates[:limit]
+        for slot in slots
+    ]
+    return specs, dict(schedule, days=dates[limit:])
+
+
+def review(specs=None, *, schedule=None, continuation_id=None):
     db = get_database_gateway()
     owner = g.user["id"]
-    form = request.form
+    # Do not carry actions or edits from the previous portion into the next.
+    form = {} if schedule else request.form
+    if schedule:
+        specs, schedule = schedule_portion(schedule)
     signer = URLSafeTimedSerializer(current_app.secret_key, salt="service-date-review")
     ticket = form.get("ticket") if specs is None else None
     previous = None
-    batch = uuid.uuid4().hex
+    batch = continuation_id or uuid.uuid4().hex
     if ticket:
-        account, batch, previous, original = signer.loads(ticket, max_age=7200)
+        account, batch, previous, original, *extra = signer.loads(ticket, max_age=7200)
+        schedule = extra[0] if extra else None
+        if schedule and form.get("quick"):
+            raise BadSignature("Schedules require review")
         if owner != account:
             raise BadSignature("Wrong planner")
         if not form.get("quick"):
@@ -286,7 +328,7 @@ def review(specs=None):
     rows = resolve_rows(db, owner, specs)
     check_existing(db, owner, batch, rows)
     revision = fingerprint(rows)
-    token = signer.dumps([owner, batch, revision, specs])
+    token = signer.dumps([owner, batch, revision, specs, schedule])
     quick = len(rows) == 1 and not rows[0]["exception"]
     if form.get("inline"):
         return render_template(
@@ -297,7 +339,7 @@ def review(specs=None):
         row["skip"] = action == "skip" or (
             bool(row["existing"]) and action != "another"
         )
-        if not row["options"]:
+        if not row["options"] and not row.get("office"):
             row["accepted"] = form.get(f"accept_{row['index']}") == "1"
             if not row["accepted"]:
                 row["errors"].append(
@@ -314,7 +356,7 @@ def review(specs=None):
             except (ValueError, TypeError):
                 row["offsets"] = ["", ""]
         row["payload"]["creation_token"] = f"{owner}:{batch}:{row['index']}"
-    if previous:
+    if previous or continuation_id:
         for done in db.fetch_all(
             "select id,creation_token from services where user_id=? and creation_token like ?",
             (owner, f"{owner}:{batch}:%"),
@@ -349,6 +391,15 @@ def review(specs=None):
                 message = "Creation interrupted. Later dates have not been attempted."
                 break
         else:
+            if schedule and schedule["days"]:
+                # Retries of the same confirmation must reach the same next batch.
+                flash(
+                    f"{sum(bool(r.get('done')) for r in rows)} services created in this group."
+                )
+                return review(
+                    schedule=dict(schedule, number=schedule["number"] + 1),
+                    continuation_id=fingerprint(batch)[:32],
+                )
             if len(rows) == 1 and rows[0].get("done"):
                 return redirect(url_for("main.service", service_id=rows[0]["done"]))
             flash(f"{sum(bool(r.get('done')) for r in rows)} services created.")
@@ -357,6 +408,7 @@ def review(specs=None):
         "date_review.html",
         rows=rows,
         ticket=token,
+        schedule=schedule,
         message=message,
         count=sum(not r.get("done") for r in pending),
     )

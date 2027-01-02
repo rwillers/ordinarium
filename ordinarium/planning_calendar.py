@@ -26,7 +26,7 @@ def missing_slots(day, services, patterns):
     """One service covers only one simultaneous slot within a pattern."""
     missing = []
     for pattern in patterns:
-        if pattern["weekday"] != day.weekday():
+        if day.weekday() not in pattern.get("weekdays", [pattern.get("weekday")]):
             continue
         remaining = list(services)
         for slot in pattern["slots"]:

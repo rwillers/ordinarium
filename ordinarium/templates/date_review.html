@@ -6,9 +6,14 @@
 {% from '_planning_zones.html' import zone_select, zone_label %}
 <template id="review-zones">{{ zone_select('zone', '') }}</template>
 {% from '_planning_nav.html' import planning_nav %}
-{{ planning_nav('Add service') }}
+{{ planning_nav('Multiple services' if schedule else 'Add service') }}
 <h2>Review dates</h2>
+{% if schedule and (schedule.days or schedule.number > 1) %}
+<p>Group {{ schedule.number }} · {{ rows[0].day|full_date }} – {{ rows[-1].day|full_date }}</p>
+{% if schedule.days %}<p>Confirm this group to review the next dates. Only the services in this group will be created.</p>{% else %}<p>This is the last group in your schedule.</p>{% endif %}
+{% else %}
 <p>Check the dates and skip any services you want to plan later.</p>
+{% endif %}
 {% if message %}<p role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
 {% set duplicates = rows|selectattr("existing")|list|length %}
 <p class="review-count">{{ rows|length }} proposed · <strong aria-live="polite" id="total">{{ count }} to create</strong>{% if duplicates %} · {{ duplicates }} possible duplicate{{ 's' if duplicates != 1 }}{% endif %}</p>
@@ -51,7 +56,7 @@
 {% if not row.payload.observance_handle %}<option value="invalid">Choose an observance</option>{% endif %}
 {% for opt in row.options %}<option value="{{ opt.handle }}" {% if opt.handle==row.payload.observance_handle %}selected{% endif %}>{{ opt.name or opt.alternative_name }}</option>{% endfor %}
 </select></label>
-{% elif not row.options %}<label><input type="checkbox" name="accept_{{ i }}" value="1" {% if row.accepted %}checked{% endif %}> Continue without an appointed observance</label>{% endif %}
+{% elif not row.options and not row.office %}<label><input type="checkbox" name="accept_{{ i }}" value="1" {% if row.accepted %}checked{% endif %}> Continue without an appointed observance</label>{% endif %}
 {% if 'proper_overrides' in row.fields %}<label><input type="checkbox" name="omit_{{ i }}"> Use the appointed propers instead of copied replacements</label>{% endif %}
 {% with ticket=None %}{% include '_date_summary.html' %}{% endwith %}
 <details {% if row.errors %}open{% endif %}><summary>Edit this service</summary>
@@ -76,7 +81,10 @@
 <div class="review-heading review-footer">
 <a href="{{ url_for('main.services') }}">Cancel</a>
 <button class="plan-submit" name="refresh" value="all">Refresh review</button>
-<button class="plan-submit primary-action" name="confirm" value="1">Create {{ count }} {{ 'service' if count==1 else 'services' }}</button>
+{% set suffix = ' and continue' if schedule and schedule.days else '' %}
+<button class="plan-submit primary-action" name="confirm" value="1" data-suffix="{{ suffix }}">
+{% if count %}Create {{ count }} {{ 'service' if count==1 else 'services' }}{{ suffix }}{% else %}Continue without creating services{% endif %}
+</button>
 </div>
 </form>
 </div>
@@ -97,12 +105,17 @@ for (const select of document.querySelectorAll('[data-zone]')) {
     populate()
 }
 const actions = [...document.querySelectorAll('[data-action]')]
+const btn = document.querySelector('[name=confirm]')
 document.querySelector('.date-planning form').addEventListener('change', event => {
  const count = actions.filter(item => item.value !== 'skip').length
  document.querySelector('#total').textContent = count + ' to create'
- const btn = document.querySelector('[name=confirm]')
- if (!event.target.matches('[data-action]')) btn.dataset.dirty = '1'
- btn.textContent = btn.dataset.dirty ? 'Review changes' : 'Create ' + count + (count === 1 ? ' service' : ' services')
+ if (!event.target.matches('[data-action], [name^="accept_"]')) {
+    btn.name='refresh'
+    btn.value='changes'
+ }
+ if (btn.name==='refresh') btn.textContent='Review changes'
+ else if (!count) btn.textContent='Continue without creating services'
+ else btn.textContent='Create ' + count + (count === 1 ? ' service' : ' services') + btn.dataset.suffix
 })
 </script>
 {% endblock %}

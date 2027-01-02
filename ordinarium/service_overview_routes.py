@@ -22,6 +22,7 @@ from .liturgical_calendar import resolve_observance, resolve_season
 from .service_defaults import DEFAULT_RITE, OFFERTORY_DEFAULT_PREFIX
 from .service_planning import build_plan_context
 from .service_formatting import format_services
+from .offices import OFFICES, office_title
 from .service_options import load_rite_options
 from .feature_flags import FEATURE_PCO_SYNC, user_has_feature
 from .service_history import (
@@ -315,6 +316,8 @@ def register_service_overview_routes(bp):
         mode = request.form.get("mode", "defaults")
         add_mode = request.form.get("add_mode", "single")
         rite = request.form.get("rite") or user_settings["default_rite"]
+        if rite not in rite_options:
+            return render_error("Choose a supported rite.", 400)
 
         fields = REUSABLE
         if mode not in ("defaults", "copy", "template"):
@@ -365,6 +368,8 @@ def register_service_overview_routes(bp):
             if observance:
                 observance_handle = observance.handle
                 title = observance.name or observance.alternative_name or ""
+            if rite in OFFICES:
+                title = office_title(rite, observance)
             return (
                 {
                     "service_date": raw_date,

@@ -71,7 +71,8 @@ def planning_context(db, user_id, today, sunday):
                         slot,
                         day=day,
                         check=any(
-                            not read_metadata(r["planning_metadata"]).get("time")
+                            slot["rite"] == r["rite"]
+                            and not read_metadata(r["planning_metadata"]).get("time")
                             for r in existing
                         ),
                     )
