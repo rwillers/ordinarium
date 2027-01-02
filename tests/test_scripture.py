@@ -6,7 +6,7 @@ import pytest
 from ordinarium import scripture as s
 
 
-@pytest.mark.parametrize("source", ["ESV", "NEW_COVERDALE", "NRSV", "NIV", "unknown"])
+@pytest.mark.parametrize("source", ["ESV", "NRSV", "NIV", "unknown"])
 def test_no_implied_rights(source, monkeypatch):
     monkeypatch.setattr(s, "_edition", lambda: pytest.fail("wrong edition"))
     for channel in (

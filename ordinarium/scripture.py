@@ -10,6 +10,7 @@ import re
 import zlib
 import requests
 
+from .psalter import psalm_text
 from .plan_lessons import _parse_lesson_reference_text
 
 SOURCES = {
@@ -17,10 +18,13 @@ SOURCES = {
     "ESV": "ESV",
     "NRSV": "NRSV",
     "NIV": "NIV",
-    "NEW_COVERDALE": "New Coverdale Psalter (2019)",
+    "NEW_COVERDALE": "New Coverdale Psalter",
 }
 FULL_TEXT = {
-    "WEB": frozenset({"owner", "preview", "share", "print", "pdf", "word", "offline"})
+    "NEW_COVERDALE": frozenset(
+        {"owner", "preview", "share", "print", "pdf", "word", "offline"}
+    ),
+    "WEB": frozenset({"owner", "preview", "share", "print", "pdf", "word", "offline"}),
 }
 
 
@@ -111,7 +115,10 @@ def resolve_passage(citation, source, display, destination):
             notice=f"Only the reference is available for {SOURCES.get(source, 'this edition')} in this format.",
         )
     try:
-        body = _web(citation) if source == "WEB" and len(citation) <= 180 else ""
+        if source == "NEW_COVERDALE":
+            body = psalm_text(citation)
+        else:
+            body = _web(citation) if source == "WEB" and len(citation) <= 180 else ""
     except PassageLimit:
         return Passage(
             citation, source, notice="Choose up to 200 verses or use the reference."

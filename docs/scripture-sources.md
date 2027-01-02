@@ -7,7 +7,7 @@ A reference link is always the fallback. The first verified ESV preview retires 
 | World English Bible, classic USFX | Local, public domain | Text | Text | Text | Permitted | References |
 | ESV | Worker only, no cache | On-demand preview | Reference | Reference | Reference | Reference |
 | NRSV and NIV | Disabled | Reference | Reference | Reference | Reference | Reference |
-| 2019 New Coverdale Psalter | No verified corpus or license | Reference | Reference | Reference | Reference | Reference |
+| 2019 New Coverdale Psalter | BCP fifth printing, pp. 270–467, approved noncommercial church planning | Text | Text | Text | Permitted | References |
 
 The World English Bible [source mirror](https://github.com/seven1m/open-bibles) lists eng-web.usfx.xml as public domain. Its embedded preface confirms this. Preserve the edition name with each passage. Rebuild from the pinned source with
 

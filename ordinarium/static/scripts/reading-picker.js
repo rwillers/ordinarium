@@ -40,7 +40,8 @@ function createReadingPicker(row, options, saved, preferred, policy) {
 	if (appointment) choice.value = String(appointment.id)
 	else if (existing) choice.value = 'custom'
 	custom.value = existing || ''
-	if (key.split(':')[0] === 'psalm' || key === 'vigil_psalm') {
+	if (['psalm', 'vigil_psalm'].includes(key.split(':')[0])) {
+		custom.placeholder = 'Psalm 119:1–8'
 		source.add(new Option('New Coverdale Psalter (2019)', 'NEW_COVERDALE'))
 		source.previousElementSibling.textContent = 'Translation or Psalter'
 	}
@@ -51,21 +52,26 @@ function createReadingPicker(row, options, saved, preferred, policy) {
 		document.documentElement.dataset.webRetired = 'true'
 		policy.webDisabled = true
 		if (saved?.source !== 'WEB') source.querySelector('[value="WEB"]')?.remove()
-		display.closest('label').hidden = true
+		updateDisplay()
 	}) : null
-	let webDisplay = saved?.display || 'reference'
-	display.addEventListener('change', () => { webDisplay = display.value })
+	const displayBySource = new Map()
+	if (saved) displayBySource.set(saved.source, saved.display)
+	display.addEventListener('change', () => {
+		displayBySource.set(source.value, display.value)
+		updateDisplay()
+	})
 
 	function updateDisplay() {
-		const web = source.value === 'WEB'
-		display.options[1].disabled = !web
-		display.value = web ? webDisplay : 'reference'
+		const coverdale = source.value === 'NEW_COVERDALE'
+		const fullAvailable = source.value === 'WEB' || coverdale
+		display.options[1].disabled = !fullAvailable
+		display.value = fullAvailable ? displayBySource.get(source.value) || 'reference' : 'reference'
 		const esv = preview && source.value === 'ESV' && !['custom', 'omit'].includes(choice.value)
 		if (preview) preview.hidden = !esv
-		if (policy.webDisabled && !web) display.closest('label').hidden = true
-		else display.closest('label').hidden = false
+		display.closest('label').hidden = policy.webDisabled && !fullAvailable
 		hint.textContent = choice.value === 'omit' ? 'This reading will be omitted.' :
-			web && display.value === 'full' ? 'Unavailable readings will be flagged for review.' :
+			coverdale && choice.value === 'custom' ? 'Enter a whole psalm or selected verses, such as Psalm 119:1–8.' :
+			source.value === 'WEB' && display.value === 'full' ? 'Unavailable readings will be flagged for review.' :
 			''
 		hint.hidden = !hint.textContent
 	}
