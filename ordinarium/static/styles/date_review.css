@@ -134,3 +134,32 @@
     #page.date-planning .planning-nav { gap: .4rem; font-size: 14px; }
     .date-planning #slots + .review-heading > button { flex: 1 1 auto; }
 }
+
+#schedule-days {
+    grid-column: 1 / -1;
+    min-width: 0;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    gap: .25rem .75rem;
+}
+#schedule-days legend {
+    padding: 0;
+    font: 500 15px/1.4 var(--header-font-family);
+}
+#schedule-days label {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 44px;
+    cursor: pointer;
+    font-weight: 400;
+}
+#schedule-days input {
+    margin: 0;
+    accent-color: var(--wine);
+    width: 1rem;
+    height: 1rem;
+}

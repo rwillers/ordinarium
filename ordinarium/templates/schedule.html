@@ -10,7 +10,7 @@
 {% if patterns %}
 <nav class="saved-schedules" aria-label="My schedules">
 <a href="{{ url_for('main.schedule') }}">New schedule</a>
-{% for id,p in patterns.items() %}<a href="{{ url_for('main.schedule',pattern=id,day=day.isoformat(),span=span) }}" {% if id==key %}aria-current="page"{% endif %}>{{ p.name }}</a>{% endfor %}
+{% for id,p in patterns.items() %}<a href="{{ url_for('main.schedule',pattern=id,day=day.isoformat(),span=span,end=request.args.get('end','')) }}" {% if id==key %}aria-current="page"{% endif %}>{{ p.name }}</a>{% endfor %}
 </nav>
 {% endif %}
 <form method="post">
@@ -20,7 +20,21 @@
 <label>Plan for <select name="span">{% for id,label in [('day','One date'),('month','Entire month'),('season','Liturgical season'),('range','Date range')] %}<option value="{{ id }}" {% if id==span %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <label><span id="date-label">Date</span><input name="day" type="date" value="{{ day }}" required></label>
 <label>End date <input name="end" type="date" value="{{ request.args.get('end','') }}"></label>
-<label><span id="weekday-label">Repeat on</span><select name="weekday">{% for dayname in weekdays %}<option value="{{ loop.index0 }}" {% if loop.index0==pattern.weekday %}selected{% endif %}>{{ dayname }}</option>{% endfor %}</select></label>
+<label><span id="weekday-label">Repeat on</span>
+<select name="weekday">
+{% for value, label in [('daily', 'Every day'), ('weekdays', 'Weekdays (Mon–Fri)'), ('custom', 'Choose days…')] %}
+<option value="{{ value }}" {% if pattern.weekday==value %}selected{% endif %}>{{ label }}</option>
+{% endfor %}
+<optgroup label="Once a week">
+{% for dayname in weekdays %}<option value="{{ loop.index0 }}" {% if loop.index0==pattern.weekday %}selected{% endif %}>{{ dayname }}</option>{% endfor %}
+</optgroup>
+</select></label>
+<fieldset id="schedule-days">
+<legend>Days of the week</legend>
+{% for dayname in weekdays %}
+<label><input type="checkbox" name="selected_days" value="{{ loop.index0 }}" {% if loop.index0 in pattern.weekdays|default([pattern.weekday]) %}checked{% endif %}>{{ dayname }}</label>
+{% endfor %}
+</fieldset>
 </div>
 <h3>Service times</h3>
 <p>Choose a local time and a template or rite for each service. The times here replace any times saved in your templates.</p>
@@ -49,7 +63,7 @@
 </div>
 <section class="reuse-schedule">
 <h3>Reuse this schedule</h3>
-<p>Save the weekday, times and templates for another week. Saving a schedule won’t create or change any services.</p>
+<p>Save these days, times and templates for future services. Saving a schedule won’t create or change any services.</p>
 <div class="review-fields">
 <label>Schedule name <input name="name" value="{{ pattern.name }}" maxlength="80"></label>
 <label class="auth-toggle"><span><input type="checkbox" name="active" {% if pattern.active %}checked{% endif %}> Show missing services on Home and Calendar each week</span></label>
@@ -78,13 +92,24 @@ addTime.onclick=()=>{
 }
 slots.onclick=e=>{if(e.target.matches('[data-remove]')){e.target.closest('.review-row').remove();updateTimes();addTime.focus()}}
 updateTimes()
+const repeat=document.querySelector('[name=weekday]')
+const days=document.getElementById('schedule-days')
+function updateDays() {
+ days.hidden=repeat.value!=='custom'
+ const first=days.querySelector('input')
+ first.required=!days.hidden && !days.querySelector('input:checked')
+ first.setCustomValidity(first.required ? 'Choose at least one day of the week.' : '')
+}
+repeat.addEventListener('change',updateDays)
+days.addEventListener('change',updateDays)
+updateDays()
 const span=document.querySelector('[name=span]')
 span.onchange=()=>{
  const end=document.querySelector('[name=end]')
  end.required=span.value==='range'
  end.parentElement.hidden=!end.required
  document.querySelector('#date-label').textContent = {range:'Start date',month:'Date in the month',season:'Date in the season',day:'Date'}[span.value]
- document.querySelector('#weekday-label').textContent = span.value==='day' ? 'Saved schedule weekday' : 'Repeat on'
+ document.querySelector('#weekday-label').textContent = span.value==='day' ? 'Days for reuse' : 'Repeat on'
 }
 span.onchange()
 </script>

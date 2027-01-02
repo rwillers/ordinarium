@@ -12,6 +12,7 @@ from .error_pages import render_error
 from .infrastructure import DatabaseStatement
 from .planning_time import ScheduleError, read_metadata, validate_schedule
 from .liturgical_calendar import resolve_observance, resolve_season
+from .offices import OFFICES, office_title
 from .service_history import ServiceConflict
 from .service_defaults import DEFAULT_RITE, OFFERTORY_DEFAULT_PREFIX
 from .service_planning import (
@@ -119,6 +120,13 @@ def register_service_persist_routes(bp):
                 ),
             }
         )
+        if payload["rite"] != existing_data["rite"] and (
+            payload["rite"] in OFFICES or existing_data["rite"] in OFFICES
+        ):
+            message = "Start a new service to change to or from a Daily Office."
+            if is_autosave:
+                return jsonify(ok=False, error=message), 400
+            return render_error(message, 400)
         if "ids" in request.form and (EXHORTATION in order_tokens) != (
             EXHORTATION in parse_plan_tokens(existing_data["text_order"])
         ):
@@ -186,6 +194,8 @@ def register_service_persist_routes(bp):
                 payload["observance_handle"] = observance.handle
         if observance:
             payload["title"] = observance.name or observance.alternative_name or ""
+        if payload["rite"] in OFFICES:
+            payload["title"] = office_title(payload["rite"], observance)
         if not payload["service_date"]:
             if is_autosave:
                 return (

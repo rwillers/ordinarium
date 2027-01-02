@@ -19,6 +19,7 @@ from .service_defaults import DEFAULT_RITE
 
 
 def days_for(form, weekday):
+    weekdays = [weekday] if isinstance(weekday, int) else weekday
     start = date.fromisoformat(form["day"])
     if not 2 <= start.year <= 9998:
         raise ValueError("Choose a valid year.")
@@ -66,14 +67,24 @@ def days_for(form, weekday):
     return [
         day
         for day in days
-        if day.weekday() == weekday and (not season or resolve_season(day) == season)
+        if day.weekday() in weekdays and (not season or resolve_season(day) == season)
     ]
 
 
 def read_pattern(form, rites, choices):
-    weekday = form.get("weekday", type=int)
-    if weekday not in range(7):
-        raise ValueError("Select a weekday.")
+    weekday = form.get("weekday")
+    if weekday in ("daily", "weekdays"):
+        weekdays = list(range(7 if weekday == "daily" else 5))
+    elif weekday == "custom":
+        selected = set(form.getlist("selected_days"))
+        if not selected or not selected <= set("0123456"):
+            raise ValueError("Choose at least one day of the week.")
+        weekdays = sorted(map(int, selected))
+    else:
+        weekday = form.get("weekday", type=int)
+        if weekday not in range(7):
+            raise ValueError("Select a weekday.")
+        weekdays = [weekday]
     columns = ("time", "zone", "location", "base")
     values = [form.getlist(key) for key in columns]
     if not 1 <= len(values[0]) <= 8 or len({len(v) for v in values}) != 1:
@@ -98,6 +109,7 @@ def read_pattern(form, rites, choices):
     return dict(
         slots=slots,
         weekday=weekday,
+        weekdays=weekdays,
         name=form.get("name", "").strip(),
         active=bool(form.get("active")),
     )
@@ -151,21 +163,16 @@ def register_recurrence(bp):
                             end=form.get("end", ""),
                         )
                     )
-                days = days_for(form, pattern["weekday"])
-                if not 1 <= len(days) * len(pattern["slots"]) <= 100:
-                    raise ValueError(
-                        "Choose a range containing 1 to 100 services on this weekday."
+                days = days_for(form, pattern["weekdays"])
+                if not days:
+                    raise ValueError("Choose a range that includes the selected days.")
+                return review(
+                    schedule=dict(
+                        days=[day.isoformat() for day in days],
+                        slots=pattern["slots"],
+                        number=1,
                     )
-                specs = [
-                    dict(
-                        slot,
-                        day=day.isoformat(),
-                        mode="template" if slot["template_id"] else "defaults",
-                    )
-                    for day in days
-                    for slot in pattern["slots"]
-                ]
-                return review(specs)
+                )
             day = date.fromisoformat(
                 request.args.get("day") or date.today().isoformat()
             )
