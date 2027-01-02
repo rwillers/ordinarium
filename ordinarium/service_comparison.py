@@ -11,6 +11,7 @@ from flask import abort, g, render_template, request
 
 from .auth_session import login_required
 from .db import get_database_gateway
+from .placements import placement_title, role_for, source_token
 from .plan_items import build_plan_items
 from .plan_tokens import parse_plan_tokens
 from .planning_defaults import resolve_defaults, template_choices
@@ -109,8 +110,12 @@ def _render(side, overrides, other, context=None):
             key = ("custom", other_origins.get(origin, origin))
             text = item["text"]
         else:
-            # Names survive differences in canonical IDs between rites.
-            key = ("ordinary", title)
+            # Pair equivalent roles across rites without merging two placements
+            # of the same prayer or relying on headings to be unique.
+            source = source_token(token)
+            role = role_for(token) or token
+            key = ("ordinary", role if token == source else token)
+            title = placement_title(token, title)
             active = by_token.get(token)
             text = (
                 html.unescape(re.sub(r"<[^>]+>", "", active["text"])) if active else ""

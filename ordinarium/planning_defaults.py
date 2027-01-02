@@ -4,6 +4,7 @@ import json
 import uuid
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from .placements import is_stock_token
 from .plan_tokens import parse_json_object
 from .service_copy import template_configuration
 from .service_option_registry import (
@@ -228,7 +229,7 @@ def parish_snapshot(configuration, template_id):
         snapshot[key] = [
             ids.get(t, t)
             for t in snapshot[key]
-            if t in ids or (t.startswith("text:") and t[5:].isdigit())
+            if t in ids or is_stock_token(t, snapshot["service"]["rite"])
         ]
     snapshot["settings"] = {
         k: v for k, v in configuration.get("settings", {}).items() if k in FIELDS

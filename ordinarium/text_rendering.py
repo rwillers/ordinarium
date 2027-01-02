@@ -4,6 +4,7 @@ from datetime import date, datetime
 
 from flask import current_app, render_template, request
 
+from .placements import placement_title, role_for, source_token, title_for_rite
 from .worship import prepare_reader
 from .reading_rendering import resolve_readings, with_reading_text, add_extra_readings
 from .db import get_database_gateway
@@ -225,7 +226,7 @@ def _align_penitential_plan_items(plan_items):
         (
             item
             for item in plan_items
-            if item.get("type") == "text" and item.get("title") == "The Kyrie"
+            if item.get("type") == "text" and role_for(item.get("token")) == "kyrie"
         ),
         None,
     )
@@ -233,7 +234,7 @@ def _align_penitential_plan_items(plan_items):
         (
             item
             for item in plan_items
-            if item.get("type") == "text" and item.get("title") == "The Trisagion"
+            if item.get("type") == "text" and role_for(item.get("token")) == "trisagion"
         ),
         None,
     )
@@ -350,8 +351,8 @@ def build_rendered_ordinaries(
         template = current_app.jinja_env.from_string(value)
         return template.render(context)
 
-    title = "The Holy Eucharist"
     rite_name = saved_service["rite"]
+    title = title_for_rite(rite_name)
     rite = fetch_text("ordinarium", "rite", rite_name)
     if not rite:
         return None
@@ -661,11 +662,17 @@ def build_rendered_ordinaries(
                     if key in resolved:
                         ref, body = resolved[key]
                         rendered_text = with_reading_text(rendered_text, ref, body)
+        # Keep liturgical headings and speech canonical. Navigation and
+        # Planning Center use the more specific title to identify repeats.
+        token = item.get("token")
+        detail = item.get("detailed_title")
+        if token != source_token(token):
+            detail = placement_title(token, detail or rendered_title)
         rendered.append(
             {
-                "token": item.get("token"),
+                "token": token,
                 "title": rendered_title,
-                "detailed_title": item.get("detailed_title"),
+                "detailed_title": detail,
                 "text": rendered_text,
                 "type": item.get("type"),
                 "canonical_type": item.get("canonical_type"),
@@ -681,6 +688,8 @@ def build_rendered_ordinaries(
                 ),
             }
         )
+        if token != source_token(token):
+            rendered[-1]["separate_heading"] = True
     if document_details:
         for key, position in positions.items():
             rendered[position]["document_key"] = key

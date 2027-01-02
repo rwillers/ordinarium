@@ -224,8 +224,10 @@ def format_document(payload, service_id):
         if ordinary.get("type") != "custom" and not ordinary.get("house_use_content"):
             body_html = _rewrite_variant_lists(body_html)
 
-        show_title = bool(title_markdown) and title_markdown != previous_title
-        previous_title = title_markdown
+        show_title = bool(title_markdown) and (
+            title_markdown != previous_title or ordinary.get("separate_heading", False)
+        )
+        previous_title = None if ordinary.get("separate_heading") else title_markdown
 
         ordinaries.append(
             {
