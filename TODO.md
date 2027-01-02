@@ -97,9 +97,9 @@ See the [planning workflows and regression coverage](docs/phase2-verification.md
 - [x] [Morning Prayer and Evening Prayer](docs/phase6b-verification.md)
 - [x] [Ash Wednesday and Holy Week services](docs/phase6c-verification.md)
 - [x] [Compline](docs/phase6b-verification.md)
-- [ ] Burial of the Dead
-- [ ] Holy Matrimony
-- [ ] Holy Baptism and Confirmation
+- [x] [Burial of the Dead](docs/phase6d-verification.md)
+- [x] [Holy Matrimony](docs/phase6d-verification.md)
+- [x] [Holy Baptism and Confirmation](docs/phase6d-verification.md)
 - [ ] Additional prayer books, sacramentaries, missals, and traditions
 
 ### Presentation and export

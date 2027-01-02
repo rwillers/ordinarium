@@ -63,7 +63,7 @@
 		{% set service_option_key = 'penitential_song.mode' %}
 	{% elif ordinary.title == 'The Trisagion' %}
 		{% set service_option_key = 'penitential_song.mode' %}
-	{% elif ordinary.title == 'The Nicene Creed' %}
+	{% elif ordinary.title == 'The Nicene Creed' and special_rite != 'confirmation' %}
 		{% set service_option_key = 'creed.form' %}
 	{% elif ordinary.title == 'The Comfortable Words' %}
 		{% set service_option_key = 'comfortable_words.sentences' %}

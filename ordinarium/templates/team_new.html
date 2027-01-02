@@ -6,12 +6,12 @@
 <form method="post" class="team-fields">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label class="plan-field">Service title (optional)<input name="title" maxlength="120" value="{{ request.form.title }}"></label>
-<label class="plan-field">Date (optional)<input type="date" name="day" value="{{ request.form.day }}"></label>
+<label class="plan-field">Date <span id="date-optional">(optional)</span><input type="date" name="day" value="{{ request.form.day }}"></label>
 {% include '_special_suggestions.html' %}
 <label class="plan-field">Rite or parish template<select name="start" required>
 {% from '_rite_options.html' import rite_choices %}{{ rite_choices(team_rites(), request.form.get('start','rite:Renewed Ancient Text').removeprefix('rite:'), 'rite:') }}
 {% include '_pastoral_choices.html' %}
-{% for item in library if item.kind=='template' %}<option value="template:{{ item.id }}" {% if request.form.start=="template:"~item.id %}selected{% endif %}>Parish · {{ item.name }} ({{ item.data.service.rite }})</option>{% endfor %}
+{% for item in library if item.kind=='template' %}<option {% if item.data.get('service_option_values',{}).get('special.rite') in pastoral_services() %}data-pastoral-template{% endif %} value="template:{{ item.id }}" {% if request.form.start=="template:"~item.id %}selected{% endif %}>Parish · {{ item.name }} ({{ item.data.service.rite }})</option>{% endfor %}
 </select></label>
 {% if library|selectattr('kind','equalto','wording')|list %}
 <fieldset><legend>Include parish wording</legend>
@@ -24,6 +24,13 @@
 <script>
 const dayInput = document.querySelector('.team-fields [name=day]')
 const riteSelect = dayInput.form.elements.start
+function updateDateRequirement() {
+    const selected=riteSelect.selectedOptions[0]
+    dayInput.required=Boolean(selected?.closest('[data-pastoral]') || selected?.hasAttribute('data-pastoral-template'))
+    document.getElementById('date-optional').hidden=dayInput.required
+}
+riteSelect.addEventListener('change',updateDateRequirement)
+updateDateRequirement()
 async function updateSuggestions() {
     const day = dayInput.value
     if (!day) return suggestLiturgies(riteSelect, {})

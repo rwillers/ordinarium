@@ -32,7 +32,7 @@
 			<details {% if pastoral_groups %}name="pastoral-parts" {% elif special_rite == 'vigil' %}name="vigil-parts" {% endif %}{% if loop.first %}open{% endif %}>
 				<summary>{{ title }}</summary>
                 {% if title == 'Participants' %}
-                <p class="participant-note">Names are optional. Plan editors can see them. Changing participants resets sharing to placeholders. Review names before including them in shared services, downloads and Planning Center.</p>
+                <p class="participant-note">Names are optional. {% if special_rite in ('baptism','confirmation') %}Separate names with commas. {% endif %}Plan editors can see them. Review names before including them in shared services, downloads and Planning Center.</p>
                 {% endif %}
             {% endif %}
 				<div class="office-fields">
@@ -73,6 +73,9 @@
                     {% endif %}
                     {% if key == 'special.baptism_leader' %}
                     <small>For conditional or emergency Baptism, see page 173 of the Prayer Book.</small>
+                    {% endif %}
+                    {% if key == 'special.confirmation_order' %}
+                    <small>A bishop presides at Confirmation, Reception and Reaffirmation.</small>
                     {% endif %}
                     {% if key == 'special.alternate' %}<small>Use the alternate collect only if the Solemn Collects were omitted on Good Friday.</small>{% endif %}
                     {% if key == 'special.sentences' %}<small data-sentences hidden>Read the opening sentences from the prayer book, page 560.</small>{% endif %}

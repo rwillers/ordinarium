@@ -11,6 +11,7 @@ from test_date_review import ticket, PATH
         ("burial", "deceased", "Commendation"),
         ("marriage", "bride", "The Consent"),
         ("baptism", "adults", "Presentation for Baptism"),
+        ("confirmation", "confirmands", "Prayer for the Laying on of Hands"),
     ],
 )
 def test_pastoral_outputs(slug, person, marker, app, auth_client, service_factory):
@@ -166,3 +167,88 @@ def test_weekday_review_and_parish_title(auth_client, service_factory, slug):
         "/service/394", data=dict(autosave=1, service_date="2027-05-11")
     )
     assert response.json["service_title"] == "Parish service"
+
+
+def test_confirmation_orders(app, auth_client, service_factory):
+    client, owner = auth_client
+    service_factory(
+        owner,
+        395,
+        rite=AST,
+        service_date="2027-05-09",
+        season="Easter",
+        service_option_values={
+            "special.rite": "confirmation",
+            "creed.form": "apostles",
+        },
+    )
+    path = "/service/395"
+    assert "The Nicene Creed" in client.get(path + "/view").text
+    for order in ("combined", "renewal"):
+        response = client.post(
+            path + "/service-options",
+            json={"option_values": {"special.confirmation_order": order}},
+        )
+        assert response.status_code == 200
+        with app.app_context():
+            edition = resolve_edition(395, owner, "share")
+            assert not edition["blocked"]
+            rows = edition["context"]["ordinaries"]
+            assert not any(r["title"] == "The Nicene Creed" for r in rows)
+            assert ("Presentation for Baptism" in str(rows)) == (order == "combined")
+            assert ("The Prayers of the People" in str(rows)) == (order == "renewal")
+
+
+def test_review_publication_names(auth_client, service_factory):
+    from test_publication import form
+
+    client, owner = auth_client
+    service_factory(
+        owner,
+        396,
+        rite=AST,
+        service_date="2027-05-09",
+        season="Easter",
+        service_option_values={
+            "special.rite": "marriage",
+            "special.person_groom": "Sample Groom",
+            "special.include_names": "show",
+        },
+    )
+    path = "/service/396/publish"
+    page = client.get(path)
+    assert 'name="names_reviewed"' in page.text
+    data = form(page)
+    assert client.post(path, data=data).status_code == 409
+    assert client.post(path, data=dict(data, names_reviewed="yes")).status_code == 302
+
+
+def test_initiation_headings():
+    from ordinarium.pastoral import display_title
+
+    options = {
+        "special.rite": "confirmation",
+        "special.confirmation_form": "none",
+        "special.confirmation_reception": "yes",
+    }
+    assert display_title(options, "Confirmation") == "Reception"
+    options["special.confirmation_order"] = "combined"
+    assert display_title(options, "Reception") == "Holy Baptism with Reception"
+    assert display_title(options, "Parish visit") == "Parish visit"
+
+
+def test_parish_requires_date_for_pastoral_plan(app, auth_client):
+    from team_helpers import shared
+
+    client, owner = auth_client
+    path = f"/workspaces/{shared(app,owner)}/new"
+    assert (
+        "Choose a date for this pastoral service"
+        in client.post(path, data={"start": "special:burial"}).text
+    )
+    assert (
+        client.post(
+            path, data={"start": "special:burial", "day": "2027-05-11"}
+        ).status_code
+        == 302
+    )
