@@ -143,3 +143,36 @@ def test_special_template_keeps_eucharist_defaults(auth_client, app, service_fac
             .fetchone()[0]
             == "Sunday"
         )
+
+
+def test_parish_snapshot_preserves_active_anchors(app):
+    from ordinarium.planning_defaults import parish_snapshot
+    from ordinarium.special import AST
+
+    with app.app_context():
+        for slug, key in [
+            ("ash", "ashes"),
+            ("palm", "passion"),
+            ("maundy", "stripping"),
+            ("friday", "solemn_collects"),
+            ("saturday", "anthem"),
+            ("vigil", "lesson_5"),
+        ]:
+            token = f"special:{slug}:{key}"
+            config = dict(
+                service=dict(rite=AST),
+                service_option_values={"special.rite": slug},
+                order_tokens=[
+                    token,
+                    "custom:42",
+                    f"special:{slug}:private",
+                    "special:vigil:lesson_2",
+                ],
+                disabled_tokens=[],
+                custom_rows=[dict(id=42, title="Anthem", text="Choir")],
+            )
+            snapshot = parish_snapshot(config, "test")
+            assert snapshot["order_tokens"] == [
+                token,
+                "custom:" + snapshot["custom_rows"][0]["id"],
+            ]
