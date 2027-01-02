@@ -92,3 +92,28 @@ def test_search_and_comparison_keep_psalm_references(app, auth_client, service_f
             c["kind"] == "reading" and c["value"] == "Psalm 23:1" for c in candidates
         )
         assert "therefore I can lack nothing" not in str(candidates)
+
+
+@pytest.mark.parametrize("rite", OFFICES)
+def test_office_musician_receives_invitatory_and_canticles(
+    app, auth_client, service_factory, rite
+):
+    _, owner = auth_client
+    service_factory(owner, 838, service_date="2027-03-09", rite=rite)
+    with app.app_context():
+        for destination in ("share", "pdf", "word"):
+            edition = resolve_edition(838, owner, destination, audience="musician")
+            music = {
+                row["office_role"]: row["text"].split("**Next ·")[0]
+                for row in edition["context"]["ordinaries"]
+            }
+            assert (
+                "open our lips" in music["invitatory"]
+                if rite != COMPLINE
+                else "Glory" in music["invitatory"]
+            )
+            if rite == COMPLINE:
+                assert "Guide us waking" in music["nunc_dimittis"]
+            else:
+                for role in ("canticle_1", "canticle_2"):
+                    assert len(music[role]) > 200
