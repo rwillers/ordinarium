@@ -196,7 +196,11 @@ def register_order_routes(bp):
     def order_review(service_id, apply):
         db = get_database_gateway()
         saved = load_service_payload(db, service_id, plan_owner(service_id))
-        if not saved or saved["rite"] != AST:
+        if (
+            not saved
+            or saved["rite"] != AST
+            or saved["service_option_values"].get("special.rite")
+        ):
             abort(404)
         data = request.get_json(silent=True)
         if not isinstance(data, dict) or not saved["service_date"]:

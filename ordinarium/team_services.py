@@ -23,6 +23,8 @@ from .service_copy import (
 from .service_defaults import DEFAULT_RITE
 from .service_formatting import full_date
 from .service_store import blank_service_payload
+from .special_dates import configure, selection
+from .planning_time import ScheduleError
 from .workspace import access
 
 
@@ -40,6 +42,7 @@ def team_service(service_id):
 def occurrences(service):
     """Plan tokens survive reorder and recovery. Extra lessons have their own keys."""
     from .service_store import load_service_for_text
+    from .plan_tokens import parse_json_object
     from .text_rendering import build_rendered_ordinaries
 
     sid, owner = service["id"], service["user_id"]
@@ -48,6 +51,7 @@ def occurrences(service):
         service["rite"],
         parse_plan_tokens(service["text_order"]),
         parse_plan_tokens(service["text_disabled"]),
+        options=parse_json_object(service["service_option_values"]),
         user_id=owner,
     )
     saved, data = load_service_for_text(sid, owner)
@@ -291,6 +295,7 @@ def register_team_services(bp):
             if chosen and not source:
                 abort(409)
             rite = source["service"]["rite"] if source else start.removeprefix("rite:")
+            rite, requested = selection(rite)
             day = request.form.get("day")
             title = request.form.get("title", "").strip()
             try:
@@ -298,13 +303,19 @@ def register_team_services(bp):
                     day = date.fromisoformat(day).isoformat()
                 if rite not in load_rite_options() or len(title) > 120:
                     raise ValueError
+                base = dict(rite=rite, title=title or None, service_date=day or None)
+                configure(base, requested, source)
+                if title:
+                    base["title"] = title
+            except ScheduleError as exc:
+                error = exc.user_message
             except ValueError:
                 error = "Check the date, rite and service title."
             else:
                 return _create(
                     team,
                     source,
-                    dict(rite=rite, title=title or None, service_date=day or None),
+                    base,
                     [
                         r["data"]
                         for r in library

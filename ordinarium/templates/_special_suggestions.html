@@ -1,0 +1,46 @@
+<div id="special-suggestions" role="group" aria-label="Appointed liturgies" hidden></div>
+<script>
+function suggestLiturgies(select, choices) {
+    const host = document.getElementById("special-suggestions")
+    const selected = select.value
+    select.querySelector("[data-appointed]")?.remove()
+    host.replaceChildren()
+    host.hidden = !Object.keys(choices).length
+    if (!host.hidden) {
+        const group = document.createElement("optgroup")
+        group.label = "Appointed for this date"
+        group.dataset.appointed = ""
+        select.prepend(group)
+        for (const [key, label] of Object.entries(choices)) {
+            const value = "special:" + key
+            group.append(new Option(label, value))
+            const button = document.createElement("button")
+            button.type = "button"
+            button.className = "plan-submit"
+            button.textContent = "Use " + label + " liturgy"
+            button.onclick = () => {
+                select.value = value
+                select.dispatchEvent(new Event("change", {bubbles:true}))
+                select.focus()
+            }
+            host.append(button)
+        }
+    }
+    if (selected.startsWith("special:")) {
+        if (Object.hasOwn(choices, selected.slice(8))) select.value = selected
+        else {
+            select.value = select.dataset.previous
+            select.dispatchEvent(new Event("change", {bubbles:true}))
+        }
+    }
+    function sync() {
+        const active = select.value.startsWith("special:")
+        if (!active) select.dataset.previous = select.value
+        host.hidden = active || !host.childElementCount
+        const row = document.getElementById("service-observance-row")
+        if (row) row.hidden = active
+    }
+    select.onchange = sync
+    sync()
+}
+</script>

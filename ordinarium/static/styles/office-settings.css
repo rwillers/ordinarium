@@ -87,3 +87,9 @@
 #page #office-settings [data-collects] label { flex-direction: row; justify-content: start; align-items: center; min-height: 44px; gap: 10px; }
 #page #office-settings [data-collects] input { width: 18px; min-height: 18px; accent-color: var(--wine); }
 #office-settings .office-fields label:has([name^="office.night_"]) { grid-column: 1/-1; }
+
+#office-settings .office-groups > .office-fields { padding-top: 20px; }
+#page .plan-row[draggable=false] label { cursor: auto; }
+#page .plan-row input[name=ordinaries][hidden] { display: none; }
+#page .plan-list-table:has(input[name=ordinaries][hidden]):not(:has([data-custom-id])) .shared-table-select { display: none; }
+#page #office-settings[data-liturgy=ash] .office-fields label:last-child { grid-column: auto; }

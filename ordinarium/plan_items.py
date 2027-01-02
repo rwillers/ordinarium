@@ -26,6 +26,7 @@ def build_plan_items(
     overrides_by_text_id=None,
     *,
     custom_rows=None,
+    options=None,
 ):
     db = get_database_gateway()
     text_rows = (
@@ -130,4 +131,8 @@ def build_plan_items(
         for item in text_items_sorted + custom_items_sorted:
             append_item(item["token"])
 
+    if options and options.get("special.rite") and rite == "Anglican Standard Text":
+        from .special import compose
+
+        return compose(ordered_items, order_tokens, options)
     return ordered_items

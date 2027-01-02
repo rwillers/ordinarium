@@ -2,8 +2,9 @@
 {% set page_layout = '' if liturgy else 'workspace' %}
 {% from '_dropdown_menu.html' import dropdown_menu, dropdown_item_icon %}
 
+{% set special_rite = service_option_values.get('special.rite') %}
 {% macro office_button() %}
-{% if office_groups %}<button class="plan-submit office-trigger" type="button" aria-haspopup="dialog" aria-controls="office-settings" data-office-open>Office settings</button>{% endif %}
+{% if office_groups or special_fields %}<button class="plan-submit office-trigger" type="button" aria-haspopup="dialog" aria-controls="office-settings" data-office-open>{{ "Liturgy settings" if special_fields else "Office settings" }}</button>{% endif %}
 {% endmacro %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/rubric-guide.css') }}">
@@ -263,6 +264,7 @@
 			Season: <span id="plan-season-display">{{ service.season or 'Auto-detect' }}</span>
 		</p>
 		{{ office_button() }}
+		{% if not special_rite %}
 		<label class="plan-reorder-control">
 			<span>Reorder:</span>
 			<select data-plan-preset-select{% if not service.service_date %} disabled{% endif %}>
@@ -272,6 +274,7 @@
 				{% if service.rite == 'Anglican Standard Text' %}<option value="1662">1662 Order</option>{% endif %}
 			</select>
 		</label>
+		{% endif %}
 	</div>
 	<div id="additional-readings">{% include "_extra_readings.html" %}</div>
 	<div id="service-hints">{% include '_service_hints.html' %}</div>
@@ -480,8 +483,8 @@
 		</div>
 	</div>
 
-	{% if office_groups %}{% include '_office_settings.html' %}{% endif %}
-	{% if service.rite == 'Anglican Standard Text' and not liturgy %}{% include '_order_review.html' %}{% endif %}
+	{% if office_groups or special_fields %}{% include '_office_settings.html' %}{% endif %}
+	{% if service.rite == 'Anglican Standard Text' and not liturgy and not special_rite %}{% include '_order_review.html' %}{% endif %}
 	<script src="{{ url_for('static', filename='scripts/service_saves.js') }}"></script>
 		<script>
 			const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
@@ -777,7 +780,7 @@
 				document.querySelector('#additional-readings').innerHTML = data.extra_readings
 				refreshReadings()
 				planServiceDate.value = data.service.service_date || ''
-				{% if office_groups %}
+				{% if office_groups or special_fields %}
 				officeDate = planServiceDate.value
 				document.querySelector('#office-settings .office-heading p').textContent = officeDate ?
 					new Intl.DateTimeFormat('en-US', {dateStyle:'full'}).format(new Date(officeDate + 'T12:00:00')) : ''
@@ -826,7 +829,7 @@
 			}
 		}
 
-		{% if office_groups %}
+		{% if office_groups or special_fields %}
 		let officeDate = planServiceDate.value
 		{% endif %}
 		const runAutosave = async () => {
@@ -865,7 +868,7 @@
 					return false
 				}
 				const data = await response.json().catch(() => null)
-				{% if office_groups %}
+				{% if office_groups or special_fields %}
 				if (data?.service_date && data.service_date !== officeDate) {
 					officeDate = data.service_date
 					// Let the current autosave finish before flushing any later edits.
@@ -906,7 +909,7 @@
 		if (planList) {
 			planList.addEventListener('dragstart', (event) => {
 				const row = event.target.closest('.plan-row')
-				if (!row) {
+				if (!row?.draggable) {
 					return
 				}
 				draggedRow = row
@@ -3288,7 +3291,7 @@
 </div>
 
 <script src="{{ url_for('static', filename='scripts/service_dialogs.js') }}"></script>
-{% if office_groups %}
+{% if office_groups or special_fields %}
 <script src="{{ url_for('static', filename='scripts/office-settings.js') }}"></script>
 {% endif %}
 {% if liturgy %}

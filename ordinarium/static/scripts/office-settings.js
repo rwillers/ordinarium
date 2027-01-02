@@ -1,4 +1,4 @@
-// Use Plan's serialized, revision-aware save queue for changes to the Daily Office.
+// Use Plan's serialized, revision-aware save queue for Office and special liturgy settings.
 function bindOfficePreviews() {
 	const esv = document.querySelector('#office-settings').dataset.preview
 	if (!esv) return
@@ -58,6 +58,15 @@ window.addEventListener('pagehide', () => {
 			const field = form.elements.namedItem('office.' + key)
 			if (field) field.closest('label').hidden = !visible
 		}
+        if (dialog.dataset.liturgy === 'ash') {
+            const authorized = current['special.leader'] === 'authorized'
+            form.querySelector('[data-authorization]').hidden = !authorized
+            const communion = form.elements.namedItem('special.communion')
+            communion.closest('label').hidden = authorized
+            if (authorized) communion.value = 'no'
+            form.elements.namedItem('special.absolution').closest('label').hidden = authorized
+            return
+        }
         const litany = current['office.mission'] === 'litany'
         const note = form.querySelector('[data-litany-note]')
         if (note) note.hidden = !litany

@@ -1,15 +1,17 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/office-settings.css') }}">
-<dialog id="office-settings" aria-labelledby="office-heading"
-	{% if config.ESV_PREVIEWS_ENABLED and service_id %}data-preview="{{ url_for('main.esv_preview', service_id=service_id) }}"{% endif %}>
+<dialog id="office-settings" data-liturgy="{{ special_rite or '' }}" aria-labelledby="office-heading"
+	{% if office_groups and config.ESV_PREVIEWS_ENABLED and service_id %}data-preview="{{ url_for('main.esv_preview', service_id=service_id) }}"{% endif %}>
 	<form method="post" action="{{ url_for('main.service_option_values', service_id=service_id) }}">
 		<div class="office-heading">
-			<h3 id="office-heading" tabindex="-1" autofocus>{{ service.rite }} settings</h3>
+			<h3 id="office-heading" tabindex="-1" autofocus>{{ service.title if special_rite else service.rite }} settings</h3>
 			<p>{{ service.service_date|full_date if service.service_date else '' }}</p>
 		</div>
 		<div class="office-groups">
-			{% for title, keys in office_groups %}
+			{% for title, keys in ([('', special_fields)] if special_fields else office_groups) %}
+            {% if title %}
 			<details {% if loop.first %}open{% endif %}>
 				<summary>{{ title }}</summary>
+            {% endif %}
 				<div class="office-fields">
 				{% for key in keys %}
 				{% set definition = service_option_definitions[key] %}
@@ -39,13 +41,16 @@
                     {% if key in ('office.night_reading','office.night_psalms') %}<option value="custom">Other…</option>{% endif %}
 					</select>
 					{% endif %}
-					{% if key == 'office.mission' %}<small data-litany-note hidden>The Great Litany concludes the Office. Any sermon follows the lessons.</small>{% endif %}
+					{% if key == 'special.leader' and special_rite == 'ash' %}
+                    <small data-authorization hidden>A deacon or lay person needs the bishop’s authorization when no priest is present. The Lord’s Prayer follows the Peace without Communion.</small>
+                    {% endif %}
+                    {% if key == 'office.mission' %}<small data-litany-note hidden>The Great Litany concludes the Office. Any sermon follows the lessons.</small>{% endif %}
                     {% if definition.hint %}<small>{{ definition.hint }}</small>{% endif %}
 				</label>
                 {% endif %}
 				{% endfor %}
 				</div>
-			</details>
+			{% if title %}</details>{% endif %}
 			{% endfor %}
 		</div>
 		<div class="office-actions">

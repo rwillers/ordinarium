@@ -391,11 +391,16 @@ def build_rendered_ordinaries(
             order_tokens,
             disabled_tokens,
             user_id=owner_user_id,
+            options=saved_data.get("service_option_values"),
             overrides_by_text_id=overrides_by_text_id,
         )
     plan_items = _align_penitential_plan_items(plan_items)
     is_1662 = rite_name == AST_RITE and EXHORTATION_TOKEN in order_tokens
     options = saved_data.get("service_option_values") or {}
+    special = options.get("special.rite")
+    if special:
+        from .special import TITLES
+        title = TITLES[special]
     use_remainder = is_1662 and options.get("order1662.ending") == "remainder"
     if use_remainder:
         # Select the remainder instead of the alternative from the other rite.
@@ -506,7 +511,7 @@ def build_rendered_ordinaries(
     if collect_override:
         collect_text = resolve_canonical_row(collect_override)
     preface_override = _resolve_proper_override(db, proper_overrides, "proper_preface")
-    if preface_override:
+    if preface_override and not special:
         proper_preface = resolve_canonical_row(preface_override)
 
     offertory_sentence = resolve_canonical_row(offertory_sentence)

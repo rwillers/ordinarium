@@ -1,0 +1,9 @@
+# Special liturgies of Lent and Holy Week
+
+The 2019 BCP fifth printing supplied for church planning is the source. See the source register in the Phase 6A audit. An explicit choice stores the rite within existing service options. Reused Eucharistic rows retain their Anglican Standard Text identities. Required sections follow the appointed sequence. Local additions stay with the preceding retained section. Existing plans retain their own order. No schema change or database reset is needed.
+
+Run `pytest tests/test_special*.py` and `CHROMIUM_PATH=/usr/bin/chromium pytest tests/browser_special*.py`. Browser checks use local services, with external requests blocked. Review the template and parish paths, shared, reader, musician and celebrant editions, Planning Center preparation, Word and PDF.
+
+## 6C.1 · Ash Wednesday
+
+Check February 10, 2027. See pp. 543–552. Move the Invitation with its silence, omit ashes, change the Officiant and check the prayer for pardon replaces absolution. With Communion, resume at the Offertory with the Lenten preface. Otherwise follow the Peace with the Lord’s Prayer. Verify the [desktop](screenshots/ash-settings.png) and [mobile](screenshots/ash-settings-mobile.png) settings.

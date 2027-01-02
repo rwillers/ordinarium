@@ -61,6 +61,7 @@ def resolve_edition(
             parse_plan_tokens(saved["text_order"]),
             parse_plan_tokens(saved["text_disabled"]),
             user_id=owner,
+            options=data["service_option_values"],
             custom_rows=snapshot.get("custom", []),
         )
     context = build_rendered_ordinaries(

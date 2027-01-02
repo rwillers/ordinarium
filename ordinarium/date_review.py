@@ -15,7 +15,7 @@ from .liturgical_calendar import resolve_observance_options, resolve_season
 from .offices import OFFICES, office_title, review_office
 from .plan_lessons import _resolve_lesson_references
 from .planning_defaults import resolve_request_defaults
-from .planning_time import validate_schedule
+from .planning_time import ScheduleError, validate_schedule
 from .service_copy import (
     COPY_FIELDS,
     REUSABLE,
@@ -24,6 +24,7 @@ from .service_copy import (
     service_copy_rite,
 )
 from .seasonal import apply_season, presets
+from .special_dates import configure, selection, special_key
 from .service_defaults import DEFAULT_RITE
 from .service_options import load_rite_options
 from .service_store import blank_service_payload, create_service
@@ -156,7 +157,7 @@ def resolve_rows(db, owner, specs):
         day = date.fromisoformat(spec["day"])
         if not 2 <= day.year <= 9998:
             raise ValueError("Choose a valid year.")
-        rite = spec.get("rite") or DEFAULT_RITE
+        rite, requested = selection(spec.get("rite") or DEFAULT_RITE)
         if rite not in rites:
             raise ValueError("Choose a supported rite.")
         mode = spec.get("mode", "defaults")
@@ -216,6 +217,15 @@ def resolve_rows(db, owner, specs):
             fields=spec["fields"] if mode == "copy" else list(REUSABLE),
         )
         apply_season(db, row, rules, spec.get("preset"), titles)
+        try:
+            configure(payload, requested, row["source"])
+        except ScheduleError as error:
+            errors.append(error.user_message)
+        if special_key(payload):
+            row["special"] = True
+            chosen = next(
+                (o for o in options if o.handle == payload["observance_handle"]), chosen
+            )
         if rite in OFFICES:
             row["office"] = True
             review_office(row)
