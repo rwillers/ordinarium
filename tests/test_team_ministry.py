@@ -187,3 +187,18 @@ def test_downgraded_coordinator_cannot_write(
                 "update workspace_members set can_coordinate=1 where user_id=?",
                 (coordinator,),
             )
+
+
+def test_membership_removal_ends_ministry_access(app, auth_client, user_factory):
+    client, owner = auth_client
+    parish = shared(app, owner)
+    person = user_factory(email="shared-reader@example.org")
+    member(app, parish, person, role="viewer")
+    assign(app, client, owner, person, "shared-reader@example.org")
+    switch(client, person)
+    assert client.get(VIEW).status_code == 200
+    with app.app_context():
+        get_database_gateway().execute(
+            "delete from workspace_members where parish_id=? and user_id=?", (parish, person)
+        )
+    assert client.get(VIEW).status_code == 404

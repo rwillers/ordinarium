@@ -20,3 +20,21 @@ CREATE TABLE ministry_notes (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX idx_ministry_notes ON ministry_notes(assignment_id);
+
+CREATE TRIGGER retire_parish_assignments_member AFTER DELETE ON workspace_members
+WHEN OLD.status='accepted' AND NOT EXISTS(SELECT 1 FROM parishes WHERE id=OLD.parish_id AND owner_id=OLD.user_id)
+BEGIN
+  DELETE FROM ministry_assignments WHERE user_id=OLD.user_id AND service_id IN (
+    SELECT s.id FROM services s JOIN workspace_resources w ON s.user_id=w.resource_id
+    WHERE w.parish_id=OLD.parish_id
+  );
+END;
+
+CREATE TRIGGER retire_parish_assignments_owner AFTER UPDATE OF owner_id ON parishes
+WHEN OLD.owner_id<>NEW.owner_id
+BEGIN
+  DELETE FROM ministry_assignments WHERE user_id=OLD.owner_id AND service_id IN (
+    SELECT s.id FROM services s JOIN workspace_resources w ON s.user_id=w.resource_id
+    WHERE w.parish_id=OLD.id
+  );
+END;

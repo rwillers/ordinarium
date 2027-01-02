@@ -33,6 +33,8 @@ MIGRATED_TABLES = (
     "team_alerts",
     "service_approvals",
     "service_publications",
+    "ministry_assignments",
+    "ministry_notes",
 )
 
 REFERENCE_TABLES = {

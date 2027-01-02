@@ -42,8 +42,10 @@ EXCLUDED_TABLES = {
     "team_alerts",
     "service_approvals",
     "service_publications",
+    "ministry_assignments",
+    "ministry_notes",
 }
-EXCLUDED_OBJECT_PREFIXES = ("clear_service_reviewers", "clear_service_reviewers_notice", "clear_service_reviewers_role", "clear_service_reviewers_owner", "sync_id_sequence_", "service_history_limit")
+EXCLUDED_OBJECT_PREFIXES = ("retire_parish_assignments_member", "retire_parish_assignments_owner", "clear_service_reviewers", "clear_service_reviewers_notice", "clear_service_reviewers_role", "clear_service_reviewers_owner", "sync_id_sequence_", "service_history_limit")
 EXCLUDED_INDEXES = {
     "idx_service_custom_elements_stable_token",
     "idx_services_creation_token",

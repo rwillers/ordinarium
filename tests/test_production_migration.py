@@ -307,7 +307,7 @@ def test_remote_d1_export_reconciles_without_retaining_row_evidence(tmp_path):
     evidence = reconcile_export(output / "manifest.json", export_path)
 
     assert evidence["status"] == "passed"
-    assert evidence["migrated_table_count"] == 30
+    assert evidence["migrated_table_count"] == 32
     assert "tables" not in evidence
 
 
