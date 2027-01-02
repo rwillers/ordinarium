@@ -1,0 +1,5 @@
+<div id="text">
+{% with title=edition.context.title,rite=edition.context.rite,service_title=edition.context.service_title,ordinaries=edition.context.ordinaries,service_date_display=edition.context.service_date_display %}
+{% include '_liturgy.html' %}
+{% endwith %}
+</div>

@@ -229,7 +229,11 @@ def display_share(share_uuid):
         edition = owner_fixed_edition(sid, row["user_id"], row["edition_id"], "share")
         if not edition:
             return render_error("This edition is unavailable.", 409)
-        label = "Fixed version"
+        label = (
+            "Continuing link · approved version"
+            if row["advancing_audience"]
+            else "Fixed version"
+        )
         updated = edition["created_at"]
     else:
         edition = resolve_edition(sid, row["user_id"])

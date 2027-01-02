@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/publication.css') }}">
+<div class="publication" id="page">
+<nav aria-label="Breadcrumb"><a href="{{ url_for('main.team_plan',service_id=service.id) }}">{{ team.name }} · Team</a> → <a href="{{ url_for('main.team_approval',service_id=service.id) }}">Review and publication</a></nav>
+<h1>{{ item.title }}</h1>
+<p><strong>{{ item.status }} · {{ 'Version ' ~ item.revision if item.revision else 'Original version' }}</strong><br>{{ edition.context.service_title or service.title or service.rite }}<br>{{ edition.context.service_date_display }}</p>
+<p>Submitted by {{ team_person(item) }} · {{ publication_time(item.submitted_at,team.zone) }}</p>
+{% if item.approved_at %}<p>{{ 'Self-approved' if item.self_approved else 'Approved' }} by {{ item.approver_first or '' }} {{ item.approver_last or '' }} · {{ publication_time(item.approved_at,team.zone) }}</p>{% endif %}
+{% for event in activity %}<p>{{ 'Continuing' if event.advancing_audience else 'Fixed' }} link published by {{ team_person(event) }} · {{ publication_time(event.published_at,team.zone) }}</p>{% endfor %}
+{% if item.revision!=service.revision %}<p role="alert">The plan has changed since submission. The wording below is unchanged.</p>{% endif %}
+{% if item.approved_at and team.can_edit %}
+<nav class="pub-tools" aria-label="Download approved copy">
+<a href="{{ url_for('main.fixed_document',service_id=service.id,edition_id=item.edition_id,extension='pdf') }}">Download PDF</a>
+<a href="{{ url_for('main.fixed_document',service_id=service.id,edition_id=item.edition_id,extension='docx') }}">Download Word</a>
+</nav>
+{% endif %}
+{% if item.approved_at and team.can_publish %}
+<details open><summary>Publish this approved copy</summary>
+<p>Anyone with the link can read this version. Later edits stay private.</p>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="request_id" value="{{ nonce }}">
+<input type="hidden" name="action" value="publish">
+<button class="plan-submit primary-action" name="mode" value="fixed">Publish a fixed link</button>
+{% if continuing and continuing.expired %}<p>The continuing link expired. Change its expiry or revoke it in Manage links before continuing.</p>
+{% elif not continuing or continuing.edition_id!=item.edition_id %}
+<details><summary>Continuing link</summary>
+{% if continuing %}
+<input type="hidden" name="link" value="{{ continuing.id }}">
+<input type="hidden" name="generation" value="{{ continuing.generation }}">
+<p>Replace the copy behind the existing {{ item.title|lower }} link and its QR code. Access settings will stay the same.</p>
+<button class="plan-submit" name="mode" value="advance">Update continuing link</button>
+{% else %}
+<p>This link can move to a later approved {{ item.title|lower }} when a publisher explicitly updates it.</p>
+<button class="plan-submit" name="mode" value="continuing">Publish a continuing link</button>
+{% endif %}</details>
+{% else %}<p>The continuing link points to this copy.</p>{% endif %}
+</form>
+<a href="{{ url_for('main.manage_links',service_id=service.id) }}">Manage links and QR codes</a>
+</details>
+{% endif %}
+{% if item.status=='In review' %}<p><a href="#decision">Go to approval</a></p>{% endif %}
+{% include '_team_preview.html' %}
+{% if item.status=='In review' %}
+<section id="decision"><h2>Approval</h2>
+{% if team.can_approve and (not own or solo) %}
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if own %}<label class="pub-check"><input type="checkbox" name="self_approval" value="yes" required>I’m the only editor. Record that I approved my own submission.</label>{% endif %}
+<p>Approving this copy keeps it private until a publisher creates or updates a link.</p>
+<button name="action" value="approve" class="plan-submit primary-action">Approve this copy</button>
+</form>
+{% elif own %}<p>Another approver must sign off on your submission. The owner can grant approval rights to an editor.</p>
+{% else %}<p>Awaiting a parish approver.</p>{% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

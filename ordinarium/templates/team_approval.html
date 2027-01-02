@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/publication.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/documents.css') }}">
+<div class="publication" id="page">
+<nav aria-label="Breadcrumb"><a href="{{ url_for('main.team_plan',service_id=service.id) }}">{{ team.name }} · Team</a> → Review</nav>
+<h1>Review and publication</h1>
+<p>{{ service.title or service.rite }} · {{ service.service_date|full_date if service.service_date else 'Undated service' }}</p>
+{% if team.can_publish %}<p><a href="{{ url_for('main.manage_links',service_id=service.id) }}">Manage links and QR codes</a></p>{% endif %}
+{% for row in stages %}
+<article>
+<strong>{{ row.status }} · {{ 'Version ' ~ row.revision if row.revision else 'Original version' }}</strong><br>
+<a href="{{ url_for('main.team_edition',service_id=service.id,edition_id=row.edition_id) }}">{{ row.title }} · {{ publication_time(row.submitted_at,team.zone) }}</a>
+<br>Submitted by {{ team_person(row) }}
+</article>
+{% else %}<p>No copies submitted yet.</p>{% endfor %}
+{% if edition %}
+<section>
+<h2>Prepare a copy · {{ 'Version ' ~ edition.revision if edition.revision else 'Original version' }}</h2>
+<p>Submitting saves this exact wording for the team to review. It stays private until published.</p>
+{% if needs_delegate %}<p role="alert">You’re the only approver. Ask another editor to submit the copy so you can approve it, or grant an editor approval rights in Settings before submitting it yourself.</p>{% endif %}
+<form method="post" class="documents">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="stamp" value="{{ edition.stamp }}">
+{% include '_document_audience.html' %}
+{% include '_document_content.html' %}
+<button class="plan-submit" name="action" value="preview" formnovalidate>Update preview</button>
+<details><summary>Preview {{ audiences[edition.audience]|lower }}</summary>{% include '_team_preview.html' %}</details>
+{% for issue in edition.pending %}
+<p>{{ issue.message }}</p>
+{% if issue.kind=='warning' %}<label class="pub-check"><input type="checkbox" name="accepted" value="{{ issue.fingerprint }}" required> {{ 'Use only the reference in this version' if issue.fallback else 'I intend to use this choice' }}</label>{% endif %}
+{% endfor %}
+{% if edition.blocked %}<p role="alert"><a href="{{ url_for('main.review_service',service_id=service.id) }}">Review service</a> and correct the issues before submitting.</p>
+{% else %}<button class="plan-submit primary-action" name="action" value="submit">Submit for review</button>{% endif %}
+</form>
+</section>
+{% endif %}
+</div>
+{% endblock %}
