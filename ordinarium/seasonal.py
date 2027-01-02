@@ -9,9 +9,10 @@ from flask import g, redirect, render_template, request, url_for
 from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
+from .placements import placement_title, source_token
 from .planning_defaults import active_parish, template_choices
 from .service_option_registry import SERVICE_OPTION_DEFINITIONS
-from .service_copy import REUSABLE, COPY_FIELDS, _merge_tokens
+from .service_copy import REUSABLE, COPY_FIELDS, _merge_tokens, placement_visibility
 
 SEASONS = (
     "Advent",
@@ -98,7 +99,9 @@ def describe(source, field, titles):
         )
     tokens = source["order_tokens" if field == "order" else "disabled_tokens"]
     return " → ".join(
-        titles.get(t, t) for t in tokens if not t.startswith("custom:")
+        placement_title(t, titles.get(source_token(t), t))
+        for t in tokens
+        if not t.startswith("custom:")
     ) or ("Rite order" if field == "order" else "None hidden")
 
 
@@ -135,6 +138,9 @@ def apply_season(db, row, rules, choice, titles):
         source[key] = _merge_tokens(
             db, payload["rite"], standard[key], positions[key], None, field == "order"
         )
+    source["disabled_tokens"] = placement_visibility(
+        source["order_tokens"], source["disabled_tokens"]
+    )
     if "custom" in fields:
         source["custom_rows"] = overlay["custom_rows"]
     if "service_option_values" in fields:

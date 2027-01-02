@@ -1,4 +1,5 @@
 from .infrastructure import DatabaseStatement
+from .placements import PLACEMENTS
 from .planning_time import read_metadata
 from .plan_tokens import parse_json_object, parse_plan_tokens
 from .service_defaults import DEFAULT_RITE
@@ -135,6 +136,11 @@ def _merge_tokens(db, rite, standard_tokens, positions, id_map, order):
     return standard
 
 
+def placement_visibility(order, disabled):
+    """Only explicit placements require a matching position to exist."""
+    return [t for t in disabled if t not in PLACEMENTS or t in order]
+
+
 def configuration_statements(
     db, user_id, source, target_id, payload, fields, new=False
 ):
@@ -180,6 +186,14 @@ def configuration_statements(
                 source[tokens] if "custom" in fields else target,
                 id_map if "custom" in fields else None,
                 order=choice == "order",
+            )
+    # Order and visibility can be copied independently. Do not leave an
+    # invisible setting that would hide a placement added in a future edit.
+    if "order" in fields or "enabled" in fields:
+        disabled = parse_plan_tokens(payload["text_disabled"])
+        if any(token in PLACEMENTS for token in disabled):
+            payload["text_disabled"] = placement_visibility(
+                parse_plan_tokens(payload["text_order"]), disabled
             )
     for key in (
         "lesson_overrides",

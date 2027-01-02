@@ -3,6 +3,8 @@ from datetime import date
 
 from flask import flash, g, jsonify, redirect, render_template, request, url_for
 
+from .placements import valid_placement_order
+from .plan_tokens import parse_plan_tokens
 from .plan_access import plan_owner
 from .auth_session import login_required
 from .db import get_database_gateway
@@ -117,6 +119,15 @@ def register_service_persist_routes(bp):
                 ),
             }
         )
+        if not valid_placement_order(
+            payload["rite"],
+            parse_plan_tokens(payload["text_order"]),
+            parse_plan_tokens(payload["text_disabled"]),
+        ):
+            message = "The service order contains a repeated or unavailable section. Refresh the plan before saving."
+            if is_autosave:
+                return jsonify(ok=False, error=message), 400
+            return render_error(message, 400)
         extra = []
         if (
             payload["service_date"]

@@ -1,3 +1,4 @@
+from .placements import placement_title, source_token
 from .db import get_database_gateway
 from .plan_customizations import load_custom_elements
 from .text_overrides import (
@@ -92,10 +93,13 @@ def build_plan_items(
     disabled_set = set(disabled_tokens or [])
 
     def append_item(token):
-        item = items_by_token.get(token)
+        item = items_by_token.get(source_token(token))
         if not item or token in used:
             return
-        output = dict(item)
+        output = dict(item, token=token)
+        output["placement_label"] = placement_title(
+            token, item["detailed_title"] or item["title"]
+        )
         output["disabled"] = token in disabled_set
         ordered_items.append(output)
         used.add(token)
