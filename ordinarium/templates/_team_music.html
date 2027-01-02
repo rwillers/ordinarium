@@ -33,7 +33,7 @@
 {% set players=ministry_assignments(service.id)|selectattr('ministry','equalto','musician')|selectattr('status','equalto','accepted')|list %}
 {% set cues=my_cues(service.id)|selectattr('author_id','equalto',g.user.id)|list %}
 {% endif %}
-{% for item in music_items(service.id) %}
+{% for item in pieces %}
 {% set anchor=sections|selectattr('key','equalto',item.occurrence_key)|first %}
 <h3>{{ item.title }}</h3>
 <p>{% if anchor and not anchor.disabled %}{{ item.placement|capitalize }} {{ anchor.title }}{% else %}Section omitted or removed · Choose a new section to include this music.{% endif %}</p>

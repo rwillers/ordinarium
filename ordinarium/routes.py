@@ -50,10 +50,7 @@ register_text_routes(bp)
 register_page_routes(bp)
 register_text_library(bp)
 register_service_comparison(bp)
-
-
 register_team_services(bp)
-
 register_discussion(bp)
 register_approval(bp)
 register_ministry(bp)

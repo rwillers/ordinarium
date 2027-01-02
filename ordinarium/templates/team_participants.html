@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='styles/ministry.css') }}">
 <div class="ministry-panel"{% if stamp %} data-access="{{ stamp }}" data-reopen="true"{% endif %}>
 <nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → <a href="{{ url_for('main.team_plan',service_id=service.id) }}">{{ team.name }}</a> → Participants</nav>
-<h1>{{ service.title }}</h1>
+<h1>{{ service.title or service.rite }}</h1>
 <p>{{ service.service_date|full_date }}</p>
 {% if team.can_coordinate %}
 <details><summary>Add a vacant role</summary>
