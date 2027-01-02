@@ -92,7 +92,7 @@ def _reviewer(db, team, service):
         abort(404)
     action = request.form.get("action")
     if action == "invite" and member["role"] == "viewer":
-        db.batch(
+        results = db.batch(
             [
                 SQL(
                     """insert or ignore into service_reviewers(service_id,user_id,invited_by)
@@ -107,20 +107,22 @@ def _reviewer(db, team, service):
                 ),
             ]
         )
+        if not results[0].metadata.changes:
+            return _problem(
+                "The team or review request changed. Check the current reviewers."
+            )
         flash("Review requested in Ordinarium.", "success")
     elif action == "remove":
-        db.batch(
-            [
-                SQL(
-                    "delete from service_reviewers where service_id=? and user_id=?",
-                    (sid, uid),
-                ),
-                SQL(
-                    "delete from team_alerts where service_id=? and user_id=? and kind='review'",
-                    (sid, uid),
-                ),
-            ]
+        # The reviewer deletion trigger removes the associated review notice.
+        result = db.execute(
+            "delete from service_reviewers where service_id=? and user_id=? and "
+            + EDITOR,
+            (sid, uid, *guard),
         )
+        if not result.changes:
+            return _problem(
+                "The team or review request changed. Check the current reviewers."
+            )
         flash("Reviewer access removed.", "success")
     else:
         abort(400)

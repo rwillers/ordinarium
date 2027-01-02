@@ -44,7 +44,36 @@ BEGIN
   DELETE FROM service_reviewers WHERE user_id=OLD.user_id AND service_id IN (
     SELECT s.id FROM services s JOIN workspace_resources w ON w.resource_id=s.user_id WHERE w.parish_id=OLD.parish_id
   );
-  DELETE FROM team_alerts WHERE user_id=OLD.user_id AND service_id IN (
+  -- During transfer the incoming owner loses the membership row, not access.
+  DELETE FROM team_alerts WHERE user_id=OLD.user_id
+    AND NOT EXISTS (SELECT 1 FROM parishes WHERE id=OLD.parish_id AND owner_id=OLD.user_id)
+    AND service_id IN (
     SELECT s.id FROM services s JOIN workspace_resources w ON w.resource_id=s.user_id WHERE w.parish_id=OLD.parish_id
+  );
+END;
+
+CREATE TRIGGER clear_service_reviewers_notice AFTER DELETE ON service_reviewers
+BEGIN
+  DELETE FROM team_alerts WHERE user_id=OLD.user_id AND service_id=OLD.service_id AND kind='review';
+END;
+
+-- Explicit reviewer permission belongs to a viewer's current role assignment.
+CREATE TRIGGER clear_service_reviewers_role AFTER UPDATE OF role ON workspace_members
+WHEN OLD.role<>NEW.role
+BEGIN
+  DELETE FROM service_reviewers WHERE user_id=OLD.user_id AND service_id IN (
+    SELECT s.id FROM services s JOIN workspace_resources w ON w.resource_id=s.user_id WHERE w.parish_id=OLD.parish_id
+  );
+END;
+
+-- The outgoing owner never had a membership row to delete.
+CREATE TRIGGER clear_service_reviewers_owner AFTER UPDATE OF owner_id ON parishes
+WHEN OLD.owner_id<>NEW.owner_id
+BEGIN
+  DELETE FROM service_reviewers WHERE user_id=OLD.owner_id AND service_id IN (
+    SELECT s.id FROM services s JOIN workspace_resources w ON w.resource_id=s.user_id WHERE w.parish_id=OLD.id
+  );
+  DELETE FROM team_alerts WHERE user_id=OLD.owner_id AND service_id IN (
+    SELECT s.id FROM services s JOIN workspace_resources w ON w.resource_id=s.user_id WHERE w.parish_id=OLD.id
   );
 END;

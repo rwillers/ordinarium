@@ -94,3 +94,88 @@ def test_discussions(app, auth_client, user_factory):
     with app.test_request_context():
         g.user = {"id": viewer}
         assert not team_alerts()
+
+
+def test_reviewer_permission_ends_on_role_change_and_transfer(
+    app, auth_client, user_factory
+):
+    from ordinarium.workspace import _transfer
+
+    client, owner = auth_client
+    viewer = user_factory("future-owner@example.org")
+    parish = shared(app, owner)
+    member(app, parish, viewer, "viewer")
+    path = "/service/911/reviewers"
+    invite = dict(action="invite", member=viewer)
+    assert client.post(path, data=invite).status_code == 302
+    with app.app_context():
+        db = get_database_gateway()
+        for user in (owner, viewer):
+            db.execute(
+                "insert into team_alerts(service_id,user_id,kind) values(911,?,'mention')",
+                (user,),
+            )
+        for role in ("editor", "viewer"):
+            db.execute(
+                "update workspace_members set role=? where user_id=?", (role, viewer)
+            )
+        assert not db.fetch_one("select 1 from service_reviewers")
+        assert not db.fetch_one("select 1 from team_alerts where kind='review'")
+    assert client.post(path, data=invite).status_code == 302
+    with app.app_context():
+        db = get_database_gateway()
+        db.execute(
+            "update workspace_members set transfer_pending=1 where user_id=?", (viewer,)
+        )
+        assert _transfer(db, parish, viewer, 0)
+        assert not db.fetch_one("select 1 from service_reviewers")
+        assert db.fetch_all("select user_id,kind from team_alerts") == [
+            dict(user_id=viewer, kind="mention")
+        ]
+
+
+def test_stale_editor_cannot_remove_reviewer(
+    app, auth_client, user_factory, monkeypatch
+):
+    from ordinarium.infrastructure import SQLiteGateway
+
+    client, owner = auth_client
+    viewer = user_factory("reader@example.org")
+    editor = user_factory("editor@example.org")
+    parish = shared(app, owner)
+    member(app, parish, viewer, "viewer")
+    member(app, parish, editor)
+    path = "/service/911/reviewers"
+    assert (
+        client.post(path, data=dict(action="invite", member=viewer)).status_code == 302
+    )
+    sign(client, editor)
+    original = SQLiteGateway.execute
+
+    def race(db, sql, params=()):
+        if sql.startswith("delete from service_reviewers"):
+            original(
+                db,
+                "update workspace_members set role='viewer' where user_id=?",
+                (editor,),
+            )
+        return original(db, sql, params)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(SQLiteGateway, "execute", race)
+        assert (
+            client.post(path, data=dict(action="remove", member=viewer)).status_code
+            == 409
+        )
+    with app.app_context():
+        db = get_database_gateway()
+        assert db.fetch_one("select 1 from service_reviewers")
+        assert db.fetch_one("select 1 from team_alerts where kind='review'")
+    sign(client, owner)
+    assert (
+        client.post(path, data=dict(action="remove", member=viewer)).status_code == 302
+    )
+    with app.app_context():
+        assert not get_database_gateway().fetch_one(
+            "select 1 from team_alerts where kind='review'"
+        )
