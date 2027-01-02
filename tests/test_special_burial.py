@@ -177,3 +177,31 @@ def test_every_option_and_group():
                 key,
                 value,
             )
+
+
+def test_prescribed_petitions_survive_eucharist_defaults(
+    app, auth_client, service_factory
+):
+    from ordinarium.editions import resolve_edition
+    from ordinarium.special import AST
+
+    _, owner = auth_client
+    service_factory(
+        owner,
+        398,
+        rite=AST,
+        service_date="2027-05-09",
+        season="Easter",
+        service_option_values={
+            "special.rite": "burial",
+            "prayers.form": "rat",
+            "prayers.ast.delivery": "straight_through",
+        },
+    )
+    with app.app_context():
+        rows = resolve_edition(398, owner, "share")["context"]["ordinaries"]
+        prayers = next(
+            row for row in rows if row["token"] == "special:burial:intercessions"
+        )
+        assert prayers["text"].count("**Hear our prayer.**") == 8
+        assert "Grant us grace to entrust" in prayers["text"]
