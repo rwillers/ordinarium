@@ -52,6 +52,13 @@ def test_edit_service_in_browser(app, auth_client, service_factory):
                 page.goto(url + "/service/101")
                 actions = page.get_by_role("button", name="Service actions", exact=True)
                 actions.press("Enter")
+                expect(
+                    page.get_by_role("menuitem", name="View liturgy")
+                ).to_be_focused()
+                page.keyboard.press("ArrowDown")
+                expect(
+                    page.get_by_role("menuitem", name="Prepare documents")
+                ).to_be_focused()
                 page.keyboard.press("ArrowDown")
                 expect(
                     page.get_by_role("menuitem", name="Export to PDF")

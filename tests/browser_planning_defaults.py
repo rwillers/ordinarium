@@ -130,8 +130,8 @@ def test_select_template_and_edit_schedule(app, auth_client, service_factory):
                 dialog.locator("[data-service-add-submit]").click()
                 page.get_by_role("button", name="Service actions", exact=True).click()
                 menu = page.locator(".service-header-actions-menu")
-                expect(menu.get_by_role("menuitem").nth(1)).to_have_text(
-                    "Export to Word"
+                expect(menu.get_by_role("menuitem", name="Export to")).to_have_text(
+                    ["Export to Word", "Export to PDF"]
                 )
                 menu.get_by_text("Schedule and export preferences").click()
                 expect(page.locator(".planning-preferences h3")).to_contain_text(
