@@ -305,6 +305,14 @@ def register_team_services(bp):
                     raise ValueError
                 base = dict(rite=rite, title=title or None, service_date=day or None)
                 configure(base, requested, source)
+                from . import pastoral
+
+                if (
+                    not day
+                    and base.get("service_option_values", {}).get("special.rite")
+                    in pastoral.TITLES
+                ):
+                    raise ScheduleError("Choose a date for this pastoral service.")
                 if title:
                     base["title"] = title
             except ScheduleError as exc:

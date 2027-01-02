@@ -36,7 +36,7 @@ window.addEventListener('pagehide', () => {
 	let initial
 
 	function values() {
-		const result = Object.fromEntries(fields.map(field => [field.name, field.disabled ? (field.options?.[0].value || '') : field.value.trim()]))
+		const result = Object.fromEntries(fields.map(field => [field.name, field.disabled && !field.name.startsWith('special.person_') ? (field.options?.[0].value || '') : field.value.trim()]))
         for (const [select,input] of replacements) {
             if (select.value !== 'custom') result[input.name] = ''
         }

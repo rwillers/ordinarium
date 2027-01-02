@@ -149,6 +149,16 @@ def resolve_edition(
         layout=layout or {},
     )
     edition["stamp"] = digest([review["stamp"], version, edition])
+    from . import pastoral
+
+    options = data["service_option_values"]
+    slug = options.get("special.rite")
+    if slug in pastoral.TITLES and options.get(pastoral.DISPLAY) == "show":
+        edition["included_names"] = [
+            name
+            for name in pastoral.included_names(slug, options).values()
+            if any(name in row["text"] for row in context["ordinaries"])
+        ]
     edition["generated_at_display"] = generated
     edition["choices"] = choices
     for key in ("issues", "pending", "blocked"):

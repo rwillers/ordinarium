@@ -138,6 +138,10 @@ def register_publication(bp):
             required = {item["fingerprint"] for item in edition["pending"]}
             if values.get("stamp") != edition["stamp"]:
                 message = "The service changed. Check this refreshed preview before publishing."
+            elif (
+                edition.get("included_names") and values.get("names_reviewed") != "yes"
+            ):
+                message = "Review the participant names before publishing."
             elif edition["blocked"] or not required.issubset(
                 values.getlist("accepted")
             ):

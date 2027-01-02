@@ -9,6 +9,7 @@ import pytest
         ("burial", "Burial of the Dead", "age", "child", "deceased"),
         ("marriage", "Holy Matrimony", "rings", "none", "bride"),
         ("baptism", "Holy Baptism", "candidates", "both", "children"),
+        ("confirmation", "Confirmation", "order", "combined", "confirmands"),
     ],
 )
 def test_pastoral(
@@ -42,3 +43,37 @@ def test_pastoral(
     settings.get_by_text("Participants", exact=True).click()
     expect(name).to_have_value("Test Person")
     expect(field).to_have_value(value)
+
+
+def test_change_groups(planner, auth_client, service_factory):
+    page = planner
+    trigger, settings = open_plan(
+        page,
+        auth_client[1],
+        service_factory,
+        "baptism",
+        "2027-05-09",
+        "Holy Baptism",
+        "Easter",
+    )
+    candidates = settings.locator('[name="special.baptism_candidates"]')
+    name = settings.locator('[name="special.person_children"]')
+    display = settings.locator('[name="special.include_names"]')
+    for mode in ("both", "adults", "both"):
+        settings.get_by_text("At the font", exact=True).click()
+        candidates.select_option(mode)
+        expect(settings.locator("[type=submit]")).to_be_enabled()
+        settings.get_by_text("Participants", exact=True).click()
+        if mode == "adults":
+            expect(name).to_be_hidden()
+            expect(display).to_have_value("omit")
+        elif name.input_value():
+            expect(name).to_have_value("Sample Child")
+            expect(display).to_have_value("omit")
+            return
+        else:
+            name.fill("Sample Child")
+            display.select_option("show")
+        save(page, settings)
+        trigger.click()
+    pytest.fail("The participant was lost")

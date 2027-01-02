@@ -92,6 +92,7 @@ Today, on behalf of this child, you shall make vows to renounce the devil and al
 
 Are you willing and ready to undertake this?  \n*Godparents and Sponsoring Parents* **I am, the Lord being my helper.**"""
 
+_CHAIR = "*The Bishop customarily sits in a chair in front of the Altar Table.*\n\n"
 _HANDS_PRESENTATION = """*Bishop* The candidate(s) for Confirmation, Reception and Reaffirmation will now be presented.
 
 *The Candidate(s) and Presenters stand facing the Bishop as their Presenters say*
@@ -393,6 +394,8 @@ def sequence(options):
     baptizing = rite in ("baptism", "combined")
     items = []
     gather = f"*The Candidates with their Sponsors stand before the {leader}.*\n\n"
+    if rite == "combined":
+        gather = _CHAIR + gather
     if rite == "baptism":
         items.append(
             (
@@ -415,7 +418,7 @@ def sequence(options):
             (
                 "hands_presentation",
                 "Presentation for the Laying on of Hands",
-                _HANDS_PRESENTATION,
+                _HANDS_PRESENTATION if baptizing else _CHAIR + _HANDS_PRESENTATION,
             )
         )
     items.append(

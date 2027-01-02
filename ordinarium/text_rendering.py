@@ -404,6 +404,8 @@ def build_rendered_ordinaries(
         from .pastoral import display_title
 
         title = display_title(options, TITLES[special])
+    if special == "confirmation":
+        options = {**options, "creed.form": "nicene"}
     if special == "vigil":
         options = {
             "dismissal.alleluia_mode": "on",

@@ -57,6 +57,11 @@
 <input type="hidden" name="request_id" value="{{ request_id }}">
 <input type="hidden" name="version" value="{{ version or '' }}">
 <input type="hidden" name="stamp" value="{{ edition.stamp }}">
+{% if edition.included_names %}
+<p>Participant names in this version</p>
+<ul>{% for name in edition.included_names %}<li>{{ name }}</li>{% endfor %}</ul>
+<label class="pub-check"><input type="checkbox" name="names_reviewed" value="yes" required> Include these names in the published service</label>
+{% endif %}
 {% for issue in edition.pending %}
 <p>{{ issue.message }}</p>
 {% if issue.kind=='warning' %}<label class="pub-check"><input type="checkbox" name="accepted" value="{{ issue.fingerprint }}" required> {{ 'Use only the reference in this version' if issue.fallback else 'I intend to use this choice' }}</label>{% endif %}

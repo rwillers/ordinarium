@@ -4,6 +4,7 @@ import unicodedata
 
 TITLES = {
     "baptism": "Holy Baptism",
+    "confirmation": "Confirmation, Reception and Reaffirmation",
     "marriage": "Holy Matrimony",
     "burial": "Burial of the Dead",
 }
@@ -18,9 +19,9 @@ ROLES = {
         "godparents": "Godparents",
     },
     "confirmation": {
-        "confirmands": "Confirmation",
-        "received": "Reception",
-        "reaffirming": "Reaffirmation",
+        "confirmands": "People being confirmed",
+        "received": "People being received",
+        "reaffirming": "People reaffirming their vows",
         "presenters": "Presenters",
     },
 }
@@ -99,7 +100,7 @@ def visible(slug, options):
     return keys
 
 
-def render(slug, options, parts):
+def included_names(slug, options):
     validate_names(options)
     active = visible(slug, options) if options.get(DISPLAY) == "show" else set()
     names = {
@@ -107,6 +108,11 @@ def render(slug, options, parts):
         for k in roles(slug)
         if PREFIX + k in active and options.get(PREFIX + k)
     }
+    return names
+
+
+def render(slug, options, parts):
+    names = included_names(slug, options)
     if names and slug in ("baptism", "confirmation"):
         yield (
             "participants",
@@ -194,11 +200,49 @@ VARIANTS = {
 }
 
 
+def initiation_title(groups, combined):
+    label = (
+        " and ".join([", ".join(groups[:-1]), groups[-1]])
+        if len(groups) > 1
+        else groups[0]
+    )
+    return ("Holy Baptism with " if combined else "") + label
+
+
 def display_title(options, title):
     """Update generated titles when the service changes. Preserve parish titles."""
     if not isinstance(options, dict):
         return title
     slug = options.get("special.rite")
+    if slug == "confirmation":
+        from itertools import combinations
+
+        labels = ("Confirmation", "Reception", "Reaffirmation")
+        renewal = "Renewal of Baptismal Vows"
+        generated = {
+            initiation_title(group, combined)
+            for n in range(1, 4)
+            for group in combinations(labels, n)
+            for combined in (True, False)
+        }
+        if title and title != renewal and title not in generated:
+            return title
+        order = options.get("special.confirmation_order")
+        if order == "renewal":
+            return renewal
+        groups = [
+            label
+            for label, enabled in zip(
+                labels,
+                (
+                    options.get("special.confirmation_form") != "none",
+                    options.get("special.confirmation_reception") == "yes",
+                    options.get("special.confirmation_reaffirmation") == "yes",
+                ),
+            )
+            if enabled
+        ]
+        return initiation_title(groups or labels, order == "combined")
     if slug in VARIANTS:
         key, variants = VARIANTS[slug]
         if not title or title == TITLES[slug] or title in variants.values():
