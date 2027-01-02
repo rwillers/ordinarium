@@ -22,6 +22,7 @@ def test_music_in_team_plan(planner, app, auth_client):
         page.set_viewport_size({"width": width, "height": 940})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         if folder := os.getenv("MINISTRY_CHECKS"):
+            page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(full_page=True, path=Path(folder, f"music-{width}.png"))
     page.locator("#music button[value=add]").click()
     expect(page.locator("#music h3")).to_contain_text("Evening Song")
