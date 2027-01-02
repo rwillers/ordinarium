@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% set page_layout='workspace' %}
+{% block content %}
+<div id="page">
+{% include '_team_alerts.html' %}
+{% include '_workspace_switcher.html' %}
+<div class="plan-header plan-header-inline">
+<h2>Services</h2>
+<nav class="home-links" aria-label="Parish">
+<span>{{ team.role|capitalize }}</span>
+{% if team.role=='owner' %}<a href="{{ url_for('main.workspace_team',parish_id=team.id) }}">Manage team</a>{% endif %}
+</nav>
+</div>
+{% include '_workspace_services.html' %}
+</div>
+{% endblock %}

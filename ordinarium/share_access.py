@@ -11,10 +11,13 @@ from .password_security import verify_password
 def active_share(share_uuid):
     return get_database_gateway().fetch_one(
         """select l.*,s.user_id,s.updated_at from
-        (select id,service_id,edition_id,generation,password_hash from service_links
+        (select id,service_id,edition_id,generation,password_hash,advancing_audience from service_links
          where share_uuid=? and revoked_at is null and (expires_at is null or expires_at>CURRENT_TIMESTAMP)
-         union all select null,service_id,null,0,null from service_shares where share_uuid=?) l
-         join services s on s.id=l.service_id""",
+         union all select null,service_id,null,0,null,null from service_shares where share_uuid=?) l
+         join services s on s.id=l.service_id
+         where not exists(select 1 from workspace_resources w where w.resource_id=s.user_id)
+         or exists(select 1 from service_approvals a where a.service_id=l.service_id
+             and a.edition_id=l.edition_id and a.approved_at is not null)""",
         (share_uuid, share_uuid),
     )
 

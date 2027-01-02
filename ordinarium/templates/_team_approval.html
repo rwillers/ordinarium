@@ -1,0 +1,7 @@
+{% set copies = team_stages(service) %}
+{% set approved = copies|selectattr('approved_at')|first %}
+<p><strong>{{ copies[0].status if copies and copies[0].revision==service.revision else 'Draft' }}</strong> · {{ 'Version ' ~ service.revision if service.revision else 'Original version' }}</p>
+<nav class="home-links" aria-label="Parish review">
+<a href="{{ url_for('main.team_approval',service_id=service.id) }}">Review and publication</a>
+{% if approved %}<a href="{{ url_for('main.team_edition',service_id=service.id,edition_id=approved.edition_id) }}">View approved copy · {{ approved.title }}</a>{% endif %}
+</nav>

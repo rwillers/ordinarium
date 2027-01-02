@@ -1,0 +1,17 @@
+{% set teams = workspace_choices() %}
+{% if teams %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/workspace.css') }}">
+<nav class="workspace-switch" aria-label="Workspace">
+<details>
+<summary>Workspace · <strong>{{ team.name if team else 'Personal' }}</strong></summary>
+<a href="{{ url_for('main.services') }}" {% if not team %}aria-current="page"{% endif %}>Personal</a>
+{% for item in teams if item.owner_id==g.user.id or item.status=='accepted' %}
+<a href="{{ url_for('main.workspace',parish_id=item.id) }}" {% if team and team.id==item.id %}aria-current="page"{% endif %}>{{ item.name }} · {{ 'Owner' if item.owner_id==g.user.id else item.role|capitalize }}</a>
+{% endfor %}
+<a href="{{ url_for('main.settings',_anchor='workspaces') }}">Workspace settings</a>
+</details>
+{% if teams|selectattr('status','equalto','invited')|list or teams|selectattr('transfer_pending')|list %}
+<a href="{{ url_for('main.settings',_anchor='workspaces') }}">Review invitations</a>
+{% endif %}
+</nav>
+{% endif %}

@@ -19,14 +19,14 @@
         <button class="plan-submit" name="action" value="activate">Use these defaults</button>
         {% endif %}
         {% if group.status!='invited' and group.owner_id!=g.user.id %}
-        <button class="plan-submit" name="action" value="leave">Leave parish</button>
+        <button class="plan-submit" name="action" value="leave">Stop using these defaults</button>
         {% endif %}
     </form>
     {% endfor %}
     {% if parish and parish.owner_id==g.user.id %}
     <p><a href="{{ url_for('main.document_defaults',scope='parish:'+parish.id) }}">Parish document defaults</a></p>
         <h4>Manage {{ parish.name }}</h4>
-    <p>Publish a template from <a href="{{ url_for('main.services',_anchor='templates') }}">Service templates</a>. Invite planners who already have an account. Invitations appear here when they sign in.</p>
+    <p>Publish a template from <a href="{{ url_for('main.services',_anchor='templates') }}">Service templates</a>. Invite planners to use defaults only. Manage team access under Parish workspaces. Invitations appear here when they sign in.</p>
     <form method="post" action="{{ url_for('main.parish_settings') }}">
         {{ fields(parish.id) }}
         <label class="plan-field"><span>Planner’s email address</span><input required type="email" name="email"></label>
@@ -37,7 +37,7 @@
         {{ fields(parish.id) }}
         <input type="hidden" name="member_id" value="{{ member.id }}">
         <p>{{ member.email }} · {{ 'Invited' if member.status=='invited' else 'Member' }}
-        <button class="plan-submit" name="action" value="remove" aria-label="Remove {{ member.email }}">Remove</button></p>
+        <button class="plan-submit" name="action" value="remove" aria-label="Remove {{ member.email }}">Remove defaults access</button></p>
     </form>
     {% endfor %}
     {% endif %}

@@ -275,7 +275,10 @@ def render_text_page(service_id, saved_service, saved_data, user_id=None):
     if not context:
         return render_error("Content not found.", 404)
     if service_id and user_id:
-        context["reader_key"] = f"{user_id}:{service_id}"
+        from flask import g
+
+        account = g.user["id"] if user_id < 0 else user_id
+        context["reader_key"] = f"{account}:{service_id}"
         context["reader_version"] = prepare_reader(context)
     return render_template(
         "text.html",

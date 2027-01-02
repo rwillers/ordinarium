@@ -5,6 +5,7 @@ from datetime import date
 
 from flask import current_app, flash, g, redirect, render_template, request, url_for
 
+from .plan_access import plan_owner
 from .auth_session import login_required
 from .planning_defaults import (
     active_parish,
@@ -444,10 +445,10 @@ def register_service_overview_routes(bp):
         existing_owner = db.fetch_one(
             "select user_id, revision from services where id=? limit 1", (service_id,)
         )
-        if not existing_owner or existing_owner["user_id"] != g.user["id"]:
+        if not existing_owner or existing_owner["user_id"] != plan_owner(service_id):
             return render_error("Service not found.", 404)
         context = build_plan_context(
-            service_id, rite, g.user["id"], OFFERTORY_DEFAULT_PREFIX
+            service_id, rite, plan_owner(service_id), OFFERTORY_DEFAULT_PREFIX
         )
         today = date.today().isoformat()
         copy_target_rows = db.fetch_all(
@@ -462,20 +463,22 @@ def register_service_overview_routes(bp):
             order by service_date asc
             """,
             (
-                g.user["id"],
+                plan_owner(service_id),
                 service_id,
                 today,
                 DEFAULT_RITE,
                 context["service"]["rite"] or DEFAULT_RITE,
             ),
         )
-        pco_enabled = user_has_feature(g.user, FEATURE_PCO_SYNC)
+        pco_enabled = not g.get("plan_team") and user_has_feature(
+            g.user, FEATURE_PCO_SYNC
+        )
         pco_connection = None
         pco_service_types = []
         pco_link = get_service_pco_link(service_id, db=db)
         if pco_enabled:
             try:
-                pco_connection = get_valid_pco_connection(g.user["id"], db)
+                pco_connection = get_valid_pco_connection(plan_owner(service_id), db)
             except Exception:
                 pco_connection = None
             if pco_connection:
@@ -505,7 +508,7 @@ def register_service_overview_routes(bp):
                 "pco_sync_state": pco_sync_state,
                 "pco_sync_at": pco_sync_at,
                 "default_service_time": user_settings["default_service_time"],
-                **history_context(db, g.user["id"], service_id),
+                **history_context(db, plan_owner(service_id), service_id),
                 "revision": existing_owner["revision"],
                 "copy_target_services": format_services(copy_target_rows),
             }
@@ -516,7 +519,7 @@ def register_service_overview_routes(bp):
     @login_required
     def edit_liturgy(service_id):
         db = get_database_gateway()
-        owner = g.user["id"]
+        owner = plan_owner(service_id)
         current = db.fetch_one(
             "select revision from services where id=? and user_id=?",
             (service_id, owner),

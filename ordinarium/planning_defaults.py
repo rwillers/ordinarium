@@ -12,6 +12,12 @@ from .service_option_registry import (
 )
 from .user_settings import TIME_PATTERN
 
+# Include in the write itself. Ownership or preferred defaults can change
+# after the form has been checked and before SQLite or D1 applies it.
+ACTIVE_OWNER = """exists(select 1 from parishes p join parish_memberships m
+    on p.id=m.parish_id and p.owner_id=m.user_id
+    where p.id=? and p.owner_id=? and m.status='active')"""
+
 FIELDS = (
     "time",
     "zone",

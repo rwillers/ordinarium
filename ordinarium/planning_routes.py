@@ -18,6 +18,7 @@ from flask import (
 from itsdangerous import URLSafeTimedSerializer, BadSignature
 from requests import RequestException
 
+from .plan_access import plan_owner
 from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
@@ -27,6 +28,7 @@ from .pco_auth import get_valid_pco_connection
 from .pco_client import PcoApiError, PcoAuthError
 from .pco_sync import list_plan_templates, list_service_types
 from .planning_defaults import (
+    ACTIVE_OWNER,
     active_parish,
     check_zone,
     parish_snapshot,
@@ -180,38 +182,50 @@ def register_planning_routes(bp):
                 )
             elif action == "leave" and membership["owner_id"] != owner:
                 db.execute(
-                    "delete from parish_memberships where parish_id=? and user_id=?",
-                    (pid, owner),
+                    """delete from parish_memberships where parish_id=? and user_id=?
+                        and not exists(select 1 from parishes where id=? and owner_id=?)""",
+                    (pid, owner, pid, owner),
                 )
             elif action == "pause" and membership["status"] == "active":
                 db.batch([deactivate])
             elif membership["owner_id"] != owner or membership["status"] != "active":
                 return render_error("Parish not found.", 404)
             elif action == "invite":
-                db.execute(
+                changed = db.execute(
                     """insert or ignore into parish_memberships(parish_id,user_id,status)
-                  select ?,id,'invited' from users where lower(email)=lower(?) and deleted_at is null""",
-                    (pid, request.form.get("email", "").strip()),
+                  select ?,id,'invited' from users where lower(email)=lower(?) and deleted_at is null and """
+                    + ACTIVE_OWNER,
+                    (pid, request.form.get("email", "").strip(), pid, owner),
                 )
+                if not changed.changes and not db.fetch_one(
+                    "select 1 where " + ACTIVE_OWNER, (pid, owner)
+                ):
+                    return render_error("Parish not found.", 404)
                 flash(
                     "Existing accounts can accept invitations in Service defaults. No email was sent.",
                     "success",
                 )
             elif action == "remove":
-                db.execute(
-                    "delete from parish_memberships where parish_id=? and user_id=? and user_id<>?",
-                    (pid, request.form.get("member_id", type=int), owner),
+                changed = db.execute(
+                    "delete from parish_memberships where parish_id=? and user_id=? and user_id<>? and "
+                    + ACTIVE_OWNER,
+                    (pid, request.form.get("member_id", type=int), owner, pid, owner),
                 )
+                if not changed.changes:
+                    return render_error("Member not found.", 404)
             elif action == "edit":
                 db.execute(
                     "update parishes set name=?,zone=? where id=? and owner_id=?",
                     (name, zone, pid, owner),
                 )
             elif action == "withdraw":
-                db.execute(
-                    "delete from parish_templates where parish_id=? and id=?",
-                    (pid, request.form.get("template_id")),
+                changed = db.execute(
+                    "delete from parish_templates where parish_id=? and id=? and "
+                    + ACTIVE_OWNER,
+                    (pid, request.form.get("template_id"), pid, owner),
                 )
+                if not changed.changes:
+                    return render_error("Template not found.", 404)
             else:
                 return render_error("Unknown parish action.", 400)
         return redirect(url_for("main.settings", _anchor="parish"))
@@ -256,8 +270,11 @@ def register_planning_routes(bp):
                 return render_error(
                     "The review expired or changed. Review the template again.", 409
                 )
-            db.execute(
-                """insert into parish_templates(id,parish_id,rite,name,configuration) values (?,?,?,?,?)
+            changed = db.execute(
+                """insert into parish_templates(id,parish_id,rite,name,configuration)
+                select ?,?,?,?,? where """
+                + ACTIVE_OWNER
+                + """
                on conflict(parish_id,rite) do update set id=excluded.id,name=excluded.name,configuration=excluded.configuration""",
                 (
                     uuid.uuid4().hex,
@@ -265,8 +282,12 @@ def register_planning_routes(bp):
                     item["rite"],
                     item["name"],
                     json.dumps(config),
+                    parish["id"],
+                    owner,
                 ),
             )
+            if not changed.changes:
+                return render_error("Template not found.", 404)
             flash("Parish default published.", "success")
             return redirect(url_for("main.services", _anchor="templates"))
         return render_template(
@@ -345,7 +366,7 @@ def register_planning_routes(bp):
     @login_required
     def service_schedule(service_id):
         db = get_database_gateway()
-        owner = g.user["id"]
+        owner = plan_owner(service_id)
         service = load_service_payload(db, service_id, owner)
         if not service:
             return render_error("Service not found.", 404)

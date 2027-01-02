@@ -3,6 +3,7 @@ from datetime import date
 
 from flask import flash, g, jsonify, redirect, render_template, request, url_for
 
+from .plan_access import plan_owner
 from .auth_session import login_required
 from .db import get_database_gateway
 from .error_pages import render_error
@@ -78,7 +79,7 @@ def register_service_persist_routes(bp):
         disabled_json = json.dumps(disabled_tokens)
 
         db = get_database_gateway()
-        existing_data = load_service_payload(db, service_id, g.user["id"])
+        existing_data = load_service_payload(db, service_id, plan_owner(service_id))
         if not existing_data:
             if is_autosave:
                 return jsonify({"ok": False, "error": "Service not found."}), 404
@@ -86,7 +87,7 @@ def register_service_persist_routes(bp):
         lesson_overrides = existing_data.get("lesson_overrides") or {}
         proper_overrides = existing_data.get("proper_overrides") or {}
         payload = {
-            "user_id": g.user["id"],
+            "user_id": plan_owner(service_id),
             "revision": existing_data["revision"],
             "title": existing_data.get("title"),
             "rite": existing_data.get("rite", DEFAULT_RITE),
@@ -174,7 +175,10 @@ def register_service_persist_routes(bp):
                     400,
                 )
             context = build_plan_context(
-                service_id, payload["rite"], g.user["id"], OFFERTORY_DEFAULT_PREFIX
+                service_id,
+                payload["rite"],
+                plan_owner(service_id),
+                OFFERTORY_DEFAULT_PREFIX,
             )
             context["service"]["service_date"] = payload["service_date"] or ""
             flash("Service date is required.", "error")

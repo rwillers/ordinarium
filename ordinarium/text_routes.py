@@ -3,6 +3,7 @@ from io import BytesIO
 
 from flask import redirect, current_app, g, send_file
 
+from .plan_access import plan_owner
 from .auth_rate_limit import limiter
 from .service_review import needs_review, review_url
 from .auth_session import login_required
@@ -43,25 +44,34 @@ def register_text_routes(bp):
     @bp.route("/service/<int:service_id>/view")
     @login_required
     def service_view(service_id):
-        saved_service, saved_data = load_service_for_text(service_id, g.user["id"])
+        saved_service, saved_data = load_service_for_text(
+            service_id, plan_owner(service_id, read=True)
+        )
         return render_text_page(
-            service_id, saved_service, saved_data, user_id=g.user["id"]
+            service_id,
+            saved_service,
+            saved_data,
+            user_id=plan_owner(service_id, read=True),
         )
 
     @bp.route("/service/<int:service_id>/export.docx")
     @login_required
     def service_export_docx(service_id):
-        saved_service, saved_data = load_service_for_text(service_id, g.user["id"])
+        saved_service, saved_data = load_service_for_text(
+            service_id, plan_owner(service_id)
+        )
         return _export_service(
-            "docx", service_id, saved_service, saved_data, g.user["id"]
+            "docx", service_id, saved_service, saved_data, plan_owner(service_id)
         )
 
     @bp.route("/service/<int:service_id>/export.pdf")
     @login_required
     def service_export_pdf(service_id):
-        saved_service, saved_data = load_service_for_text(service_id, g.user["id"])
+        saved_service, saved_data = load_service_for_text(
+            service_id, plan_owner(service_id)
+        )
         return _export_service(
-            "pdf", service_id, saved_service, saved_data, g.user["id"]
+            "pdf", service_id, saved_service, saved_data, plan_owner(service_id)
         )
 
     @bp.route("/share/<share_uuid>", methods=["GET", "POST"])

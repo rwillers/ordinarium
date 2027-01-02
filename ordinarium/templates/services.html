@@ -8,6 +8,9 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='styles/planning_defaults.css') }}">
 
 <div id="page">
+{% include '_team_alerts.html' %}
+{% include '_my_assignments.html' %}
+    {% include "_workspace_switcher.html" %}
 
 	<div class="plan-header plan-header-inline">
 		<h2>Services</h2>

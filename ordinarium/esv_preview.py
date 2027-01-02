@@ -4,6 +4,7 @@ import re
 from urllib.parse import quote
 
 from flask import current_app, g, jsonify, request, render_template
+from .plan_access import plan_owner
 from .auth_session import login_required
 from .db import get_database_gateway
 from .plan_lessons import _parse_lesson_reference_text
@@ -118,7 +119,7 @@ def register_esv(bp):
 
         if not current_app.config["ESV_PREVIEWS_ENABLED"]:
             return reply(404)
-        saved = load_service_payload(get_database_gateway(), service_id, g.user["id"])
+        saved = load_service_payload(get_database_gateway(), service_id, plan_owner(service_id))
         if not saved:
             return reply(404)
         args = request.form

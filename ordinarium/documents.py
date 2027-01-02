@@ -7,9 +7,10 @@ from datetime import date
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
+from .plan_access import plan_owner
 from .auth_session import login_required
 from .db import get_database_gateway
-from .planning_defaults import active_parish
+from .planning_defaults import ACTIVE_OWNER, active_parish
 from .planning_time import read_metadata
 from .service_review import review_url
 from .document_editions import AUDIENCES, requested
@@ -62,6 +63,15 @@ def layout_for(db, owner, service_id):
     )
     if not service:
         return {}
+    if owner < 0:
+        parish = db.fetch_one(
+            """select p.owner_id,p.id from workspace_resources w
+            join parishes p on p.id=w.parish_id where w.resource_id=?""",
+            (owner,),
+        )
+        return (
+            _stored(db, parish["owner_id"], "parish:" + parish["id"]) if parish else {}
+        )
     template_id = read_metadata(service["planning_metadata"]).get("template_id")
     layout = {}
     for values in _layers(db, owner, template_id):
@@ -149,11 +159,20 @@ def register_documents(bp):
             except ValueError as exc:
                 error = str(exc)
             else:
-                db.execute(
-                    """insert into planning_library(user_id,kind,key,data) values (?,'documents',?,?)
+                guard = "1"
+                params = (owner, key, json.dumps(values))
+                if key.startswith("parish:"):
+                    guard = ACTIVE_OWNER
+                    params += (parish["id"], owner)
+                changed = db.execute(
+                    """insert into planning_library(user_id,kind,key,data) select ?,'documents',?,? where """
+                    + guard
+                    + """
                   on conflict(user_id,kind,key) do update set data=excluded.data""",
-                    (owner, key, json.dumps(values)),
+                    params,
                 )
+                if not changed.changes:
+                    abort(404)
                 flash("Document defaults saved.", "success")
                 return redirect(
                     url_for(
@@ -179,9 +198,23 @@ def register_documents(bp):
 
         if extension not in {"pdf", "docx"}:
             abort(404)
+        owner = g.user["id"]
+        db = get_database_gateway()
+        if not db.fetch_one(
+            "select 1 from services where id=? and user_id=?", (service_id, owner)
+        ):
+            from .team_services import team_service
+
+            team, service = team_service(service_id)
+            if not team["can_edit"] or not db.fetch_one(
+                "select 1 from service_approvals where service_id=? and edition_id=? and approved_at is not null",
+                (service_id, edition_id),
+            ):
+                abort(404)
+            owner = service["user_id"]
         edition = owner_fixed_edition(
             service_id,
-            g.user["id"],
+            owner,
             edition_id,
             "word" if extension == "docx" else "pdf",
         )
@@ -198,7 +231,7 @@ def register_documents(bp):
     @bp.route("/service/<int:service_id>/documents", methods=["GET", "POST"])
     @login_required
     def prepare_documents(service_id):
-        owner = g.user["id"]
+        owner = plan_owner(service_id)
         service, data = load_service_for_text(service_id, owner)
         if not service:
             abort(404)

@@ -1,0 +1,4 @@
+{% set conversation = discussion.threads.get(section.key) %}
+{% if conversation or team.can_edit %}
+<a data-discuss="{{ section.key }}" href="{{ url_for('main.team_thread',service_id=service.id,section=section.key) }}" aria-description="{{ section.title }}">{{ (conversation.total|string ~ (' comment' if conversation.total==1 else ' comments') ~ (' · Resolved' if conversation.resolved_at else '')) if conversation else 'Discuss' }}</a>
+{% endif %}

@@ -56,8 +56,8 @@
 <button class="plan-submit primary-action" name="action" value="download" {% if review.blocked %}disabled{% endif %}>Download {{ 'Word' if ext=='docx' else 'PDF' }}</button>
 </div>
 <input type="hidden" name="layout_override" value="1">
-<button class="plan-submit" formaction="{{ url_for('main.publish_service',service_id=service_id) }}" name="action" value="preview">Prepare a fixed link for this edition</button>
-<h2>Preview</h2>
+{% if not g.plan_team %}<button class="plan-submit" formaction="{{ url_for('main.publish_service',service_id=service_id) }}" name="action" value="preview">Prepare a fixed link for this edition</button>
+{% endif %}<h2>Preview</h2>
 <p>Check the text and type size below. Page breaks, headers and footers may look different in the file.</p>
 <iframe title="Document preview" sandbox srcdoc="{{ preview|forceescape }}"></iframe>
 <script>

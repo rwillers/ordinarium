@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% macro permissions(member=none) %}
+<label class="plan-field"><span>Workspace role</span>
+<select name="role">
+<option value="viewer">Viewer · read shared services</option>
+<option value="editor" {% if member and member.role=='editor' %}selected{% endif %}>Editor · change shared content</option>
+</select></label>
+<fieldset data-editor-permissions>
+<legend>Additional editor permissions</legend>
+<label class="auth-toggle"><input type="checkbox" name="can_approve" {% if member and member.can_approve %}checked{% endif %}>Approve services</label>
+<label class="auth-toggle"><input type="checkbox" name="can_publish" {% if member and member.can_publish %}checked{% endif %}>Publish services</label>
+<label class="auth-toggle"><input type="checkbox" name="can_coordinate" {% if member and member.can_coordinate %}checked{% endif %}>Coordinate ministry assignments</label>
+</fieldset>
+{% if member and member.role == 'editor' %}
+<p class="viewer-hint" role="status">Saving as Viewer removes editing access and all extra permissions.</p>
+{% else %}
+<p class="viewer-hint">Choose Editor to allow approval, publishing or ministry coordination.</p>
+{% endif %}
+{% endmacro %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/planning_defaults.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/workspace.css') }}">
+<div id="page" class="planning-form workspace-team">
+<nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → <a href="{{ url_for('main.workspace',parish_id=team.id) }}">{{ team.name }}</a> → Manage team</nav>
+<h1>Manage team</h1>
+<p>You own {{ team.name }}. Team members can open shared services here. Personal services stay private.</p>
+<details {% if not members %}open{% endif %}>
+<summary>Invite a team member</summary>
+<p>Use their Ordinarium email address. They’ll see an invitation in Settings when they sign in.</p>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label class="plan-field"><span>Email address</span><input type="email" name="email" autocomplete="off" required maxlength="320"></label>
+{{ permissions() }}
+<button class="plan-submit primary-action" name="action" value="invite">Invite to workspace</button>
+</form>
+</details>
+{% if members %}<h2>People</h2>{% endif %}
+{% for member in members %}
+<article>
+<h3>{{ member.email }}</h3>
+<p>{{ member.role|capitalize }} · {{ 'Invitation pending' if member.status=='invited' else 'Member' }}{% if member.can_approve %} · Can approve{% endif %}{% if member.can_publish %} · Can publish{% endif %}{% if member.can_coordinate %} · Can coordinate{% endif %}{% if member.transfer_pending %} · Ownership offered{% endif %}</p>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="member_id" value="{{ member.user_id }}">
+<input type="hidden" name="revision" value="{{ member.revision }}">
+<details>
+<summary>Change permissions</summary>
+{{ permissions(member) }}
+<button class="plan-submit" name="action" value="role">Save permissions</button>
+</details>
+{% if member.status=='accepted' %}
+{% if member.transfer_pending %}
+<button class="plan-submit" name="action" value="cancel">Cancel transfer</button>
+{% elif not members|selectattr('transfer_pending')|list %}
+<details><summary>Transfer ownership</summary>
+<p>When {{ member.email }} accepts, they’ll own the parish and manage its defaults. You’ll lose workspace access. Your personal services and choice of defaults will stay the same.</p>
+<button class="plan-submit" name="action" value="offer">Offer ownership</button>
+</details>
+{% endif %}
+{% endif %}
+<details><summary>{{ 'Withdraw invitation' if member.status=='invited' else 'Remove from workspace' }}</summary>
+<p>This ends workspace access for {{ member.email }}. Manage access to <a href="{{ url_for('main.settings',_anchor='parish') }}">parish defaults</a> separately.</p>
+<button class="plan-submit" name="action" value="remove">{{ 'Withdraw invitation' if member.status=='invited' else 'Remove from workspace' }}</button>
+</details>
+</form>
+</article>
+{% endfor %}
+</div>
+<script src="{{ url_for('static',filename='scripts/workspace_team.js') }}"></script>
+{% endblock %}
