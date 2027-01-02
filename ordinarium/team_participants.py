@@ -32,6 +32,7 @@ from .pco_client import (
 )
 from .service_review import digest
 from .team_ministry import assignments, field, MINISTRIES
+from .token_encryption import decrypt_token, TokenEncryptionError
 from .team_services import team_service
 from .workspace import access_for
 
@@ -71,6 +72,31 @@ class LookupUnavailable(Exception):
     pass
 
 
+COORDINATOR = """exists(select 1 from parishes p
+    join users o on o.id=p.owner_id and o.deleted_at is null
+    join users u on u.id=? and u.deleted_at is null
+    left join workspace_members m on m.parish_id=p.id and m.user_id=u.id and m.status='accepted'
+    where p.id=? and (p.owner_id=u.id or (m.role='editor' and m.can_coordinate=1)))"""
+
+CONNECTION = """exists(select 1 from parish_roster_delegates d
+    join users u on u.id=d.user_id and u.deleted_at is null
+    join pco_connections c on c.user_id=d.user_id
+    join parishes p on p.id=d.parish_id
+    left join workspace_members m on m.parish_id=d.parish_id and m.user_id=d.user_id and m.status='accepted'
+    where d.grant_id=? and d.parish_id=? and d.user_id=? and d.organization_id is ?
+    and c.version=? and c.access_token=? and u.feature_flags=? and c.scope=?
+    and (p.owner_id=u.id or m.user_id is not null))"""
+
+PLAN = """exists(select 1 from ministry_plans where service_id=? and grant_id=? and plan_id=? and service_type_id=?)"""
+
+
+def _current_connection(db, user):
+    return db.fetch_one(
+        "select version,access_token,scope from pco_connections where user_id=?",
+        (user,),
+    )
+
+
 def _reader(db, team, grant):
     user = grant["user_id"]
     if not access_for(db, team["id"], user):
@@ -85,12 +111,39 @@ def _reader(db, team, grant):
         raise LookupUnavailable(
             "Ask the designated member to reconnect Planning Center with Services access in Settings."
         )
+    identity = _current_connection(db, user)
+    if (
+        not identity
+        or identity["version"] != connection["version"]
+        or identity["scope"] != connection["scope"]
+        or decrypt_token(
+            identity["access_token"], user_id=user, field_name="access_token"
+        )
+        != connection["access_token"]
+    ):
+        abort(409)
+    binding = (
+        grant["grant_id"],
+        team["id"],
+        user,
+        grant["organization_id"],
+        identity["version"],
+        identity["access_token"],
+        flags["feature_flags"],
+        identity["scope"],
+    )
+
+    def authorized():
+        if not db.fetch_one("select 1 ok where " + CONNECTION, binding):
+            abort(409)
+
     base = current_app.config.get("PCO_API_BASE") or DEFAULT_API_BASE
 
     def read(path, many=False, params=None):
         target = "/services/v2" + path
         rows = []
         for _ in range(12):
+            authorized()
             result = api_request(
                 "GET", base, target, connection["access_token"], params=params
             )
@@ -110,7 +163,7 @@ def _reader(db, team, grant):
             "The list is too large to check here. Review the plan in Planning Center."
         )
 
-    return read
+    return read, authorized, binding
 
 
 def _label(row):
@@ -154,11 +207,14 @@ def _lookup(db, team, service_id, grant, plan, action):
         abort(404)
     if not consent and (not team["can_coordinate"] or not grant["organization_id"]):
         abort(404)
-    read = _reader(db, team, grant)
+    read, authorized, binding = _reader(db, team, grant)
+    guard = COORDINATOR + " and " + CONNECTION
+    params = (g.user["id"], team["id"], *binding)
     org = read("")
     org_id = _id(org["id"])
 
     def recheck():
+        authorized()
         now, _ = team_service(service_id)
         if (
             now != team
@@ -173,8 +229,9 @@ def _lookup(db, team, service_id, grant, plan, action):
         if grant["organization_id"]:
             abort(409)
         db.execute(
-            "update parish_roster_delegates set organization_id=?, organization_name=? where grant_id=? and organization_id is null",
-            (org_id, org["attributes"]["name"][:180], grant["grant_id"]),
+            "update parish_roster_delegates set organization_id=?, organization_name=? where grant_id=? and organization_id is null and "
+            + CONNECTION,
+            (org_id, org["attributes"]["name"][:180], grant["grant_id"], *binding),
         )
         return
     if org_id != grant["organization_id"]:
@@ -210,15 +267,43 @@ def _lookup(db, team, service_id, grant, plan, action):
         )
     recheck()
     if action == "link":
-        db.batch(
+        if plan:
+            guard += " and " + PLAN
+            params += (
+                service_id,
+                grant["grant_id"],
+                plan["plan_id"],
+                plan["service_type_id"],
+            )
+        else:
+            guard += " and not exists(select 1 from ministry_plans where service_id=?)"
+            params += (service_id,)
+        results = db.batch(
             [
-                SQL("delete from ministry_plans where service_id=?", (service_id,)),
                 SQL(
-                    "insert into ministry_plans(service_id,grant_id,plan_id,service_type_id,plan_name) values(?,?,?,?,?)",
-                    (service_id, grant["grant_id"], plan_id, type_id, _label(verified)),
+                    """insert into ministry_plans(service_id,grant_id,plan_id,service_type_id,plan_name)
+            select ?,?,?,?,? where """
+                    + guard
+                    + """
+            on conflict(service_id) do update set grant_id=excluded.grant_id,plan_id=excluded.plan_id,
+            service_type_id=excluded.service_type_id,plan_name=excluded.plan_name,checked_at=null""",
+                    (
+                        service_id,
+                        grant["grant_id"],
+                        plan_id,
+                        type_id,
+                        _label(verified),
+                        *params,
+                    ),
+                ),
+                SQL(
+                    "delete from ministry_roster_links where service_id=? and changes()=1",
+                    (service_id,),
                 ),
             ]
         )
+        if not results[0].metadata.changes:
+            abort(409)
         flash(
             "Plan linked. Previous roster matches were cleared. Local assignments are unchanged.",
             "success",
@@ -228,6 +313,9 @@ def _lookup(db, team, service_id, grant, plan, action):
         abort(409)
     roster = list(_roster(read(path + "/team_members", True, {"per_page": 100})))
     recheck()
+    guard += " and " + PLAN
+    params += (service_id, grant["grant_id"], plan_id, type_id)
+    updates = []
     if action == "match":
         assignment = field("assignment", 32, False)
         remote = field("remote", 20)
@@ -235,25 +323,38 @@ def _lookup(db, team, service_id, grant, plan, action):
             assignment and assignment not in {a["id"] for a in assignments(service_id)}
         ):
             abort(404)
-        updates = [
+        if assignment:
+            guard += " and exists(select 1 from ministry_assignments where id=? and service_id=?)"
+            params += (assignment, service_id)
+        updates.append(
             SQL(
-                "delete from ministry_roster_links where service_id=? and team_member_id=?",
-                (service_id, remote),
+                "delete from ministry_roster_links where service_id=? and team_member_id=? and "
+                + guard,
+                (service_id, remote, *params),
             )
-        ]
+        )
         if assignment:
             updates.append(
                 SQL(
                     """insert into ministry_roster_links(assignment_id,service_id,team_member_id)
-            values(?,?,?) on conflict(assignment_id) do update set team_member_id=excluded.team_member_id""",
-                    (assignment, service_id, remote),
+            select ?,?,? where """
+                    + guard
+                    + " on conflict(assignment_id) do update set team_member_id=excluded.team_member_id",
+                    (assignment, service_id, remote, *params),
                 )
             )
-        db.batch(updates)
-    db.execute(
-        "update ministry_plans set checked_at=CURRENT_TIMESTAMP where service_id=? and grant_id=?",
-        (service_id, grant["grant_id"]),
+    updates.append(
+        SQL(
+            "update ministry_plans set checked_at=CURRENT_TIMESTAMP where service_id=? and "
+            + guard,
+            (service_id, *params),
+        )
     )
+    if not db.batch(updates)[-1].metadata.changes:
+        abort(409)
+    authorized()
+    if not db.fetch_one("select 1 ok where " + guard, params):
+        abort(409)
     matches = {
         r["team_member_id"]: r["assignment_id"]
         for r in db.fetch_all(
@@ -315,31 +416,40 @@ def register_participants(bp):
                 ministry = field("ministry", 12)
                 if ministry not in MINISTRIES:
                     abort(400)
-                db.execute(
-                    """insert into ministry_assignments(id,service_id,ministry,status,position,invited_by) values(?,?,?,'vacant',?,?)""",
+                if not db.execute(
+                    """insert into ministry_assignments(id,service_id,ministry,status,position,invited_by) select ?,?,?,'vacant',?,? where """
+                    + COORDINATOR,
                     (
                         uuid4().hex,
                         service_id,
                         ministry,
                         field("position", 80),
                         g.user["id"],
+                        g.user["id"],
+                        team["id"],
                     ),
-                )
+                ).changes:
+                    abort(409)
                 flash("Vacancy added to ministry assignments.", "success")
             elif action == "request" and owner:
                 member = request.form.get("member", type=int)
                 if grant or member not in {m["id"] for m in _members(db, team)}:
                     abort(409)
-                db.execute(
-                    "insert into parish_roster_delegates(parish_id,user_id,grant_id) values(?,?,?)",
-                    (team["id"], member, uuid4().hex),
-                )
+                if not db.execute(
+                    """insert into parish_roster_delegates(parish_id,user_id,grant_id)
+                    select p.id,u.id,? from parishes p join users u on u.id=? and u.deleted_at is null
+                    left join workspace_members m on m.parish_id=p.id and m.user_id=u.id and m.status='accepted'
+                    where p.id=? and p.owner_id=? and (p.owner_id=u.id or m.user_id is not null)
+                    on conflict(parish_id) do nothing""",
+                    (uuid4().hex, member, team["id"], g.user["id"]),
+                ).changes:
+                    abort(409)
             elif not grant or field("grant", 32) != grant["grant_id"]:
                 abort(409)
             elif action == "revoke" and (owner or mine):
                 db.execute(
-                    "delete from parish_roster_delegates where grant_id=?",
-                    (grant["grant_id"],),
+                    "delete from parish_roster_delegates where grant_id=? and (user_id=? or parish_id in (select id from parishes where owner_id=?))",
+                    (grant["grant_id"], g.user["id"], g.user["id"]),
                 )
             elif action in ("consent", "types", "plans", "link", "check", "match"):
                 deadline = begin_pco_request_deadline(18)
@@ -357,6 +467,7 @@ def register_participants(bp):
                     flash("Roster unavailable. " + reason, "error")
                 except (
                     PcoAuthError,
+                    TokenEncryptionError,
                     requests.RequestException,
                     ValueError,
                     AttributeError,

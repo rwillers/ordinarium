@@ -15,9 +15,15 @@ def setup_roster(app, auth_client, user_factory, monkeypatch):
     member(app, parish, delegate, "viewer")
     state = dict(scope="services", org="8", plan="15", calls=[])
 
+    with app.app_context():
+        get_database_gateway().execute(
+            "insert into pco_connections(user_id,access_token,scope) values(?,'synthetic','services')",
+            (delegate,),
+        )
+
     def connection(user_id, db):
         assert user_id == delegate
-        return dict(scope=state["scope"], access_token="synthetic")
+        return dict(scope=state["scope"], access_token="synthetic", version=1)
 
     def read(method, base, path, token, params):
         assert method == "GET" and token == "synthetic"
@@ -32,6 +38,10 @@ def setup_roster(app, auth_client, user_factory, monkeypatch):
         if path.endswith("/plans"):
             return dict(data=[row])
         if path.endswith("/team_members"):
+            if state.get("disconnect"):
+                get_database_gateway().execute(
+                    "delete from pco_connections where user_id=?", (delegate,)
+                )
             return dict(
                 data=[
                     dict(
@@ -126,3 +136,14 @@ def test_lookup_failures(app, auth_client, user_factory, monkeypatch):
     state["calls"].clear()
     assert "Services access" in post("check", **data).text
     assert not state["calls"]
+
+
+def test_lookup_disconnect_during_request(app, auth_client, user_factory, monkeypatch):
+    post, data, state, delegate = setup_roster(
+        app, auth_client, user_factory, monkeypatch
+    )
+    state["disconnect"] = True
+    result = post("check", **data)
+    assert result.status_code == 409 and "Remote Person" not in result.text
+    with app.app_context():
+        assert tp._plan(get_database_gateway(), 911)["checked_at"] is None
