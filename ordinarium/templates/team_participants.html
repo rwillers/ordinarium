@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% macro hidden() %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if grant %}<input type="hidden" name="grant" value="{{ grant.grant_id }}">{% endif %}
+{% endmacro %}
+{% macro linked() %}
+{{ hidden() }}
+<input type="hidden" name="type_id" value="{{ plan.service_type_id }}">
+<input type="hidden" name="plan_id" value="{{ plan.plan_id }}">
+{% endmacro %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='styles/ministry.css') }}">
+<div class="ministry-panel">
+<nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → <a href="{{ url_for('main.team_plan',service_id=service.id) }}">{{ team.name }}</a> → Participants</nav>
+<h1>{{ service.title }}</h1>
+<p>{{ service.service_date|full_date }}</p>
+{% if team.can_coordinate %}
+<details><summary>Add a vacant role</summary>
+<form method="post">{{ hidden() }}
+<div class="ministry-fields">
+<label>Ministry<select name="ministry">{% for key,label in ministries.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Role<input required name="position" maxlength="80" placeholder="First lesson"></label>
+</div>
+<button class="plan-submit" name="action" value="vacancy">Add vacancy</button>
+</form></details>
+{% endif %}
+<h2>Planning Center</h2>
+<p>With permission, parish coordinators can choose plans and check names, roles and responses using one member’s connection across {{ team.name }}. Scheduling stays in Planning Center.</p>
+{% if not grant %}
+{% if owner %}
+<form method="post">{{ hidden() }}
+<label>Whose connection should the parish use?<select name="member">{% for person in members %}<option value="{{ person.id }}">{{ person.email }}</option>{% endfor %}</select></label>
+<p>They’ll need to accept on this page first. No email will be sent.</p>
+<button class="plan-submit" name="action" value="request">Request permission</button>
+</form>
+{% else %}<p>The parish owner can request permission here.</p>{% endif %}
+{% else %}
+{% if owner %}<p>Designated member · {% for m in members if m.id==grant.user_id %}{{ m.email }}{% endfor %}</p>{% endif %}
+{% if not grant.organization_id %}
+{% if mine %}
+<form method="post">{{ hidden() }}
+<p>Allow coordinators to read teams for plans they link using your connection? You can stop sharing here at any time.</p>
+<button class="plan-submit primary-action" name="action" value="consent">Allow read-only access</button>
+</form>
+{% else %}<p>Waiting for the member to agree. Ask them to open Participants from the team plan.</p>{% endif %}
+{% else %}
+<p>Connected to {{ grant.organization_name }}</p>
+{% if team.can_coordinate %}
+{% if plan %}
+<h3>{{ plan.plan_name }}</h3>
+<p>{% if plan.checked_at %}Last checked {{ plan.checked_at }} UTC{% else %}Team not yet checked{% endif %}</p>
+<form method="post">{{ linked() }}<button class="plan-submit primary-action" name="action" value="check">Check team</button></form>
+{% endif %}
+{% if roster is defined %}
+<p>Matches are for reference only. Matching a name never invites anyone, changes a local role or gives access.</p>
+{% for row in roster %}
+<form method="post" class="ministry-row">{{ linked() }}
+<input type="hidden" name="remote" value="{{ row.id }}">
+<div><strong>{{ row.position }}</strong><br>{{ row.name }} · {{ row.status }}</div>
+<label>Local assignment for {{ row.name }}
+<select name="assignment"><option value="">No match</option>
+{% for item in local %}<option value="{{ item.id }}" {% if matches.get(row.id)==item.id %}selected{% endif %}>{{ item.position }} · {{ item.name or 'Vacant' }} · {{ item.status }}</option>{% endfor %}
+</select></label>
+<button class="plan-submit" name="action" value="match">Save match</button>
+</form>
+{% else %}<p>No team members on this plan.</p>{% endfor %}
+{% endif %}
+<form method="post">{{ hidden() }}
+{% if types is defined %}
+<label>Service type<select name="type_id" required>{% for id,label in types %}<option value="{{ id }}">{{ label }}</option>{% endfor %}</select></label>
+<button class="plan-submit" name="action" value="plans">Find upcoming plans</button>
+{% elif options is defined %}
+<input type="hidden" name="type_id" value="{{ type_id }}">
+{% if options %}
+<label>Upcoming plan<select name="plan_id" required>{% for id,label in options %}<option value="{{ id }}">{{ label }}</option>{% endfor %}</select></label>
+{% if plan %}<p>Changing plans clears roster matches and keeps local assignments.</p>{% endif %}
+<button class="plan-submit" name="action" value="link">Link plan</button>
+{% else %}<p>No upcoming plans. <a href="{{ request.path }}">Start again</a></p>{% endif %}
+{% else %}
+<button class="plan-submit" name="action" value="types">{{ 'Change linked plan' if plan else 'Choose a plan' }}</button>
+{% endif %}
+</form>
+{% endif %}
+{% endif %}
+{% if owner or mine %}
+<details><summary>{{ 'Stop sharing' if grant.organization_id else 'Cancel request' }}</summary>
+<p>This removes Planning Center links and roster matches across the parish. Local assignments stay in place.</p>
+<form method="post">{{ hidden() }}<button class="plan-submit" name="action" value="revoke">Confirm removal</button></form></details>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}
