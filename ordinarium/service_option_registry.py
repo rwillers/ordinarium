@@ -1,6 +1,5 @@
 import json
 
-
 SERVICE_OPTION_DEFINITIONS = {
     "law.form": {
         "label": "Summary of the Law form",
@@ -379,6 +378,16 @@ SERVICE_OPTION_DEFINITIONS = {
             {"value": "omit", "label": "Omit Gloria Patri"},
         ],
     },
+}
+
+
+SERVICE_OPTION_DEFINITIONS["lords_prayer.opening_form"] = {
+    "label": "Opening Lord’s Prayer",
+    "rites": {"Anglican Standard Text"},
+    "choices": [
+        {"value": "traditional", "label": "Traditional language"},
+        {"value": "contemporary", "label": "Contemporary language"},
+    ],
 }
 
 

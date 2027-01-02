@@ -1785,9 +1785,6 @@
 				'The Trisagion': [
 					{ title: 'Penitential song', keys: ['penitential_song.mode'] },
 				],
-				"The Lord's Prayer": [
-					{ title: "Form", keys: ['lords_prayer.form'] },
-				],
 				'The Nicene Creed': [
 					{ title: 'Creed selection', keys: ['creed.form'] },
 					{ title: 'Filioque', keys: ['creed.filioque_clause'] },
@@ -1923,7 +1920,8 @@
 				const primaryKey = row?.getAttribute('data-service-option-key') || ''
 				const groups = [...serviceGroups]
 				if (!groups.length && primaryKey && serviceOptionMap?.[primaryKey]) {
-					groups.push({ title: 'Options', keys: [primaryKey] })
+					const title = primaryKey.startsWith('lords_prayer.') ? 'Form' : 'Options'
+					groups.push({ title, keys: [primaryKey] })
 				}
 				if (row?.getAttribute('data-lesson-kind')) {
 					groups.unshift({ title: 'Passage', legacy_type: 'lesson_override' })
@@ -2006,7 +2004,10 @@
 				select.id = serviceOptionInputId(optionKey)
 				const defaultOption = document.createElement('option')
 				defaultOption.value = ''
-				defaultOption.textContent = 'Use default wording'
+				select.setAttribute('aria-label', title.textContent)
+				defaultOption.textContent = optionKey === 'lords_prayer.opening_form'
+					? 'Match the later Lord’s Prayer'
+					: 'Use default wording'
 				select.appendChild(defaultOption)
 				const choices = Array.isArray(optionDefinition?.choices) ? optionDefinition.choices : []
 				choices.forEach((choice) => {
@@ -2372,7 +2373,9 @@
 				const rowTitle = row.getAttribute('data-ordinary-title') || 'row'
 				const modalTitle = rowTitle === 'The Kyrie'
 					? 'Penitential Acclamation (Kyrie / Trisagion)'
-					: rowTitle
+					: row.dataset.serviceOptionKey === 'lords_prayer.opening_form'
+						? 'Opening Lord’s Prayer'
+						: rowTitle
 				if (serviceOptionTitle) {
 					serviceOptionTitle.textContent = row.dataset.lessonKind ? lessonLabels[row.dataset.lessonKind] || rowTitle : `Set options: ${modalTitle}`
 				}

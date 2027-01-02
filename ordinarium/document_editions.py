@@ -3,6 +3,7 @@
 import re
 
 from flask import abort
+from .placements import placement_title, role_for
 from .reading_choices import reading_label
 from .worship import classify_cue
 
@@ -13,15 +14,26 @@ AUDIENCES = {
     "musician": "Musician",
     "reader": "Reader",
 }
-# Catalogue tokens for the two Eucharistic rites. Custom titles are never
-# interpreted as role assignments or as consent to distribute their text.
+# Classify by source role, but select each placement independently. Custom
+# titles never imply a role or permission to distribute local wording.
 PRAYERS = {
-    f"text:{key+offset}"
-    for key in (69, 74, 80, 81, 82, 89, 91, 94)
-    for offset in (0, 1194)
+    "purity",
+    "collect",
+    "creed",
+    "intercessions",
+    "confession",
+    "lords_prayer",
+    "humble_access",
+    "post_communion",
 }
 MUSIC = {
-    f"text:{key+offset}" for key in (71, 72, 73, 86, 87, 90, 92) for offset in (0, 1194)
+    "kyrie",
+    "trisagion",
+    "gloria",
+    "sursum_corda",
+    "sanctus",
+    "fraction",
+    "agnus_dei",
 }
 
 
@@ -79,6 +91,7 @@ def filter_edition(context, audience, selected):
         row = dict(source)
         reading = row.pop("document_reading", None)
         token = row["token"]
+        role = role_for(token)
         local = _local(row)
         if audience == "reader" and not (reading or local):
             continue
@@ -88,14 +101,14 @@ def filter_edition(context, audience, selected):
             if (
                 local
                 or audience == "reader"
-                or (audience == "bulletin" and token in PRAYERS)
+                or (audience == "bulletin" and role in PRAYERS)
             ):
                 checked = token in selected if selected is not None else not local
                 choices.append(
                     dict(
                         token=token,
                         checked=checked,
-                        title=row["title"],
+                        title=placement_title(token, row["title"]),
                         local=local,
                         sample=row["text"] if local else "",
                     )
@@ -104,7 +117,7 @@ def filter_edition(context, audience, selected):
                     continue
             if audience == "order":
                 row["text"] = reading["reference"] if reading else ""
-            elif audience == "musician" and not local and token not in MUSIC:
+            elif audience == "musician" and not local and role not in MUSIC:
                 cues = [
                     p
                     for p in row["text"].split("\n\n")
@@ -120,10 +133,7 @@ def filter_edition(context, audience, selected):
                 row["reader_lesson"] = True
             if audience == "reader" and reading and not reading["full"]:
                 row["text"] = (
-                    "*Reference only ("
-                    + reading["source"]
-                    + ").*\n\n"
-                    + row["text"]
+                    "*Reference only (" + reading["source"] + ").*\n\n" + row["text"]
                 )
         if reading:
             included.add(reading["key"])
