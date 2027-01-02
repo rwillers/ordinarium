@@ -5,7 +5,7 @@
         try {
             const result = await fetch('?access=' + encodeURIComponent(key), {cache:'no-store',redirect:'error'})
             if (result.status === 204) return
-            if (result.status === 409) return location.reload()
+            if (result.status === 409) return document.querySelector('[data-reopen]') ? location.replace(location.pathname) : location.reload()
         } catch {}
         const notice = document.createElement('p')
         notice.setAttribute('role','alert')

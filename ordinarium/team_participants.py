@@ -1,5 +1,7 @@
 """Read-only, on-demand plan roster. No roster identities become access grants."""
 
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from uuid import uuid4
 from urllib.parse import urlsplit
 
@@ -28,6 +30,7 @@ from .pco_client import (
     PcoApiError,
     PcoAuthError,
 )
+from .service_review import digest
 from .team_ministry import assignments, field, MINISTRIES
 from .team_services import team_service
 from .workspace import access_for
@@ -260,6 +263,31 @@ def _lookup(db, team, service_id, grant, plan, action):
     return {"roster": roster, "matches": matches, "local": assignments(service_id)}
 
 
+def _checked(plan, team):
+    if not plan or not plan["checked_at"]:
+        return None
+    dt = datetime.fromisoformat(plan["checked_at"]).replace(tzinfo=timezone.utc)
+    try:
+        dt = dt.astimezone(ZoneInfo(team["zone"] or "UTC"))
+    except (ZoneInfoNotFoundError, ValueError):
+        pass
+    return dt.strftime("%A, %B %-d, %Y at %-I:%M %p %Z")
+
+
+def _stamp(db, team, grant, plan):
+    if not (
+        grant
+        and team["can_coordinate"]
+        and access_for(db, team["id"], grant["user_id"])
+    ):
+        abort(404)
+    identity = db.fetch_one(
+        """select c.version,c.updated_at,u.feature_flags from users u left join pco_connections c on c.user_id=u.id where u.id=?""",
+        (grant["user_id"],),
+    )
+    return digest([g.user["id"], team, grant, plan, identity])
+
+
 def register_participants(bp):
     bp.add_app_template_global(delegate, "roster_delegate")
 
@@ -274,6 +302,12 @@ def register_participants(bp):
         if not team["can_coordinate"] and not mine:
             abort(404)
         plan = _plan(db, service_id)
+        if request.args.get("access"):
+            return (
+                "",
+                204 if request.args["access"] == _stamp(db, team, grant, plan) else 409,
+                {"Cache-Control": "private, no-store"},
+            )
         extra = {}
         if request.method == "POST":
             action = field("action", 20)
@@ -341,6 +375,7 @@ def register_participants(bp):
                 return redirect(
                     url_for("main.team_participants", service_id=service_id)
                 )
+        plan = _plan(db, service_id)
         return (
             render_template(
                 "team_participants.html",
@@ -350,7 +385,9 @@ def register_participants(bp):
                 mine=mine,
                 owner=owner,
                 members=_members(db, team) if owner else [],
-                plan=_plan(db, service_id),
+                plan=plan,
+                checked=_checked(plan, team),
+                stamp=_stamp(db, team, grant, plan) if extra else None,
                 **extra,
             ),
             200,
