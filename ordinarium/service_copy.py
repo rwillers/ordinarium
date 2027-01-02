@@ -1,6 +1,7 @@
 import json
 
 from .infrastructure import DatabaseStatement
+from .office_plan import ROLES
 from .placements import PLACEMENTS, EXHORTATION, placement_options
 from .order_1662_rules import align_copy, remember
 from .planning_time import read_metadata
@@ -98,7 +99,17 @@ def template_configuration(source):
         "service": {"rite": service_copy_rite(source)},
         "order_tokens": source["order_tokens"],
         "disabled_tokens": source["disabled_tokens"],
-        "service_option_values": source["service_option_values"],
+        "service_option_values": {
+            k: v
+            for k, v in source["service_option_values"].items()
+            if k
+            not in (
+                "office.first",
+                "office.second",
+                "office.psalm_selection",
+                "office.holy_day",
+            )
+        },
         "custom_rows": rows,
     }
 
@@ -124,13 +135,17 @@ def _merge_tokens(db, rite, standard_tokens, positions, id_map, order):
         and any(t.startswith("custom:") for t in positions)
     ):
         # Expand implicit rite order before inserting positioned custom elements.
-        standard = [
-            f"text:{row['id']}"
-            for row in db.fetch_all(
-                "select id from texts where type='ordinarium' and filter_type='rite' and filter_content=? order by default_order",
-                (rite,),
-            )
-        ]
+        standard = (
+            list(ROLES[rite])
+            if rite in ROLES
+            else [
+                f"text:{row['id']}"
+                for row in db.fetch_all(
+                    "select id from texts where type='ordinarium' and filter_type='rite' and filter_content=? order by default_order",
+                    (rite,),
+                )
+            ]
+        )
     for index, token in enumerate(positions):
         if token.startswith("custom:"):
             mapped = id_map.get(token) if id_map is not None else token

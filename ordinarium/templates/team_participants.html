@@ -18,7 +18,7 @@
 <details><summary>Add a vacant role</summary>
 <form method="post">{{ hidden() }}
 <div class="ministry-fields">
-<label>Ministry<select name="ministry">{% for key,label in ministries.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Ministry<select name="ministry">{% for key,label in ministries_for(service.rite).items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
 <label>Role<input required name="position" maxlength="80" placeholder="First lesson"></label>
 </div>
 <button class="plan-submit" name="action" value="vacancy">Add vacancy</button>

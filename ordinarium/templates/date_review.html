@@ -57,7 +57,7 @@
 {% for opt in row.options %}<option value="{{ opt.handle }}" {% if opt.handle==row.payload.observance_handle %}selected{% endif %}>{{ opt.name or opt.alternative_name }}</option>{% endfor %}
 </select></label>
 {% elif not row.options and not row.office %}<label><input type="checkbox" name="accept_{{ i }}" value="1" {% if row.accepted %}checked{% endif %}> Continue without an appointed observance</label>{% endif %}
-{% if 'proper_overrides' in row.fields %}<label><input type="checkbox" name="omit_{{ i }}"> Use the appointed propers instead of copied replacements</label>{% endif %}
+{% if "proper_overrides" in row.fields and not row.office %}<label><input type="checkbox" name="omit_{{ i }}"> Use the appointed propers instead of copied replacements</label>{% endif %}
 {% with ticket=None %}{% include '_date_summary.html' %}{% endwith %}
 <details {% if row.errors %}open{% endif %}><summary>Edit this service</summary>
 <div class="review-fields">

@@ -43,6 +43,14 @@ def _overrides(record):
             values.pop(key, None)
         elif item.get("citation"):
             values[key] = item["citation"]
+    settings = parse_json_object(dict(record).get("service_option_values"))
+    for key, name in (
+        ("lesson_1", "first"),
+        ("lesson_2", "second"),
+        ("psalm", "psalm_selection"),
+    ):
+        if settings.get("office." + name):
+            values[key] = settings["office." + name]
     proper = parse_json_object(record["proper_overrides"])
     for key in ("collect_of_the_day", "proper_preface"):
         if proper.get(key):
@@ -59,6 +67,7 @@ def _retained(db, service_id, owner_id, current, values):
         return {}
     history = db.fetch_all(
         """select json_extract(snapshot,'$.service_date') as day,
+        json_extract(snapshot,'$.service_option_values') as service_option_values,
         json_extract(snapshot,'$.lesson_overrides') as lesson_overrides,
         json_extract(snapshot,'$.proper_overrides') as proper_overrides,
         json_extract(snapshot,'$.offertory_sentence_id') as offertory_sentence_id
@@ -122,9 +131,29 @@ def exceptions(service_id, owner_id, service, data, rows):
     values = _overrides(data)
     saved_choices = selections(data["lesson_overrides"])
     retained = _retained(db, service_id, owner_id, day, values)
-    choices = (
-        available_choices(day, handle) if values.keys() - PROPER_LABELS.keys() else {}
-    )
+    from .offices import OFFICES, appointed
+
+    if service["rite"] in OFFICES:
+        try:
+            refs = (
+                appointed(
+                    service["rite"],
+                    date.fromisoformat(day),
+                    data["service_option_values"],
+                    handle,
+                )
+                if day and values
+                else {}
+            )
+        except ValueError:
+            refs = {}
+        choices = {key: [dict(long=ref, short=None)] for key, ref in refs.items()}
+    else:
+        choices = (
+            available_choices(day, handle)
+            if values.keys() - PROPER_LABELS.keys()
+            else {}
+        )
     issues = []
     for key, value in sorted(values.items()):
         prior = retained.get(key)

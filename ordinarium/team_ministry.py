@@ -7,6 +7,7 @@ from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .auth_session import login_required
 from .db import get_database_gateway
+from .offices import OFFICES
 from .editions import owner_fixed_edition, resolve_edition
 from .team_services import occurrences, team_service
 from .workspace import access_for
@@ -24,6 +25,11 @@ COORDINATOR = """exists(select 1 from services s
       (m.status='accepted' and m.role='editor' and m.can_coordinate=1)))"""
 
 
+def ministries_for(rite):
+    # Keep the assignment key stable. This view does not confer ordination.
+    return {**MINISTRIES, "clergy": "Officiant"} if rite in OFFICES else MINISTRIES
+
+
 def field(name, limit, required=True):
     value = request.form.get(name, "").strip()
     if len(value) > limit or (required and not value):
@@ -33,7 +39,7 @@ def field(name, limit, required=True):
 
 def _my_assignments():
     return get_database_gateway().fetch_all(
-        """select a.id, a.ministry,a.service_id,a.position,a.status,p.name,s.service_date,s.title
+        """select a.id, a.ministry,a.service_id,a.position,a.status,p.name,s.service_date,s.title,s.rite
         from ministry_assignments a join services s on s.id=a.service_id
         join workspace_resources w on w.resource_id=s.user_id
         join parishes p on p.id=w.parish_id
@@ -136,7 +142,7 @@ def _notes(service_id, ministry):
 
 
 def register_ministry(bp):
-    bp.add_app_template_global(MINISTRIES, "ministries")
+    bp.add_app_template_global(ministries_for, "ministries_for")
     bp.add_app_template_global(_my_assignments, "my_assignments")
     bp.add_app_template_global(assignments, "ministry_assignments")
 
@@ -158,7 +164,7 @@ def register_ministry(bp):
     @bp.post("/team/services/<int:service_id>/ministry")
     @login_required
     def manage_ministry(service_id):
-        team, _ = team_service(service_id)
+        team, service = team_service(service_id)
         if not team["can_coordinate"]:
             abort(404)
         if request.form.get("action") == "remove":
@@ -178,7 +184,8 @@ def register_ministry(bp):
             invite(
                 service_id,
                 ministry,
-                field("position", 80, False) or MINISTRIES.get(ministry),
+                field("position", 80, False)
+                or ministries_for(service["rite"]).get(ministry),
             )
         else:
             abort(400)

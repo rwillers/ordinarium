@@ -9,7 +9,7 @@ DAILY = (MORNING, EVENING)
 OFFICES = (*DAILY, COMPLINE)
 
 # A partially populated text catalogue must not make a rite selectable.
-ENABLED_OFFICES = ()
+ENABLED_OFFICES = DAILY
 
 
 def office_title(rite, observance):
@@ -17,7 +17,7 @@ def office_title(rite, observance):
     return f"{rite} · {name}" if name else rite
 
 
-def readings(rite, day: date, options, handle=None):
+def appointed(rite, day: date, options, handle=None):
     """Resolve a local civil date. Never carry a template's date into a new plan."""
     from .office_lectionary import appointments
 
@@ -36,10 +36,19 @@ def readings(rite, day: date, options, handle=None):
         and options.get("office.principal") == "yes"
     )
     use_holy_day = day.weekday() != 6 and options.get("office.holy_day") == "yes"
+    if use_holy_day:
+        from .liturgical_calendar import resolve_observance
+
+        observed = resolve_observance(day, handle)
+        use_holy_day = observed and observed.style in ("Principal", "Major")
     if use_sunday or use_holy_day:
         from .plan_lessons import _resolve_lesson_references
 
         proper = _resolve_lesson_references(day.isoformat(), handle)
+        # Easter VI, Year B. The existing short citation uses other numbering.
+        # New Coverdale follows the fifth printing, p. 724.
+        if proper["psalm"] == "Psalm (33:1-8,18-22)":
+            proper["psalm"] = "Psalm (33:1-8,17-21)"
         pair = options.get("office.pair")
         if pair not in ("lesson_1,gospel", "lesson_2,gospel"):
             pair = "lesson_1,lesson_2"
@@ -53,9 +62,50 @@ def readings(rite, day: date, options, handle=None):
         raise ValueError(
             "The selected psalm and lessons are unavailable. Choose another pair or use the Daily Office readings."
         )
+    if result["abbreviation"] and options.get("office.short") == "short":
+        result["lessons"][0] = result["abbreviation"]
     return {
         "psalm": ", ".join(result["psalms"]),
         **{f"lesson_{i}": ref for i, ref in enumerate(result["lessons"], 1)},
+    }
+
+
+def readings(rite, day, options, handle=None):
+    from .psalter import portions
+    import re
+
+    refs = appointed(rite, day, options, handle)
+    for key, field in (
+        ("lesson_1", "first"),
+        ("lesson_2", "second"),
+        ("psalm", "psalm_selection"),
+    ):
+        value = options.get("office." + field)
+        if value:
+            if key == "psalm":
+                portions(value)
+            elif not re.fullmatch(r"[\w .,:;–—()’-]+", value) or not re.search(
+                r"\d", value
+            ):
+                raise ValueError("Enter a Scripture reference such as Isaiah 40:1–11.")
+            refs[key] = value
+    return refs
+
+
+def preview_choices(rite, day, options, handle):
+    from .esv_preview import appointment
+    from hashlib import sha256
+
+    try:
+        refs = appointed(rite, day, options, handle)
+    except ValueError:
+        return {}
+    return {
+        key: [dict(id=sha256(ref.encode()).hexdigest()[:16], long=ref, short=None)]
+        for key, field in (("lesson_1", "first"), ("lesson_2", "second"))
+        if not options.get("office." + field)
+        and (ref := refs.get(key))
+        and appointment(ref)
     }
 
 
@@ -67,13 +117,20 @@ def review_office(row):
         return source.get(field, {}) if field in row["fields"] else {}
 
     options = copied("service_option_values")
-    overrides = copied("lesson_overrides")
+    overrides = {
+        key: options.get("office." + name)
+        for key, name in (
+            ("psalm", "psalm_selection"),
+            ("lesson_1", "first"),
+            ("lesson_2", "second"),
+        )
+    }
     try:
         refs = readings(
             payload["rite"], row["day"], options, payload["observance_handle"]
         )
-    except ValueError as error:
-        row["errors"].append(str(error))
+    except ValueError:
+        row["errors"].append("Check the date and the readings in Office settings.")
         refs = {}
     labels = {
         "psalm": "Psalms",

@@ -1,6 +1,12 @@
 import json
+from .office_plan import OPTIONS
+from .office_prayers import OPTIONS as PRAYERS, prayer_choices
+from .office_canticles import OPTIONS as CANTICLES
 
 SERVICE_OPTION_DEFINITIONS = {
+    **OPTIONS,
+    **PRAYERS,
+    **CANTICLES,
     "law.form": {
         "label": "Summary of the Law form",
         "rites": {"Renewed Ancient Text", "Anglican Standard Text"},
@@ -460,8 +466,12 @@ def is_valid_service_option_value(rite, option_key, option_value):
     if definition.get("input_type") == "text":
         max_length = definition.get("max_length") or 200
         return isinstance(option_value, str) and len(option_value) <= max_length
-    valid_values = {choice["value"] for choice in definition.get("choices") or []}
-    return option_value in valid_values
+    choices = (
+        prayer_choices(rite, option_key)
+        if option_key in PRAYERS
+        else definition.get("choices") or []
+    )
+    return option_value in {choice["value"] for choice in choices}
 
 
 def get_service_option_definitions_for_rite(rite):
@@ -474,6 +484,10 @@ def get_service_option_definitions_for_rite(rite):
             "input_type": definition.get("input_type") or "select",
             "placeholder": definition.get("placeholder") or "",
             "max_length": definition.get("max_length") or 0,
-            "choices": list(definition.get("choices") or []),
+            "choices": (
+                prayer_choices(rite, key)
+                if key in PRAYERS
+                else list(definition.get("choices") or [])
+            ),
         }
     return output

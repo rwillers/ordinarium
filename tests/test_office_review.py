@@ -46,9 +46,12 @@ def test_principal_sunday_is_specific_to_morning_prayer(app):
         assert "John" in sunday["lesson_2"] or "Jn" in sunday["lesson_2"]
 
 
-def test_no_silent_fallback_for_unavailable_propers(app):
+def test_no_silent_fallback_for_unavailable_propers(app, monkeypatch):
+    monkeypatch.setattr(
+        "ordinarium.plan_lessons._resolve_lesson_references", lambda *_: {"psalm": None}
+    )
     with app.app_context(), pytest.raises(ValueError, match="unavailable"):
-        readings(MORNING, date(2027, 1, 5), {"office.holy_day": "yes"})
+        readings(MORNING, date(2027, 1, 6), {"office.holy_day": "yes"})
 
 
 def test_legacy_creation_and_rite_switch_cannot_bypass_gate(

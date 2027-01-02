@@ -51,6 +51,18 @@ def occurrences(service):
         user_id=owner,
     )
     saved, data = load_service_for_text(sid, owner)
+    from .offices import OFFICES
+
+    if service["rite"] in OFFICES:
+        from .office_rendering import resolve_items
+
+        rows = resolve_items(
+            rows,
+            dict(saved),
+            data.get("service_option_values") or {},
+            "share",
+            planning=True,
+        )
     rendered = (
         build_rendered_ordinaries(
             sid,
@@ -204,6 +216,10 @@ def _create(team, source, base, wording, fields=REUSABLE):
                 or observance.alternative_name
                 or None
             )
+        from .offices import OFFICES, office_title
+
+        if payload["rite"] in OFFICES and not base.get("title"):
+            payload["title"] = office_title(payload["rite"], observance)
     payload["planning_metadata"] = {"zone": team["zone"]}
     statements = [
         SQL(

@@ -96,9 +96,15 @@ def register_service_custom_routes(bp):
 
         order_tokens = parse_plan_tokens(service_data.get("text_order"))
         if not order_tokens:
-            text_rows = db.fetch_all(
-                "select id from texts where type=? and filter_type=? and filter_content=? order by default_order",
-                ("ordinarium", "rite", service_data["rite"]),
+            from .office_plan import ROLES, stock_rows
+
+            text_rows = (
+                stock_rows(service_data["rite"])
+                if service_data["rite"] in ROLES
+                else db.fetch_all(
+                    "select id from texts where type=? and filter_type=? and filter_content=? order by default_order",
+                    ("ordinarium", "rite", service_data["rite"]),
+                )
             )
             order_tokens = [f"text:{row['id']}" for row in text_rows]
             custom_rows = db.fetch_all(

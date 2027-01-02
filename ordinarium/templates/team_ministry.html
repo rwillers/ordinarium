@@ -3,7 +3,7 @@
 {% from '_ministry_recipients.html' import choose_recipient, recipient %}
 <link rel="stylesheet" href="{{ url_for('static',filename='styles/ministry.css') }}">
 <div class="ministry-panel" id="instructions" data-access="{{ stamp }}">
-<nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → {% if coordinator %}<a href="{{ url_for('main.team_plan',service_id=service_id) }}">{{ parish }}</a>{% else %}{{ parish }}{% endif %} → {{ ministries[ministry] }} view</nav>
+<nav aria-label="Breadcrumb"><a href="{{ url_for('main.services') }}">Services</a> → {% if coordinator %}<a href="{{ url_for('main.team_plan',service_id=service_id) }}">{{ parish }}</a>{% else %}{{ parish }}{% endif %} → {{ ministries_for(ministry_service.rite)[ministry] }} view</nav>
 <div class="ministry-copy">
 {% if viewing_approved %}
 <p><strong>Approved copy</strong>{% if copy_day %} · {{ copy_day|full_date }}{% endif %}</p>

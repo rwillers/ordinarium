@@ -21,7 +21,7 @@ from .db import get_database_gateway
 from .infrastructure import DatabaseStatement as SQL
 from .password_security import hash_password
 from .planning_time import read_metadata, validate_schedule
-from .document_editions import AUDIENCES
+from .document_editions import audiences_for
 from .publication_routes import links_for
 
 
@@ -189,7 +189,7 @@ def register_links(bp):
         owner, team = _manager(service_id)
         db = get_database_gateway()
         saved = db.fetch_one(
-            "select planning_metadata,title,service_date from services where id=? and user_id=?",
+            "select planning_metadata,title,service_date,rite from services where id=? and user_id=?",
             (service_id, owner),
         )
         if not saved:
@@ -257,7 +257,7 @@ def register_links(bp):
                 service_id=service_id,
                 links=rows,
                 team=team,
-                audiences=AUDIENCES,
+                audiences=audiences_for(saved["rite"]),
                 zone=zone,
                 service=saved,
                 error=error,

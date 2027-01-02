@@ -13,7 +13,7 @@ from .db import get_database_gateway
 from .planning_defaults import ACTIVE_OWNER, active_parish
 from .planning_time import read_metadata
 from .service_review import review_url
-from .document_editions import AUDIENCES, requested
+from .document_editions import audiences_for, requested
 from .editions import resolve_edition, owner_fixed_edition
 from .service_store import load_service_for_text
 from .text_export import format_document, render_text_export_html
@@ -293,7 +293,7 @@ def register_documents(bp):
                 stamp=stamp,
                 review=review,
                 edition=review,
-                audiences=AUDIENCES,
+                audiences=audiences_for(review["context"].get("rite")),
                 destination=dest,
                 preview=render_text_export_html(context),
             ),

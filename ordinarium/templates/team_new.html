@@ -8,7 +8,7 @@
 <label class="plan-field">Service title (optional)<input name="title" maxlength="120" value="{{ request.form.title }}"></label>
 <label class="plan-field">Date (optional)<input type="date" name="day" value="{{ request.form.day }}"></label>
 <label class="plan-field">Rite or parish template<select name="start" required>
-{% for rite in team_rites() %}<option value="rite:{{ rite }}" {% if request.form.get('start','rite:Renewed Ancient Text')=='rite:'~rite %}selected{% endif %}>{{ rite }}</option>{% endfor %}
+{% from '_rite_options.html' import rite_choices %}{{ rite_choices(team_rites(), request.form.get('start','rite:Renewed Ancient Text').removeprefix('rite:'), 'rite:') }}
 {% for item in library if item.kind=='template' %}<option value="template:{{ item.id }}" {% if request.form.start=="template:"~item.id %}selected{% endif %}>Parish · {{ item.name }} ({{ item.data.service.rite }})</option>{% endfor %}
 </select></label>
 {% if library|selectattr('kind','equalto','wording')|list %}

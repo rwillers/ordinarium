@@ -119,7 +119,9 @@ def register_esv(bp):
 
         if not current_app.config["ESV_PREVIEWS_ENABLED"]:
             return reply(404)
-        saved = load_service_payload(get_database_gateway(), service_id, plan_owner(service_id))
+        saved = load_service_payload(
+            get_database_gateway(), service_id, plan_owner(service_id)
+        )
         if not saved:
             return reply(404)
         args = request.form
@@ -127,7 +129,22 @@ def register_esv(bp):
             "portion"
         ] not in {"long", "short"}:
             return reply(400)
-        options = available_choices(saved["service_date"], saved["observance_handle"])
+        from .offices import OFFICES, preview_choices
+        from datetime import date
+
+        if saved["rite"] in OFFICES:
+            if not saved["service_date"]:
+                return reply(400)
+            options = preview_choices(
+                saved["rite"],
+                date.fromisoformat(saved["service_date"]),
+                saved.get("service_option_values") or {},
+                saved["observance_handle"],
+            )
+        else:
+            options = available_choices(
+                saved["service_date"], saved["observance_handle"]
+            )
         item = next(
             (
                 option

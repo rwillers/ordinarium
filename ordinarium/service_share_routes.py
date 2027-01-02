@@ -66,6 +66,31 @@ def register_service_share_routes(bp):
                 merged.pop(option_key, None)
             else:
                 merged[option_key] = option_value
+        from .offices import OFFICES, readings
+        from datetime import date
+
+        if rite in OFFICES and service.get("service_date"):
+            try:
+                readings(
+                    rite,
+                    date.fromisoformat(service["service_date"]),
+                    merged,
+                    service.get("observance_handle"),
+                )
+            except ValueError:
+                if len(patch_values) > 1:
+                    return None, "Check the selected psalms and Scripture references for this date."
+                if "office.psalm_selection" in patch_values:
+                    return (
+                        None,
+                        "Check the New Coverdale psalm and verse numbers. Separate psalms with semicolons.",
+                    )
+                if "office.first" in patch_values or "office.second" in patch_values:
+                    return None, "Enter a Scripture reference such as Isaiah 40:1–11."
+                return (
+                    None,
+                    "Check the date and the selected readings, or use the Daily Office readings.",
+                )
         return merged, None
 
     def _normalize_text_value(value):
@@ -396,6 +421,11 @@ def register_service_share_routes(bp):
                 return jsonify({"ok": False, "error": "Service not found."}), 404
             return render_error("Service not found.", 404)
 
+        if option_key.startswith("office."):
+            return (
+                jsonify(ok=False, error="Use Office settings to update this service."),
+                400,
+            )
         if not _available(
             service_data, option_key, option_value
         ) or not is_valid_service_option_value(
