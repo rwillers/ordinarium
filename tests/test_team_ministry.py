@@ -199,7 +199,8 @@ def test_membership_removal_ends_ministry_access(app, auth_client, user_factory)
     assert client.get(VIEW).status_code == 200
     with app.app_context():
         get_database_gateway().execute(
-            "delete from workspace_members where parish_id=? and user_id=?", (parish, person)
+            "delete from workspace_members where parish_id=? and user_id=?",
+            (parish, person),
         )
     assert client.get(VIEW).status_code == 404
 
@@ -212,5 +213,127 @@ def test_open_reader_detects_new_service_revision(app, auth_client, user_factory
     switch(client, person)
     stamp = re.search('data-access="([^"]+)"', client.get(VIEW).text)[1]
     with app.app_context():
-        get_database_gateway().execute("update services set revision=revision+1 where id=911")
+        get_database_gateway().execute(
+            "update services set revision=revision+1 where id=911"
+        )
     assert client.get(VIEW + "?access=" + stamp).status_code == 409
+
+
+def approve_reader(client):
+    from test_team_approval import PATH
+
+    page = client.get(PATH + "?audience=reader").text
+    data = dict(
+        action="submit",
+        audience="reader",
+        for_audience="reader",
+        section=re.findall('name="section" value="([^"]+)" checked', page),
+        stamp=re.search('name="stamp" value="([^"]+)"', page)[1],
+        accepted=re.findall('name="accepted" value="([^"]+)"', page),
+    )
+    sub = client.post(PATH, data=data)
+    assert sub.status_code == 302
+    assert (
+        client.post(
+            sub.location, data=dict(action="approve", self_approval="yes")
+        ).status_code
+        == 302
+    )
+
+
+def test_reader_defaults_to_approved_audience_only(app, auth_client, user_factory):
+    from test_team_approval import submit
+
+    client, owner = auth_client
+    shared(app, owner)
+    person = user_factory(email="reader@example.org")
+    key = assign(app, client, owner, person, "reader@example.org")
+    bulletin = submit(client)
+    assert (
+        client.post(
+            bulletin, data=dict(action="approve", self_approval="yes")
+        ).status_code
+        == 302
+    )
+    switch(client, person)
+    draft = client.get(VIEW).text
+    assert "Working draft" in draft and "Approved copy" not in draft
+    stamp = re.search('data-access="([^"]+)"', draft)[1]
+    switch(client, owner)
+    approve_reader(client)
+    switch(client, person)
+    assert client.get(VIEW + "?access=" + stamp).status_code == 409
+    approved = client.get(VIEW)
+    assert approved.cache_control.no_store and "Approved copy" in approved.text
+    stamp = re.search('data-access="([^"]+)"', approved.text)[1]
+    with app.app_context():
+        get_database_gateway().execute(
+            "update services set title='Unreviewed revision',service_date='2027-03-14', revision=revision+1 where id=911"
+        )
+    assert client.get(VIEW + "?access=" + stamp).status_code == 204
+    still_approved = client.get(VIEW).text
+    assert "Sunday, March 7, 2027" in still_approved
+    assert "Unreviewed revision" not in still_approved
+    draft = client.get(VIEW + "?copy=draft").text
+    assert "Working draft" in draft and "Unreviewed revision" in draft
+    assert "Sunday, March 14, 2027" in draft
+    stamp_draft = re.search('data-access="([^"]+)"', draft)[1]
+    assert client.get(VIEW + "?copy=draft&access=" + stamp_draft).status_code == 204
+    switch(client, owner)
+    approve_reader(client)
+    switch(client, person)
+    assert client.get(VIEW + "?access=" + stamp).status_code == 409
+    assert "Sunday, March 14, 2027" in client.get(VIEW).text
+    switch(client, owner)
+    assert (
+        client.post(ROOT, data=dict(action="remove", assignment=key)).status_code == 302
+    )
+    switch(client, person)
+    assert (
+        client.get(VIEW).status_code
+        == client.get(VIEW + "?copy=draft").status_code
+        == 404
+    )
+
+
+def test_duplicate_private_recipients(app, auth_client, user_factory):
+    from test_team_music import URL, music_form
+    from ordinarium.team_music import music_items
+
+    client, owner = auth_client
+    shared(app, owner)
+    first, second = "one@example.org", "two@example.org"
+    a, b = user_factory(first), user_factory(second)
+    for role in ("reader", "musician"):
+        assign(app, client, owner, a, first, role)
+        target = assign(app, client, owner, b, second, role)
+        if role == "reader":
+            page = client.get(VIEW).text
+            endpoint = VIEW
+            data = dict(action="add", section="text:75", body="Private sentinel")
+        else:
+            with app.app_context():
+                revision = get_database_gateway().fetch_one(
+                    "select revision from services where id=911"
+                )["revision"]
+            assert client.post(URL, data=music_form(revision)).status_code == 302
+            with app.app_context():
+                music = music_items(911)[0]
+            page = client.get("/service/911/team").text
+            endpoint = URL
+            data = dict(action="cue", music=music["id"], cue="Private sentinel")
+        choices = page.split('class="ministry-recipients">')[1].split("</fieldset>")[0]
+        assert first in choices and second in choices
+        assert choices.count('type="radio"') == 2 and "checked" not in choices
+        assert client.post(endpoint, data=data).status_code == 400
+        assert (
+            client.post(endpoint, data=dict(data, assignment=target)).status_code == 302
+        )
+        path = f"/ministry/911/{role}"
+        assert second in client.get(path).text.split("Private sentinel")[0]
+        switch(client, a)
+        other = client.get(path).text
+        assert "Private sentinel" not in other and second not in other
+        switch(client, b)
+        mine = client.get(path).text
+        assert "Private sentinel" in mine and first not in mine

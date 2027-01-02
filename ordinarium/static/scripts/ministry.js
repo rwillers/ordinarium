@@ -3,7 +3,9 @@
     const check = async () => {
         if (document.hidden) return
         try {
-            const result = await fetch('?access=' + encodeURIComponent(key), {cache:'no-store',redirect:'error'})
+            const query = new URLSearchParams({access:key})
+            if (new URLSearchParams(location.search).get('copy') === 'draft') query.set('copy','draft')
+            const result = await fetch('?' + query, {cache:'no-store',redirect:'error'})
             if (result.status === 204) return
             if (result.status === 409 && document.querySelector('#instructions textarea')?.value.trim()) {
                 if (!document.querySelector('[data-changed]')) {

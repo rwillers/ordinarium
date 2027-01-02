@@ -12,3 +12,11 @@
 .ministry-panel label:has(input[type=checkbox]) {display:flex; min-height:44px; gap:12px; align-items:center}
 @media print {.ministry-panel {display:none!important}}
 .ministry-panel nav a {color:var(--wine); text-decoration:underline}
+.ministry-panel {scroll-margin-top:90px}
+.ministry-copy {display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:0 12px; border-bottom:1px solid var(--rule); padding:8px 0; margin-bottom:14px}
+.ministry-copy p {margin:0}
+.ministry-copy a {display:inline-flex; align-items:center; min-height:44px; color:var(--wine); text-decoration:underline; font:1rem/1.5 var(--header-font-family,Arial,sans-serif)}
+.ministry-recipients {min-width:0; border:1px solid var(--rule); border-radius:6px; margin:12px 0; padding:4px 12px 8px; font:1rem/1.5 var(--header-font-family,Arial,sans-serif)}
+.ministry-recipients label {display:flex; gap:10px; cursor:pointer; align-items:center; min-height:44px}
+.ministry-panel .ministry-recipients input[type=radio] {width:18px; height:18px; min-height:0; flex:none; margin:0; accent-color:var(--wine)}
+.ministry-panel label:has(textarea) + button {margin-top:12px}

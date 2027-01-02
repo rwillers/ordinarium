@@ -1,0 +1,12 @@
+{% macro choose_recipient(people) %}
+<fieldset class="ministry-recipients">
+<legend>Choose a recipient</legend>
+{% for person in people %}
+<label><input type="radio" name="assignment" value="{{ person.id }}" required><span>{{ person.name }} · {{ person.position }}</span></label>
+{% endfor %}
+</fieldset>
+{% endmacro %}
+{% macro recipient(item, people) -%}
+{% set person = people|selectattr('id', 'equalto', item.assignment_id)|first -%}
+{{ person.name if person else item.recipient }}
+{%- endmacro %}

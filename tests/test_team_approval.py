@@ -19,6 +19,7 @@ def submission(client):
         for_audience="bulletin",
         section=re.findall('name="section" value="([^"]+)" checked', page),
         stamp=re.search('name="stamp" value="([^"]+)"', page)[1],
+        selection=re.search('name="selection" value="([^"]+)"', page)[1],
         accepted=re.findall('name="accepted" value="([^"]+)"', page),
     )
 
@@ -94,6 +95,11 @@ def test_solo(app, auth_client):
         publish(client, later, "advance", link=moving["id"], generation=0).status_code
         == 302
     )
+    old_copy = client.get(path).text
+    assert "Update continuing link" not in old_copy
+    assert f'href="{later}">newer copy' in old_copy
+    assert "Publish a fixed link" in old_copy
+    assert "The continuing link points to this copy" in client.get(later).text
     assert b"March 14, 2027" in client.get(moving_url).data
     assert b"March 14, 2027" not in client.get(fixed_url).data
     assert (
@@ -177,3 +183,64 @@ def test_submission_order_survives_reverse_import(app, auth_client):
         history = stages(dict(id=911, revision=1))
         assert second.endswith(history[0]["edition_id"])
         assert first.endswith(history[1]["edition_id"])
+
+
+def test_only_approver_cannot_submit_with_other_editors(app, auth_client, user_factory):
+    client, owner = auth_client
+    parish = shared(app, owner)
+    editor = user_factory("editor@example.org")
+    data = submission(client)
+    member(app, parish, editor)
+    page = client.get(PATH).text
+    assert "Submit for review" not in page
+    assert "Update preview" in page
+    assert f'href="/workspaces/{parish}/team"' in page
+    response = client.post(PATH, data=data)
+    assert response.status_code == 409
+    assert "only approver" in response.text
+    with app.app_context():
+        assert not get_database_gateway().fetch_one(
+            "select 1 from service_editions where service_id=911"
+        )
+    sign(client, editor)
+    path = submit(client)
+    sign(client, owner)
+    assert client.post(path, data=dict(action="approve")).status_code == 302
+
+
+def test_approval_recovery_after_team_changes(app, auth_client, user_factory):
+    client, owner = auth_client
+    parish = shared(app, owner)
+    path = submit(client)
+    editor = user_factory("editor@example.org")
+    member(app, parish, editor)
+    page = client.get(path).text
+    assert "grant another editor approval rights" in page
+    assert "Approve this copy" not in page
+    with app.app_context():
+        get_database_gateway().execute(
+            "update workspace_members set can_approve=1 where parish_id=? and user_id=?",
+            (parish, editor),
+        )
+    sign(client, editor)
+    assert client.post(path, data=dict(action="approve")).status_code == 302
+
+
+def test_refresh_changed_choices_and_stale_plan(app, auth_client):
+    client, owner = auth_client
+    shared(app, owner)
+    data = submission(client)
+    unchecked = data["section"].pop()
+    response = client.post(PATH, data=data)
+    assert response.status_code == 200
+    assert "Preview updated for your choices" in response.text
+    assert f'name="section" value="{unchecked}" checked' not in response.text
+    data = submission(client)
+    with app.app_context():
+        db = get_database_gateway()
+        assert not db.fetch_one("select 1 from service_approvals")
+        db.execute("update services set revision=revision+1 where id=911")
+    response = client.post(PATH, data=data)
+    assert response.status_code == 409
+    assert "The service changed" in response.text
+    assert "Update preview" in response.text

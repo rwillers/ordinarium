@@ -47,6 +47,8 @@ EXCLUDED_TABLES = {
     "parish_roster_delegates",
     "ministry_plans",
     "ministry_roster_links",
+    "service_music",
+    "rehearsal_cues",
 }
 EXCLUDED_OBJECT_PREFIXES = ("retire_parish_delegates_member", "retire_parish_delegates_owner", "retire_parish_assignments_member", "retire_parish_assignments_owner", "clear_service_reviewers", "clear_service_reviewers_notice", "clear_service_reviewers_role", "clear_service_reviewers_owner", "sync_id_sequence_", "service_history_limit")
 EXCLUDED_INDEXES = {

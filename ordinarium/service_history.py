@@ -41,11 +41,27 @@ FIELDS = (
 CUSTOM = ("id", "title", "text", "created_at", "stable_token")
 
 
+MUSIC = (
+    "id",
+    "occurrence_key",
+    "placement",
+    "title",
+    "number",
+    "tune",
+    "credit",
+    "bulletin",
+    "musician",
+    "created_at",
+)
+
+
 def _pairs(columns):
     return ", ".join(f"'{key}', {key}" for key in columns)
 
 
 SNAPSHOT = f"""json_object({_pairs(FIELDS)},
+    'music', (select json_group_array(json_object({_pairs(MUSIC)}))
+        from service_music where service_id=s.id and s.user_id<0),
     'wording', (select json_group_array(json_object(
         'text_id',text_id,'replacement_text',replacement_text,'base_text_hash',base_text_hash))
         from user_text_overrides where user_id=s.user_id and s.user_id<0),
@@ -281,6 +297,31 @@ def register_history_routes(bp):
                     ),
                 ]
             )
+            if owner < 0 and "music" in snapshot:
+                # Preserve private cues on retained pieces. Deleted assignments
+                # and private cues are intentionally never restored from history.
+                originals = " from service_history h,json_each(h.snapshot,'$.music') j where h.user_id=? and h.service_id=? and h.id=?"
+                params = (owner, service_id, row["id"])
+                fields = ", ".join(
+                    f"json_extract(j.value,'$.{name}')" for name in MUSIC
+                )
+                updates = ", ".join(f"{name}=excluded.{name}" for name in MUSIC[1:])
+                statements.extend(
+                    [
+                        SQL(
+                            "delete from service_music where service_id=? and id not in (select json_extract(j.value,'$.id')"
+                            + originals
+                            + ")",
+                            (service_id, *params),
+                        ),
+                        SQL(
+                            f"insert into service_music(service_id,{','.join(MUSIC)}) select h.service_id,{fields}"
+                            + originals
+                            + f" on conflict(id) do update set {updates} where service_music.service_id=excluded.service_id",
+                            params,
+                        ),
+                    ]
+                )
             if owner < 0 and "wording" in snapshot:
                 statements.extend(
                     [
