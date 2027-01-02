@@ -200,7 +200,9 @@ def register_service_share_routes(bp):
         service_data = load_service_payload(db, service_id, plan_owner(service_id))
         if not service_data:
             return jsonify(ok=False, error="Service not found."), 404
-        if lesson_key in locked(service_data["service_option_values"]):
+        if service_data["service_option_values"].get(
+            "special.rite"
+        ) == "vigil" or lesson_key in locked(service_data["service_option_values"]):
             return (
                 jsonify(
                     ok=False,

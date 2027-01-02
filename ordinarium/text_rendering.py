@@ -402,6 +402,12 @@ def build_rendered_ordinaries(
         from .special import TITLES
 
         title = TITLES[special]
+    if special == "vigil":
+        options = {
+            "dismissal.alleluia_mode": "on",
+            "fraction.alleluia_mode": "auto",
+            **options,
+        }
     use_remainder = is_1662 and options.get("order1662.ending") == "remainder"
     if use_remainder:
         # Select the remainder instead of the alternative from the other rite.
@@ -425,7 +431,7 @@ def build_rendered_ordinaries(
     if not ordinaries:
         return None
 
-    season = saved_service.get("season") or ""
+    season = "Easter" if special == "vigil" else saved_service.get("season") or ""
     cross_rite_swap_texts = _load_cross_rite_swap_texts(
         db, rite_name, overrides_by_text_id
     )
@@ -438,6 +444,13 @@ def build_rendered_ordinaries(
         option_variant_texts,
     )
     ordinaries = apply_service_option_overrides(ordinaries, options, season=season)
+    if special == "vigil":
+        from .special_vigil import adapt
+
+        for row in ordinaries:
+            role = role_for(row["token"])
+            if role in ("intercessions", "dismissal"):
+                row["text"] = adapt(role, row["text"], options)
     if is_1662:
         apply_order_text(ordinaries, options)
         if use_remainder and "text:1282" in disabled_tokens:
@@ -597,7 +610,9 @@ def build_rendered_ordinaries(
         "lesson_2": "lesson_2_reference",
         "gospel": "gospel_reference",
     }
-    if special in ("palm", "friday", "saturday"):
+    if special == "vigil":
+        lesson_overrides = {}
+    if special in ("palm", "friday", "saturday", "vigil"):
         from .passion import appointments
 
         fixed, cues = appointments(options, saved_service["service_date"])
@@ -644,6 +659,13 @@ def build_rendered_ordinaries(
     service_title = (
         (observance.name or observance.alternative_name) if observance else ""
     )
+    if special:
+        personal_title = saved_service.get("title")
+        service_title = (
+            personal_title
+            if personal_title and personal_title not in (title, service_title)
+            else ""
+        )
     service_date_display = ""
     if saved_service and saved_service.get("service_date"):
         try:
@@ -761,6 +783,17 @@ def build_rendered_ordinaries(
 
         choices = selections(lesson_overrides)
         for row in rendered:
+            if row["token"].startswith("special:vigil:lesson_"):
+                from .vigil_lessons import DATA
+
+                n = int(row["token"].split("_")[-1])
+                row["document_reading"] = dict(
+                    key=f"lesson_1:{n}",
+                    reference=DATA[n - 1][1],
+                    full=False,
+                    source=SOURCES.get(bible_translation, "selected translation"),
+                )
+                continue
             key = row.pop("document_key", None)
             if row["type"] == "reading":
                 key = row["token"].removeprefix("reading:")
@@ -783,7 +816,7 @@ def build_rendered_ordinaries(
     if include_metadata:
         return {
             "title": title,
-            "rite": rite_name,
+            "rite": "Book of Common Prayer 2019" if special else rite_name,
             "service_title": service_title,
             "service_date_display": service_date_display,
             "service_date": saved_service.get("service_date"),

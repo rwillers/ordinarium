@@ -39,7 +39,7 @@ def _date_change(service_id, saved, new_date, fold):
         schedule["fold"] = fold
     from .triduum import validate_time
 
-    validate_time(special_key(saved), schedule)
+    validate_time(special_key(saved), schedule, day)
     validate_schedule(day, schedule, can_choose_fold=fold is not None)
     if previous_fold == schedule.get("fold"):
         return []
@@ -281,6 +281,8 @@ def register_service_persist_routes(bp):
         else:
             payload["season"] = None
 
+        if special_key(payload) == "vigil":
+            payload["season"] = "Easter"
         update_service_columns(db, service_id, payload, extra)
         if is_autosave:
             return jsonify(

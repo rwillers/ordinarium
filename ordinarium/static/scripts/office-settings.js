@@ -27,10 +27,11 @@ window.addEventListener('pagehide', () => {
 	const dialog = document.querySelector('#office-settings')
 	const form = dialog.querySelector('form')
 	const error = form.querySelector('[role=alert]')
-	const fields = [...form.querySelectorAll('input[type=text], select')]
+	const fields = [...form.querySelectorAll('input[type=text], select, [data-lesson-order]')]
     const collects = [...form.querySelectorAll('[data-collects] input')]
     const replacements = [['night_psalms','psalm_selection'], ['night_reading','first']]
         .map(pair => pair.map(key => form.elements.namedItem('office.'+key))).filter(([select]) => select)
+	const vigil = dialog.dataset.liturgy === 'vigil' ? createVigilSettings(form) : null
 	let busy = false
 	let initial
 
@@ -72,6 +73,7 @@ window.addEventListener('pagehide', () => {
             field.closest('label').hidden = field.disabled = !visible
         }
         const rite = dialog.dataset.liturgy
+        if (vigil) return vigil.refresh(current, show)
         if (rite === 'maundy') {
             show('address', current['special.washing'] === 'yes')
             form.querySelector('[data-sentences]').hidden = current['special.sentences'] !== 'yes'
@@ -135,6 +137,7 @@ window.addEventListener('pagehide', () => {
                 if (input.value) select.value = 'custom'
             }
             for (const box of collects) box.checked = (serviceOptionValues[box.name] || []).includes(box.value)
+            vigil?.reset()
             initial = values()
 			refreshFields()
 			error.textContent = ''
@@ -159,7 +162,7 @@ window.addEventListener('pagehide', () => {
 
 	form.addEventListener('submit', async event => {
 		event.preventDefault()
-		if (busy) return
+		if (busy || (vigil && !vigil.valid())) return
 		const patch = {}
 		for (const [key, value] of changes()) {
 			if (Array.isArray(value)) {

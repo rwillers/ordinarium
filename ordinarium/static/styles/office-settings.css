@@ -115,3 +115,59 @@
     #page #linked-plans nav { flex-direction: column; align-items: flex-start; }
 }
 #office-settings .office-fields label:has([name="special.entrance"]) { grid-column: 1/-1; }
+
+#office-settings[data-liturgy=vigil] .office-fields { grid-template-columns: minmax(0, 1fr); }
+#page #office-settings .vigil-lessons {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    font: .95rem/1.45 var(--header-font-family);
+}
+#office-settings .vigil-lessons legend { padding: 0; color: var(--muted); }
+#page #office-settings :is([data-lesson-count], [data-more-lessons]) {
+    display: block;
+    padding-block: 14px 4px;
+    font: 600 1rem/1.4 var(--header-font-family);
+}
+#page #office-settings [data-more-lessons][hidden] { display: none; }
+#page #office-settings .vigil-lesson {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--rule);
+}
+#page #office-settings .vigil-title {
+    grid-column: 1;
+    flex-direction: row;
+    justify-content: start;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+}
+#page #office-settings .vigil-title input {
+    width: 18px;
+    min-height: 18px;
+    flex-shrink: 0;
+    margin: 0;
+    accent-color: var(--wine);
+}
+#page #office-settings .vigil-title small { display: block; }
+#page #office-settings .vigil-move { display: flex; gap: 5px; }
+#page #office-settings .vigil-move button { width: 44px; padding: 0; font-size: 1.3rem; }
+#page #office-settings .vigil-move button:disabled { opacity: .4; }
+#page #office-settings .vigil-response { grid-column: 1/-1; }
+#page #office-settings [data-available-lessons] :is(.vigil-response, .vigil-move) { display: none; }
+@media (min-width: 560px) {
+    #page #office-settings .vigil-response { flex-direction: row; align-items: center; padding-left: 28px; gap: 14px; }
+}
+@media (min-width: 560px) { #page #office-settings .vigil-response select { flex: 1 1 0; } }
+@media (min-width: 620px) {
+    #office-settings[data-liturgy=vigil] .office-fields:has([name="special.initiation"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+#office-settings .vigil-count { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+#page #office-settings .vigil-count [data-lesson-count] { padding: 0; }
+#page #office-settings [data-add-lesson] { flex-shrink: 0; }
+#page #office-settings [data-add-lesson][hidden] { display: none; }

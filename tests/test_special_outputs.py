@@ -14,6 +14,8 @@ import pytest
         ("maundy", "2027-03-25", "Stripping of the Altar"),
         ("friday", "2027-03-26", "The Solemn Collects"),
         ("saturday", "2027-03-27", "The Grace"),
+        ("vigil", "2027-03-27", "The Easter Acclamation"),
+        ("vigil", "2027-03-28", "The Easter Acclamation"),
     ],
 )
 def test_special_outputs(app, auth_client, service_factory, slug, day, marker):
@@ -34,6 +36,8 @@ def test_special_outputs(app, auth_client, service_factory, slug, day, marker):
         assert len({i["token"] for i in items}) == len(items)
         for audience in ("reader", "bulletin", "order", "musician", "celebrant"):
             edition = resolve_edition(835, owner, "word", audience=audience)
+            assert edition["context"]["rite"] == "Book of Common Prayer 2019"
+            assert edition["context"]["title"] != edition["context"]["service_title"]
             assert (
                 not edition["blocked"] and edition["context"]["ordinaries"]
             ), edition.get("review")
@@ -41,6 +45,10 @@ def test_special_outputs(app, auth_client, service_factory, slug, day, marker):
     for suffix in ("", "/view", "/export.docx", "/export.pdf"):
         response = client.get(path + suffix)
         assert response.status_code == 200, suffix
+        if suffix.endswith(".pdf"):
+            assert response.data.startswith(b"%PDF")
+        if suffix.endswith(".docx"):
+            assert response.data.startswith(b"PK")
     assert marker in client.get(path + "/view").text
     assert (
         client.post(

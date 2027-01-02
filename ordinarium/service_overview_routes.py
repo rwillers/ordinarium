@@ -16,6 +16,7 @@ from .planning_defaults import (
     template_settings,
 )
 from .planning_time import ScheduleError, validate_schedule
+from .special import TITLES
 from .special_dates import configure, selection, special_key
 from .db import get_database_gateway
 from .error_pages import render_error
@@ -159,7 +160,8 @@ def register_service_overview_routes(bp):
         owner = g.user["id"]
         params = (owner, template_id)
         template = db.fetch_one(
-            "select rite from service_templates where user_id=? and id=?", params
+            "select rite,configuration from service_templates where user_id=? and id=?",
+            params,
         )
         if not template:
             return render_error("Template not found.", 404)
@@ -168,6 +170,13 @@ def register_service_overview_routes(bp):
             db.execute("delete from service_templates where user_id=? and id=?", params)
         elif action in ("default", "clear"):
             statements = []
+            if action == "default" and special_key(
+                json.loads(template["configuration"])
+            ):
+                return render_error(
+                    "Use this template on its appointed date. Your usual Eucharist template stays the same.",
+                    400,
+                )
             if action == "default":
                 statements.append(
                     DatabaseStatement(
@@ -194,11 +203,11 @@ def register_service_overview_routes(bp):
         user_settings = resolve_user_settings(g.user, rite_options)
         today = date.today().isoformat()
         current_services = db.fetch_all(
-            "select id, title, season, service_date, rite, planning_metadata, observance_handle, updated_at from services where user_id=? and service_date is not null and service_date >= ? order by service_date asc, json_extract(planning_metadata,'$.time'), id",
+            "select id, title, season, service_date, rite, planning_metadata, observance_handle, updated_at, json_extract(service_option_values, '$.\"special.rite\"') as special from services where user_id=? and service_date is not null and service_date >= ? order by service_date asc, json_extract(planning_metadata,'$.time'), id",
             (g.user["id"], today),
         )
         past_services = db.fetch_all(
-            "select id, title, season, service_date, rite, planning_metadata, observance_handle from services where user_id=? and service_date is not null and service_date < ? order by service_date desc",
+            "select id, title, season, service_date, rite, planning_metadata, observance_handle, json_extract(service_option_values, '$.\"special.rite\"') as special from services where user_id=? and service_date is not null and service_date < ? order by service_date desc",
             (g.user["id"], today),
         )
         copy_services = db.fetch_all(
@@ -281,6 +290,7 @@ def register_service_overview_routes(bp):
         choices = template_choices(db, g.user["id"])
         for item in choices:
             item["special"] = special_key(json.loads(item["configuration"]))
+            item["rite_label"] = TITLES.get(item["special"], item["rite"])
         parish = active_parish(db, g.user["id"])
         return render_template(
             "services.html",

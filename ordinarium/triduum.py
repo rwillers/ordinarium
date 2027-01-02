@@ -9,10 +9,18 @@ RITES = ("maundy", "friday", "saturday", "vigil")
 LINK = ("Triduum services", {"no": "Keep separate", "yes": "Link this service"})
 
 
-def validate_time(slug, metadata):
+def validate_time(slug, metadata, day):
     clock = read_metadata(metadata).get("time")
     if not clock:
         return
+    if slug == "vigil":
+        civil = date.fromisoformat(day) if isinstance(day, str) else day
+        if (civil.weekday() == 5 and clock < "16:00") or (
+            civil.weekday() == 6 and clock >= "09:00"
+        ):
+            raise ScheduleError(
+                "Choose a time after sunset on Holy Saturday or before sunrise on Easter Day."
+            )
     if slug == "maundy" and clock < "16:00":
         raise ScheduleError("Choose an evening time for Maundy Thursday.")
 

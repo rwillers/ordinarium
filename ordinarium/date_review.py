@@ -75,6 +75,14 @@ def liturgy(row, catalogue, observance):
         if "service_option_values" in fields
         else {}
     )
+    if slug == "vigil":
+        from .vigil_lessons import DATA, selection
+
+        result = [(DATA[n - 1][0], DATA[n - 1][1], False) for n in selection(options)]
+        result.extend(
+            [("Epistle", "Romans 6:3–11", False), ("Gospel", "Matthew 28:1–10", False)]
+        )
+        return result
     order = options.get("special.order", "both")
     if slug in ("palm", "friday", "saturday"):
         from .passion import appointments

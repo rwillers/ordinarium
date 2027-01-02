@@ -485,6 +485,14 @@ def is_valid_service_option_value(rite, option_key, option_value):
         return all(
             isinstance(value, str) and value in valid_values for value in option_value
         )
+    if option_key == "special.lessons":
+        from .vigil_lessons import selection
+
+        try:
+            selection({option_key: option_value})
+        except ValueError:
+            return False
+        return True
     if definition.get("input_type") == "text":
         max_length = definition.get("max_length") or 200
         return isinstance(option_value, str) and len(option_value) <= max_length

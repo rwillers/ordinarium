@@ -395,7 +395,7 @@ def _apply_dismissal_form(text, service_option_values):
         return text
 
     pattern = re.compile(
-        r"(?s)(\*The Deacon, or the Priest, may dismiss the People with these words\*\n\n)"
+        r"(?s)(\*The (?:Deacon, or the Priest,|Officiant) may dismiss the People with these words\*\n\n)"
         r"(.+?)\n\n\*or this\*\n\n(.+?)\n\n\*or this\*\n\n(.+?)\n\n\*or this\*\n\n(.+?)"
         r"(\n\n\*From the Easter Vigil.*)"
     )

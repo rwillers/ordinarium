@@ -1,0 +1,32 @@
+<fieldset class="vigil-lessons">
+    <legend>Choose at least three lessons, including Exodus. Use the arrows to move a lesson with its response and collect.</legend>
+    <input type="hidden" name="special.lessons" data-lesson-order>
+    <div class="vigil-count">
+        <p role="status" data-lesson-count tabindex="-1"></p>
+        <button type="button" class="plan-submit" data-add-lesson>Add a lesson ↓</button>
+    </div>
+    <div data-selected-lessons></div>
+    <strong data-more-lessons>Other lessons</strong>
+    <div data-available-lessons>
+        {% for lesson in vigil_lessons %}
+        {% set key = 'special.response_' ~ lesson.number %}
+        <div class="vigil-lesson" data-number="{{ lesson.number }}">
+            <label class="vigil-title">
+                <input type="checkbox" {% if lesson.number == 5 %}disabled checked{% endif %}>
+                <span>{{ lesson.title }}<small>{{ lesson.reference }}{% if lesson.number == 5 %} · Required{% endif %}</small></span>
+            </label>
+            <div class="vigil-move">
+                <button type="button" class="plan-submit" data-move="-1" aria-label="Move {{ lesson.title }} up">↑</button>
+                <button type="button" class="plan-submit" data-move="1" aria-label="Move {{ lesson.title }} down">↓</button>
+            </div>
+            <label class="vigil-response">Response
+                <select name="{{ key }}" aria-label="Response to {{ lesson.title }}">
+                    {% for choice in service_option_definitions[key].choices %}
+                    <option value="{{ choice.value }}">{{ choice.label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+        </div>
+        {% endfor %}
+    </div>
+</fieldset>

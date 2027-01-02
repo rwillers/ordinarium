@@ -105,3 +105,18 @@ def test_annunciation_precedence(app):
         assert "Annunciation" in [
             o.handle for o in resolve_observance_options(date(2027, 4, 5))
         ]
+
+
+def test_daytime_and_vigil_labels(auth_client):
+    client, _ = auth_client
+    for slug, name in [
+        ("saturday", "Holy Saturday"),
+        ("vigil", "The Great Vigil of Easter"),
+    ]:
+        review = client.post(
+            "/services/review-dates",
+            data={"service_date": "2027-03-27", "rite": "special:" + slug},
+        )
+        assert review.status_code == 200
+        assert name in review.text
+        assert "Anglican Standard Text ·" not in review.text

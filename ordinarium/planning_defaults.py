@@ -206,7 +206,10 @@ def parish_snapshot(configuration, template_id):
     snapshot["service_option_values"] = {
         key: value
         for key, value in snapshot["service_option_values"].items()
-        if SERVICE_OPTION_DEFINITIONS.get(key, {}).get("input_type") != "text"
+        if (
+            key == "special.lessons"
+            or SERVICE_OPTION_DEFINITIONS.get(key, {}).get("input_type") != "text"
+        )
         and isinstance(value, (str, list))
         and (
             isinstance(value, str)
@@ -225,11 +228,25 @@ def parish_snapshot(configuration, template_id):
         ids[f"custom:{row['id']}"] = f"custom:{opaque}"
         row["id"] = opaque
         row.pop("origin", None)
+    # Keep only the active rite’s known anchors. Free-form tokens must not
+    # cross into a parish snapshot, even when their prefix looks valid.
+    from .special import module
+
+    options = snapshot["service_option_values"]
+    anchors = set()
+    if slug := options.get("special.rite"):
+        anchors = {
+            f"special:{slug}:{part[0]}"
+            for part in module(slug).sequence(options)
+            if isinstance(part, tuple)
+        }
     for key in ("order_tokens", "disabled_tokens"):
         snapshot[key] = [
             ids.get(t, t)
             for t in snapshot[key]
-            if t in ids or is_stock_token(t, snapshot["service"]["rite"])
+            if t in ids
+            or t in anchors
+            or is_stock_token(t, snapshot["service"]["rite"])
         ]
     snapshot["settings"] = {
         k: v for k, v in configuration.get("settings", {}).items() if k in FIELDS

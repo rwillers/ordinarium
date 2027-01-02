@@ -12,6 +12,7 @@ HANDLES = {
     "maundy": "MaundyThursday",
     "friday": "GoodFriday",
     "saturday": "HolySaturday",
+    "vigil": "EasterEve",
 }
 
 
@@ -40,9 +41,11 @@ def configure(payload, requested=None, source=None):
             )
         from .triduum import validate_time
 
-        validate_time(key, payload.get("planning_metadata"))
+        validate_time(key, payload.get("planning_metadata"), day)
         payload.setdefault("service_option_values", {})["special.rite"] = key
         payload.update(title=available[key], observance_handle=HANDLES[key])
+        if key == "vigil":
+            payload["season"] = "Easter"
     elif (
         day
         and payload.get("observance_handle") == "Annunciation"

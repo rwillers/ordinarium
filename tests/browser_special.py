@@ -254,3 +254,80 @@ def test_saturday_settings(planner, auth_client, service_factory):
     ).to_be_visible()
     trigger.click()
     expect(settings.locator('[name="special.homily"]')).to_have_value("yes")
+
+
+def test_vigil_settings(planner, auth_client, service_factory):
+    page = planner
+    trigger, settings = open_plan(
+        page,
+        auth_client[1],
+        service_factory,
+        "vigil",
+        "2027-03-27",
+        "The Great Vigil of Easter",
+        "Easter",
+    )
+
+    def field(name):
+        return settings.locator(f'[name="special.{name}"]')
+
+    def check(number):
+        return settings.locator(f'[data-number="{number}"] input')
+
+    def part(index):
+        settings.locator("summary").nth(index).click()
+
+    expect(page.locator(".extra-reading, [data-lesson-kind]")).to_have_count(0)
+    expect(field("studs")).to_be_hidden()
+    field("mark").select_option("yes")
+    expect(field("studs")).to_be_visible()
+    field("vigil_leader").select_option("authorized")
+    expect(settings.locator("[data-authorization]")).to_be_visible()
+    part(3)
+    expect(field("vigil_blessing")).to_be_hidden()
+    field("vigil_reserved").select_option("yes")
+    part(0)
+    field("vigil_leader").select_option("bishop")
+    capture(page, "vigil-light")
+    part(1)
+    expect(check(5)).to_be_disabled()
+    expect(field("lessons")).to_have_value("1,5,9")
+    expect(field("response_2")).to_be_hidden()
+    expect(field("alternate")).to_be_hidden()
+    capture(page, "vigil-lessons")
+    settings.locator("[data-add-lesson]").click()
+    expect(check(2)).to_be_focused()
+    check(9).uncheck()
+    settings.get_by_role("button", name="Save changes").click()
+    expect(settings.locator("[data-lesson-count]")).to_contain_text("at least three")
+    check(12).check()
+    field("alternate").select_option("yes")
+    field("response_1").select_option("2")
+    settings.locator('[data-number="5"] [data-move="-1"]').press("Enter")
+    expect(field("lessons")).to_have_value("5,1,12")
+    part(2)
+    field("initiation").select_option("combined")
+    field("initiation_position").select_option("sermon")
+    field("candidates").select_option("both")
+    expect(field("confirmation").locator('[value="none"]')).to_be_disabled()
+    field("reception").select_option("yes")
+    field("confirmation").select_option("none")
+    capture(page, "vigil-initiation")
+    save(page, settings)
+    rows = page.locator('[data-plan-token^="special:vigil:lesson_"]')
+    expect(rows).to_have_count(3)
+    expect(rows.first).to_contain_text("Exodus")
+    expect(
+        page.locator(
+            '[data-plan-token="special:vigil:vigil_gospel"] [data-reading-summary]'
+        )
+    ).to_be_visible()
+    trigger.click()
+    part(1)
+    expect(field("lessons")).to_have_value("5,1,12")
+    expect(field("response_1")).to_have_value("2")
+    part(2)
+    expect(field("initiation")).to_have_value("combined")
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Undo", exact=True).click()
+    expect(rows.first).to_contain_text("Genesis")
