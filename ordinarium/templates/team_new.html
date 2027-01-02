@@ -10,6 +10,7 @@
 {% include '_special_suggestions.html' %}
 <label class="plan-field">Rite or parish template<select name="start" required>
 {% from '_rite_options.html' import rite_choices %}{{ rite_choices(team_rites(), request.form.get('start','rite:Renewed Ancient Text').removeprefix('rite:'), 'rite:') }}
+{% include '_pastoral_choices.html' %}
 {% for item in library if item.kind=='template' %}<option value="template:{{ item.id }}" {% if request.form.start=="template:"~item.id %}selected{% endif %}>Parish · {{ item.name }} ({{ item.data.service.rite }})</option>{% endfor %}
 </select></label>
 {% if library|selectattr('kind','equalto','wording')|list %}

@@ -1,6 +1,7 @@
 """Translate the date picker into a persisted service and enforce its calendar."""
 
 from datetime import date
+from . import pastoral
 from .liturgical_observances import protected_annunciation
 from .offices import OFFICES
 from .planning_time import ScheduleError
@@ -34,6 +35,13 @@ def configure(payload, requested=None, source=None):
     key = requested or inherited or special_key(payload)
     day = payload.get("service_date")
     available = choices(day) if day else {}
+    if key in pastoral.TITLES and payload["rite"] == AST:
+        payload.setdefault("service_option_values", {})["special.rite"] = key
+        if not source and requested and {"friday", "saturday"}.intersection(available):
+            payload["service_option_values"]["special." + key + "_communion"] = "no"
+        pastoral.check_day((source or payload)["service_option_values"], day)
+        payload["title"] = pastoral.TITLES[key]
+        return
     if key:
         if payload["rite"] != AST or key not in available:
             raise ScheduleError(

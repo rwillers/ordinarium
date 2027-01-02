@@ -32,7 +32,7 @@ function suggestLiturgies(select, choices) {
             host.append(button)
         }
     }
-    if (selected.startsWith("special:")) {
+    if (selected.startsWith("special:") && !select.querySelector("[data-pastoral] option:checked")) {
         if (Object.hasOwn(choices, selected.slice(8))) select.value = selected
         else {
             select.value = select.dataset.previous

@@ -7,6 +7,9 @@
 {% from '_planning_zones.html' import zone_select %}
 {{ planning_nav('Multiple services', calendar=true) }}
 <h2>Plan a schedule</h2>
+{% if pastoral_services() %}
+<a id="pastoral-date" href="{{ url_for('main.services', add=1, date=day.isoformat()) }}">Plan a pastoral service for this date</a>
+{% endif %}
 {% if patterns %}
 <nav class="saved-schedules" aria-label="My schedules">
 <a href="{{ url_for('main.schedule') }}">New schedule</a>
@@ -101,8 +104,17 @@ function updateDays() {
 repeat.addEventListener('change',updateDays)
 days.addEventListener('change',updateDays)
 updateDays()
+const pastoralLink=document.getElementById('pastoral-date')
+const serviceDay=document.querySelector('[name=day]')
+serviceDay.addEventListener('change',()=>{
+ if (!pastoralLink) return
+ const url=new URL(pastoralLink.href)
+ url.searchParams.set('date',serviceDay.value)
+ pastoralLink.href=url.href
+})
 const span=document.querySelector('[name=span]')
 span.onchange=()=>{
+ if (pastoralLink) pastoralLink.hidden=span.value!=='day'
  const end=document.querySelector('[name=end]')
  end.required=span.value==='range'
  end.parentElement.hidden=!end.required

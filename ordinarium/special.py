@@ -1,12 +1,14 @@
 """BCP special liturgies. Only an explicit choice changes an existing AST plan."""
 
 from datetime import date
+from . import pastoral
 from importlib import import_module
 from .liturgical_dates import easter_date
 from .placements import RITES
 
 AST = "Anglican Standard Text"
 TITLES = {
+    **pastoral.TITLES,
     "ash": "Ash Wednesday",
     "palm": "Palm Sunday",
     "maundy": "Maundy Thursday",
@@ -47,6 +49,8 @@ def fields(options):
     from .triduum import LINK, RITES as triduum_rites
 
     options = module(slug).OPTIONS if slug else {}
+    if slug in pastoral.TITLES:
+        return {**options, **pastoral.fields(slug)}
     return {**options, "special.linked": LINK} if slug in triduum_rites else options
 
 
@@ -60,6 +64,8 @@ def validate(options):
             if allowed is not None and value not in allowed:
                 raise ValueError("Choose an available option.")
     if slug := options.get("special.rite"):
+        if slug in pastoral.TITLES:
+            pastoral.validate_names(options)
         module(slug).validate(options)
 
 
@@ -68,7 +74,10 @@ def compose(items, order, options):
     slug = options["special.rite"]
     stock = {RITES[AST].roles.get(i["token"]): i for i in items if i["type"] == "text"}
     rows = {}
-    for part in module(slug).sequence(options):
+    parts = module(slug).sequence(options)
+    if slug in pastoral.TITLES:
+        parts = pastoral.render(slug, options, parts)
+    for part in parts:
         if isinstance(part, str):
             row = dict(stock[part], disabled=False)
             label = {

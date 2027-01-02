@@ -1,4 +1,5 @@
 from .triduum import links
+from . import pastoral, special
 from .special import fields as special_fields
 from .reading_choices import available_choices, extra_readings, selections, LABELS
 from datetime import date
@@ -200,8 +201,16 @@ def build_plan_context(
             service_option_values, service_data["service_date"]
         )
         lesson_defaults.update(refs)
+    slug = service_option_values.get("special.rite")
+    pastoral_groups = []
+    if slug in pastoral.TITLES:
+        pastoral_groups = [
+            *special.module(slug).GROUPS,
+            ("Participants", list(pastoral.fields(slug))),
+        ]
     chosen = selections(lesson_overrides)
     return {
+        "pastoral_groups": pastoral_groups,
         "vigil_lessons": vigil_lessons,
         "office_groups": office_groups,
         "triduum_links": links(
