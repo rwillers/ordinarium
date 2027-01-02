@@ -15,6 +15,10 @@
 .workspace-team fieldset {border:none;padding:0;margin:12px 0}
 .workspace-team legend {font-weight:600}
 #page.workspace-team label.auth-toggle {display:flex;align-items:center;min-height:44px}
+#page.workspace-team .viewer-hint {display:none;margin:0;font-size:.94rem}
+#page.workspace-team article fieldset:disabled + .viewer-hint {margin-block:10px}
+#page.workspace-team fieldset:disabled {display:none}
+#page.workspace-team fieldset:disabled + .viewer-hint {display:block}
 .workspace-team form:not(:has(select option[value=editor]:checked)) fieldset {display:none}
 .workspace-team button {justify-self:start;min-height:44px}
 #workspaces {scroll-margin-top:6rem}
