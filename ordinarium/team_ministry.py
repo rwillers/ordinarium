@@ -1,12 +1,13 @@
 """Private, service-specific participation without granting workspace access."""
 
+from collections import defaultdict
 from uuid import uuid4
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .auth_session import login_required
 from .db import get_database_gateway
-from .editions import resolve_edition
+from .editions import owner_fixed_edition, resolve_edition
 from .team_services import occurrences, team_service
 from .workspace import access_for
 
@@ -44,12 +45,28 @@ def _my_assignments():
 
 
 def assignments(service_id):
-    return get_database_gateway().fetch_all(
-        """select a.*,coalesce(nullif(trim(coalesce(u.first_name,'')||' '||coalesce(u.last_name,'')),''),u.email) as name
+    """Disambiguate matching names only in coordinator-facing rosters."""
+    rows = get_database_gateway().fetch_all(
+        """select a.*,u.email,coalesce(nullif(trim(coalesce(u.first_name,'')||' '||coalesce(u.last_name,'')),''),u.email) as name
         from ministry_assignments a left join users u on u.id=a.user_id
         where a.service_id=? and u.deleted_at is null order by a.created_at,a.id""",
         (service_id,),
     )
+
+    names = defaultdict(set)
+    for row in rows:
+        if row["name"]:
+            row["name"] = " ".join(row["name"].split())
+            names[row["name"].casefold()].add(row["user_id"])
+    for row in rows:
+        address = row.pop("email")
+        if (
+            row["name"]
+            and len(names[row["name"].casefold()]) > 1
+            and row["name"] != address
+        ):
+            row["name"] = f"{row['name']} ({address})"
+    return rows
 
 
 def invite(service_id, ministry, position):
@@ -110,7 +127,7 @@ def _access(service_id, ministry):
 def _notes(service_id, ministry):
     actor = g.user["id"]
     return get_database_gateway().fetch_all(
-        """select n.id,n.body,n.occurrence_key,n.author_id,n.created_at,a.position,coalesce(nullif(trim(coalesce(u.first_name,'')||' '||coalesce(u.last_name,'')),''),u.email) as recipient
+        """select n.id,n.assignment_id,n.body,n.occurrence_key,n.author_id,n.created_at,a.position,coalesce(nullif(trim(coalesce(u.first_name,'')||' '||coalesce(u.last_name,'')),''),u.email) as recipient
         from ministry_notes n join ministry_assignments a on n.assignment_id=a.id join users u on u.id=a.user_id
         where a.service_id=? and a.ministry=? and a.status='accepted'
         and (n.author_id=? or a.user_id=?) order by n.created_at,n.id""",
@@ -231,6 +248,7 @@ def register_ministry(bp):
                     "main.ministry_view",
                     service_id=service_id,
                     ministry=ministry,
+                    copy="draft" if request.args.get("copy") == "draft" else None,
                     _anchor="instructions",
                 )
             )
@@ -240,26 +258,53 @@ def register_ministry(bp):
         from .team_music import my_cues
 
         cues = my_cues(service_id) if ministry == "musician" else []
-        stamp = digest([actor, coordinator, roles, notes, cues, service["revision"]])
+        audience = "celebrant" if ministry == "clergy" else ministry
+        approved = db.fetch_one(
+            """select edition_id, revision from service_approvals
+               where service_id=? and audience=? and approved_at is not null
+               order by submission_order desc limit 1""",
+            (service_id, audience),
+        )
+        viewing_approved = bool(approved and request.args.get("copy") != "draft")
+        titles = {s["key"]: s["title"] for s in sections if not s["disabled"]}
+        # A draft edit alone should not interrupt someone reading an approved copy.
+        stamp = digest(
+            [
+                actor,
+                coordinator,
+                roles,
+                notes,
+                cues,
+                approved,
+                None if viewing_approved else service["revision"],
+                titles if coordinator or cues or notes else None,
+            ]
+        )
         if request.args.get("access"):
             return (
                 "",
                 204 if request.args.get("access") == stamp else 409,
                 {"Cache-Control": "private, no-store"},
             )
-        audience = "celebrant" if ministry == "clergy" else ministry
-        edition = resolve_edition(
-            service_id, service["user_id"], destination="share", audience=audience
-        )
-        if not edition:
+        if viewing_approved:
+            edition = owner_fixed_edition(
+                service_id, service["user_id"], approved["edition_id"], "share"
+            )
+        else:
+            edition = resolve_edition(
+                service_id, service["user_id"], destination="share", audience=audience
+            )
+        if not edition or edition["audience"] != audience:
             abort(404)
-        titles = {s["key"]: s["title"] for s in sections if not s["disabled"]}
         return (
             render_template(
                 "team_ministry.html",
                 service_id=service_id,
                 parish=service["parish_name"],
                 ministry_service=service,
+                approved=approved,
+                viewing_approved=viewing_approved,
+                copy_day=edition["day"],
                 ministry=ministry,
                 coordinator=coordinator,
                 roles=roles,
@@ -267,7 +312,7 @@ def register_ministry(bp):
                 cues=cues,
                 titles=titles,
                 stamp=stamp,
-                **edition["context"]
+                **edition["context"],
             ),
             200,
             {

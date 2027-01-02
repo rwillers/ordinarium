@@ -22,6 +22,8 @@ Use a test parish and a second parish, with separate accounts for an owner, an e
 | [Participants](screenshots/ord5-participants.png) | Start with a local vacancy. On a permitted test connection, request and accept delegation, choose a service type and plan, check the roster and match an existing local assignment. Stop sharing and verify the match disappears. No invitation or schedule is written to Planning Center. |
 | [Music](screenshots/ord5-music.png) | Put a hymn after the first lesson. Choose which editions may include its details. Reorder the lesson, add a private rehearsal cue and compare the musician view with the fixed bulletin. Undoing a removal restores song details only. |
 
+[Private recipients and approved copies](screenshots/ord5-privacy-phone.png) · Assign two people with matching names and roles. Verify each note or cue requires a choice and reaches only its intended recipient. Approve a reader copy and edit the draft. Open the reader view, switch to the draft, then return to the unchanged approved copy.
+
 ## Deployment and verification notes
 
 Apply SQLite migrations 051–057 or D1 migrations 0014–0020 in sequence with the corresponding changes. Retain the existing data and a pre-deployment backup. The migrations are additive. For rollback, keep the tables and revert the application to a compatible release. An older release cannot manage workspace permissions. Review active public links separately if distribution needs to stop.
