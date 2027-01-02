@@ -1,5 +1,8 @@
+import json
+
 from .infrastructure import DatabaseStatement
-from .placements import PLACEMENTS, placement_options
+from .placements import PLACEMENTS, EXHORTATION, placement_options
+from .order_1662_rules import align_copy, remember
 from .planning_time import read_metadata
 from .plan_tokens import parse_json_object, parse_plan_tokens
 from .service_defaults import DEFAULT_RITE
@@ -144,6 +147,11 @@ def placement_visibility(order, disabled):
 def configuration_statements(
     db, user_id, source, target_id, payload, fields, new=False
 ):
+    before = parse_plan_tokens(payload.get("text_order"))
+    prior = remember(
+        parse_plan_tokens(payload.get("text_disabled")),
+        parse_json_object(payload.get("service_option_values")),
+    )
     statements = []
     id_map = {}
     if "custom" in fields:
@@ -208,6 +216,31 @@ def configuration_statements(
             parse_plan_tokens(payload["text_order"]),
             parse_json_object(payload.get("service_option_values")),
         )
+    after = parse_plan_tokens(payload.get("text_order"))
+    if "order" in fields and (EXHORTATION in before) != (EXHORTATION in after):
+        metadata = read_metadata(payload.get("planning_metadata"))
+        payload["text_disabled"], payload["service_option_values"] = align_copy(
+            before,
+            after,
+            parse_plan_tokens(payload["text_disabled"]),
+            payload["service_option_values"],
+            fields,
+            metadata.get("before1662"),
+        )
+        if not new:
+            # Preserve this destination's own pre-preset choices, never the source's.
+            statements.append(
+                DatabaseStatement(
+                    "update services set planning_metadata=json_patch(coalesce(planning_metadata,'{}'),?) where id=? and user_id=?",
+                    (
+                        json.dumps(
+                            {"before1662": prior if EXHORTATION in after else None}
+                        ),
+                        target_id,
+                        user_id,
+                    ),
+                )
+            )
     origins = custom_origins(source)
     remapped = {
         new_token: origins.get(old_token, old_token)

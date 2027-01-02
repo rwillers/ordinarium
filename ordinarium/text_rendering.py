@@ -4,6 +4,7 @@ from datetime import date, datetime
 
 from flask import current_app, render_template, request
 
+from .order1662_text import EXHORTATION_TOKEN, apply_order_text
 from .placements import placement_title, role_for, source_token, title_for_rite
 from .worship import prepare_reader
 from .reading_rendering import resolve_readings, with_reading_text, add_extra_readings
@@ -370,6 +371,12 @@ def build_rendered_ordinaries(
             overrides_by_text_id=overrides_by_text_id,
         )
     plan_items = _align_penitential_plan_items(plan_items)
+    is_1662 = rite_name == AST_RITE and EXHORTATION_TOKEN in order_tokens
+    options = saved_data.get("service_option_values") or {}
+    use_remainder = is_1662 and options.get("order1662.ending") == "remainder"
+    if use_remainder:
+        # Select the remainder instead of the alternative from the other rite.
+        options = {**options, "post_communion.form": "own_rite"}
     ordinaries = [
         {
             "token": item.get("token"),
@@ -384,6 +391,7 @@ def build_rendered_ordinaries(
         }
         for item in plan_items
         if not item.get("disabled")
+        or (use_remainder and item.get("token") == "text:1282")
     ]
     if not ordinaries:
         return None
@@ -396,13 +404,17 @@ def build_rendered_ordinaries(
     ordinaries = _apply_service_option_text_swaps(
         ordinaries,
         rite_name,
-        saved_data.get("service_option_values"),
+        options,
         cross_rite_swap_texts,
         option_variant_texts,
     )
-    ordinaries = apply_service_option_overrides(
-        ordinaries, saved_data.get("service_option_values"), season=season
-    )
+    ordinaries = apply_service_option_overrides(ordinaries, options, season=season)
+    if is_1662:
+        apply_order_text(ordinaries, options)
+        if use_remainder and "text:1282" in disabled_tokens:
+            ordinaries = [row for row in ordinaries if row["token"] != "text:1282"]
+            if not ordinaries:
+                return None
     ordinaries = apply_greeting_response_preference(
         ordinaries,
         resolve_greeting_response_form(

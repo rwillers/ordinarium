@@ -39,6 +39,9 @@ def register_service_share_routes(bp):
         return output
 
     def _available(service, key, value):
+        if key == "order1662.ending":
+            # This choice must be reviewed together with the split prayer.
+            return False
         return (
             key != "lords_prayer.opening_form"
             or value is None
@@ -50,6 +53,8 @@ def register_service_share_routes(bp):
         merged = dict(service.get("service_option_values") or {})
         for option_key, raw_value in patch_values.items():
             option_value = normalize_service_option_value(option_key, raw_value)
+            if option_key == "order1662.ending":
+                return None, "Use Reorder to review the Post Communion Prayer."
             if not _available(service, option_key, option_value):
                 return (
                     None,

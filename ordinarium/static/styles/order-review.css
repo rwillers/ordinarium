@@ -1,0 +1,85 @@
+#page #order-review {
+	border: 0;
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-modal);
+	background: var(--field);
+	color: var(--ink);
+	width: min(630px, 100% - 24px);
+	max-width: none;
+	max-height: calc(100dvh - 32px);
+	margin: auto;
+	padding: 0;
+	font: 1rem/1.5 var(--header-font-family);
+	overflow-wrap: anywhere;
+	--inset: clamp(16px, 4vw, 28px);
+}
+#page #order-review[open] { display: flex; flex-direction: column; }
+#page #order-review::backdrop { background: var(--overlay-background-color); }
+#page #order-review [hidden], #page #order-review :is(p, ul, div[role=alert]):empty { display: none; }
+#page #order-review :is(p, h3, h4, ol, ul, fieldset, legend) { margin: 0; padding: 0; }
+#page #order-review .order-heading {
+	padding: 20px var(--inset) 16px;
+	border-bottom: 1px solid var(--rule);
+}
+#page #order-review h3 { font: 650 1.65rem/1.15 var(--book); outline: none; }
+#page #order-review h4 { font: 650 1.25rem/1.25 var(--book); margin: 22px 0 8px; }
+#page #order-review .order-heading p, #page #order-review .order-actions span {
+	font: .94rem/1.4 var(--header-font-family);
+	color: var(--muted);
+}
+#page #order-review .order-heading p { margin-top: 4px; }
+#page #order-review .order-scroll { padding: 18px var(--inset); overflow-y: auto; overscroll-behavior: contain; }
+#page #order-review .order-scroll:focus-visible { outline-offset: -4px; }
+#page #order-review :is([data-order-error], [data-order-status]):not(:empty) {
+	border-left: 3px solid var(--wine);
+	padding-left: 12px;
+}
+#page #order-review :is([data-order-error], [data-order-status]):not(:empty):has(~ [data-order-content]:not([hidden])) { margin-bottom: 18px; }
+#page #order-review [data-order-error] p + p { margin-top: .5em; }
+#page #order-review fieldset { border: 0; min-width: 0; margin-bottom: 12px; }
+#page #order-review legend { font-weight: 600; margin-bottom: 4px; }
+#page #order-review label {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	min-height: 44px;
+	padding-block: 4px;
+	box-sizing: border-box;
+	cursor: pointer;
+}
+#page #order-review input { margin: 0; width: 18px; height: 18px; flex: none; accent-color: var(--wine); }
+#page #order-review [data-order-notes] { padding-left: 20px; }
+#page #order-review [data-order-notes] li + li { margin-top: 7px; }
+#page #order-review li { padding: 0; line-height: 1.45; }
+#page #order-review li::marker { color: var(--muted); }
+#page #order-review ol { padding-left: 28px; }
+#page #order-review [data-order-omitted] { list-style: none; }
+#page #order-review li > div {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 2px 10px;
+	border-top: 1px solid var(--rule);
+	padding-block: 9px;
+}
+#page #order-review li small { color: var(--wine); font-size: .925rem; }
+#page #order-review .order-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+	border-top: 1px solid var(--rule);
+	padding: 14px var(--inset);
+}
+#page #order-review .order-actions span { margin-right: auto; }
+#page #order-review .order-actions button { min-height: 44px; }
+@media (max-width: 520px) {
+	#page #order-review .order-actions span { flex-basis: 100%; }
+	#page #order-review .order-actions button { flex: auto; padding-inline: 8px; }
+}
+@media (max-height: 500px) {
+	#page #order-review :is(.order-heading, .order-actions) { padding-block: 8px; }
+	#page #order-review :is(.order-actions span, .order-heading p) { display: none; }
+}

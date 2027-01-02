@@ -3,7 +3,7 @@ from datetime import date
 
 from flask import flash, g, jsonify, redirect, render_template, request, url_for
 
-from .placements import placement_options, valid_placement_order
+from .placements import EXHORTATION, placement_options, valid_placement_order
 from .plan_tokens import parse_plan_tokens
 from .plan_access import plan_owner
 from .auth_session import login_required
@@ -119,6 +119,10 @@ def register_service_persist_routes(bp):
                 ),
             }
         )
+        if "ids" in request.form and (EXHORTATION in order_tokens) != (
+            EXHORTATION in parse_plan_tokens(existing_data["text_order"])
+        ):
+            raise ServiceConflict
         order_changed = "ids" in request.form or "disabled" in request.form
         if (
             order_changed or payload["rite"] != existing_data["rite"]

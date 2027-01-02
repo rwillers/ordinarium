@@ -264,6 +264,7 @@
 				<option value="">Choose</option>
 				<option value="default">Default order</option>
 				<option value="penitential">Penitential Order</option>
+				{% if service.rite == 'Anglican Standard Text' %}<option value="1662">1662 Order</option>{% endif %}
 			</select>
 		</label>
 	</div>
@@ -474,6 +475,7 @@
 		</div>
 	</div>
 
+	{% if service.rite == 'Anglican Standard Text' and not liturgy %}{% include '_order_review.html' %}{% endif %}
 	<script src="{{ url_for('static', filename='scripts/service_saves.js') }}"></script>
 		<script>
 			const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
@@ -590,6 +592,7 @@
 		const planSaveError = document.querySelector('#plan-save-error')
 		const planList = document.querySelector('.plan-list')
 		const planPresetSelect = document.querySelector('[data-plan-preset-select]')
+		const uses1662Order = () => Boolean(planList?.querySelector('[data-plan-token="text:1275:exhortation"]'))
 		let kyriePlanRow, trisagionPlanRow
 		const findPairedRows = () => {
 			kyriePlanRow = planList?.querySelector('.plan-row[data-ordinary-title="The Kyrie"]')
@@ -912,12 +915,16 @@
 		}
 
 		if (planPresetSelect) {
+			const orderReview = document.getElementById('order-review')
+			const reviewOrder = orderReview && createOrderReview(orderReview, planPresetSelect, planMetaForm.action, saver, csrfHeaders)
 			planPresetSelect.addEventListener('change', () => {
 				const preset = planPresetSelect.value || ''
 				if (!preset) {
 					return
 				}
-				if (confirmPlanPreset(preset)) {
+				if (reviewOrder && (preset === '1662' || uses1662Order())) {
+					reviewOrder(preset)
+				} else if (confirmPlanPreset(preset)) {
 					applyPlanPreset(preset)
 				}
 				planPresetSelect.value = ''
@@ -1908,13 +1915,19 @@
 
 			const getRowOptionGroups = (row) => {
 				const rowTitle = row?.getAttribute('data-ordinary-title') || ''
+				// In the 1662 order the memorial belongs to the alternative
+				// thanksgiving, not the prayer before distribution.
+				if (row?.dataset.serviceOptionKey === 'consecration.memorial_form') {
+					return [{ title: 'Memorial acclamation', keys: ['consecration.memorial_form'] }]
+				}
 				const configured = Array.isArray(serviceOptionGroupsByTitle[rowTitle])
 					? serviceOptionGroupsByTitle[rowTitle]
 					: []
 				const serviceGroups = configured
 					.map((group) => ({
 						...group,
-						keys: (group.keys || []).filter((key) => Boolean(serviceOptionMap?.[key])),
+						keys: (group.keys || []).filter(key => serviceOptionMap?.[key] &&
+							(key !== 'consecration.memorial_form' || !uses1662Order())),
 					}))
 					.filter((group) => group.keys.length > 0)
 				const primaryKey = row?.getAttribute('data-service-option-key') || ''
@@ -2283,7 +2296,12 @@
 				if (row.hasAttribute('data-penitential-hidden')) {
 					guide = planList.querySelector('[data-ordinary-title="The Kyrie"] [data-rubric-guide]')
 				}
-				if (guide) {
+				if (row.dataset.serviceOptionKey === 'consecration.memorial_form') {
+					const hint = document.createElement('p')
+					hint.className = 'rubric-guide'
+					hint.textContent = 'This service uses the rest of the Prayer of Consecration after Communion. Choose 1662 Order again in Plan to change the ending.'
+					serviceOptionSections.append(hint)
+				} else if (guide) {
 					const copy = guide.content.cloneNode(true)
 					if (row.classList.contains('extra-reading')) {
 						copy.querySelector('p').textContent = 'Select an additional passage or omit it. To add it back later, open Additional readings in Plan.'
@@ -2375,7 +2393,7 @@
 					? 'Penitential Acclamation (Kyrie / Trisagion)'
 					: row.dataset.serviceOptionKey === 'lords_prayer.opening_form'
 						? 'Opening Lord’s Prayer'
-						: rowTitle
+						: row.querySelector('[data-law-title]')?.textContent || rowTitle
 				if (serviceOptionTitle) {
 					serviceOptionTitle.textContent = row.dataset.lessonKind ? lessonLabels[row.dataset.lessonKind] || rowTitle : `Set options: ${modalTitle}`
 				}
@@ -2729,6 +2747,16 @@
 							if (rowOptionKey) {
 								const rowOptionValue = serviceOptionValues?.[rowOptionKey] || ''
 								activeServiceOptionRow.setAttribute('data-service-option-value', rowOptionValue)
+							}
+							const lawTitle = activeServiceOptionRow.querySelector('[data-law-title]')
+							if (lawTitle && uses1662Order()) {
+								const decalogue = serviceOptionValues['law.form'] === 'decalogue'
+								const title = decalogue ? 'The Decalogue' : 'The Summary of the Law'
+								lawTitle.textContent = title
+								const excerpt = activeServiceOptionRow.querySelector('.plan-item small')
+								if (excerpt) excerpt.textContent = decalogue ? 'Then follows the Decalogue (page 100).' : 'Then follows the Summary of the Law.'
+								activeServiceOptionRow.querySelector('[data-service-option-edit]').setAttribute('aria-label', 'Set options for ' + title)
+								activeServiceOptionRow.querySelector('[data-custom-add]')?.setAttribute('aria-label', 'Add custom element after ' + title)
 							}
 							updateServiceOptionIndicator(activeServiceOptionRow)
 						}

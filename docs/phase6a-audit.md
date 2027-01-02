@@ -1,6 +1,6 @@
 # Phase 6A · Source and architecture audit
 
-Reviewed [main at b98bc64](https://github.com/rwillers/ordinarium/tree/b98bc644874fb5094a0862b24b80553b32cc3ccd). Planning only. The seven Phase 6 directions stand with one amendment. In 6E, compare ProPresenter approaches before choosing one.
+Reviewed [main at b98bc64](https://github.com/rwillers/ordinarium/tree/b98bc644874fb5094a0862b24b80553b32cc3ccd). Initial audit and implementation record. The seven Phase 6 directions stand with one amendment. In 6E, compare ProPresenter approaches before choosing one.
 
 ## Source status
 
@@ -11,7 +11,7 @@ The project owner supplied the 2019 ACNA Book of Common Prayer as BCP-2019-MASTE
 - Pages 118–120 (128–130) distinguish the ordinary introduction, optional invitation, distribution and thanksgiving. Additional Directions do not specify a separate opening introduction. Confirm the editorial treatment of the lead-in before enabling the preset.
 - Page 112 (122) makes the Exhortation optional. Page 140 (150) identifies Advent I, Lent I and Trinity Sunday as traditional occasions. The 1662 list includes the Exhortation without brackets. Recommend including it in the preset with an explicit omission option, without imposing a new rule on the other orders. The full text is on pp. 147–148 (157–158).
 
-The copyright notice (PDF p. 4) credits ACNA for both the book and the New Coverdale Psalter. It encourages churches to incorporate selections in worship materials. It directs other permission requests to Anglican House Publishers, Rights and Permissions, at info@anglicanhousepublishers.org. Confirm the scope of hosted storage, search, editing, parish distribution, offline access and exports before adding a corpus, including any separate Psalter and third-party conditions. No blanket app license is inferred from noncommercial status. Keep the independent Scripture API restrictions in force. Check errata and document an independent liturgical proofread before release.
+The copyright notice (PDF p. 4) credits ACNA for both the book and the New Coverdale Psalter. It encourages churches to incorporate selections in worship materials. It directs other permission requests to Anglican House Publishers, Rights and Permissions, at info@anglicanhousepublishers.org. The project owner confirmed approval for noncommercial church liturgy planning. The source PDF stays outside the repository. Check any separate Psalter and third-party conditions before expanding the corpus. No blanket app license is inferred from noncommercial status. Keep the independent Scripture API restrictions in force. The liturgical checks below refer to the supplied fifth printing.
 
 ## AST mapping
 
@@ -64,4 +64,16 @@ Use a synthetic AST plan containing both prayer placements. No public preset is 
 
 In a synthetic plan, use the keyboard to open the earlier prayer’s options. By default it follows the later form. Set a different form, reload and check that the later prayer is unchanged. Test separate mobile choices, [Celebrate navigation](screenshots/ord6-navigation.png), [bulletin sections](screenshots/ord6-bulletin.png), private discussions and Planning Center previews. Compare against a single-prayer plan. Both worship headings remain canonical while navigation identifies the opening occurrence. A parish wording replacement must remain private by default.
 
-These are placement tests using existing catalog material. The synthetic order is not the 1662 liturgy. The source-dependent split, lead-in, Exhortation, rubric handling, preview and public preset remain in 6A.3.
+These are placement tests using existing catalog material. The synthetic order is not the 1662 liturgy. The complete preset follows in 6A.3.
+
+## 1662 Order verification
+
+In a dated Anglican Standard Text service, choose **Plan → Reorder → 1662 Order**. Review the [desktop](screenshots/1662-desktop.png) or [phone](screenshots/1662-phone.png) layout. Cancel leaves the plan unchanged. Apply saves a single revision. Undo restores the full previous plan. Switching to Default or Penitential manually restores the previous Law, Creed and omission settings for that plan where available.
+
+The 2019 BCP directions determine the order. This is a rearrangement of the current text. The opening prayer begins with the shared prayer rubric and omits the transitional introduction. The later prayer retains its introduction. The Exhortation starts included and may be unchecked. The Gloria starts omitted during Advent, Lent and Holy Week or if already omitted. Check fast days and local decisions in Plan. Reorder lets the planner choose the usual Post Communion Prayer or the remainder of the Prayer of Consecration. The memorial acclamation setting accompanies the remainder.
+
+An independent reviewer checked the 20 entries against printed pp. 142–143 and both endings against p. 116. The Exhortation matched pp. 147–148 after whitespace and formatting normalization. The four lesson rows and two Communion sections account for the difference between the 20 entries and 24 included rows in a full plan.
+
+For combined acceptance, verify both endings with a standard and an alternate prayer form. Check the handling of a local wording conflict. Try a custom section after the Peace, an omitted Exhortation and music on a section left out of the order. Verify named versions, a frozen approved copy, a bulletin and a Planning Center preview. Reopen an existing service in a second tab and save a change before applying the first tab’s preview. The stale preview must require a reload.
+
+Run the focused tests with pytest on tests/test_order_1662.py, tests/test_1662_text.py and tests/browser_1662.py. Repeat with ORDINARIUM_TEST_GATEWAY_BACKEND=gateway. The implementation uses existing JSON order, option and planning metadata fields. No migrations or database reset are required. Before rolling back to code without this preset, restore affected drafts to a supported order. Older readers cannot interpret the new placement.

@@ -3,6 +3,7 @@ from datetime import date
 
 from .db import get_database_gateway
 from .plan_customizations import load_custom_templates
+from .order1662_text import EXHORTATION_TOKEN, apply_order_text
 from .plan_items import build_plan_items
 from .plan_lessons import (
     _resolve_lesson_reference_alternates,
@@ -59,6 +60,11 @@ def build_plan_context(
         disabled_tokens,
         user_id=user_id,
     )
+    service_option_values = parse_json_object(
+        saved_plan["service_option_values"] if saved_plan else None
+    )
+    if effective_rite == "Anglican Standard Text" and EXHORTATION_TOKEN in order_tokens:
+        apply_order_text(ordinaries, service_option_values, planning=True)
     for item in ordinaries:
         item["guidance"] = rubric_guidance(item)
     observance_title = saved_plan["title"] if saved_plan and saved_plan["title"] else ""
@@ -92,9 +98,6 @@ def build_plan_context(
     )
     proper_overrides = parse_json_object(
         saved_plan["proper_overrides"] if saved_plan else None
-    )
-    service_option_values = parse_json_object(
-        saved_plan["service_option_values"] if saved_plan else None
     )
     service_data["service_option_values"] = service_option_values
     rubric_hints = resolve_service_rubric_hints(observance_handle)

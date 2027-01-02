@@ -117,6 +117,8 @@ def _render(side, overrides, other, context=None):
             key = ("ordinary", role if token == source else token)
             title = placement_title(token, title)
             active = by_token.get(token)
+            if active and role == "law":
+                title = active["title"]
             text = (
                 html.unescape(re.sub(r"<[^>]+>", "", active["text"])) if active else ""
             )
