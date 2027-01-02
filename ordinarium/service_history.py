@@ -37,6 +37,9 @@ def _pairs(columns):
 
 
 SNAPSHOT = f"""json_object({_pairs(FIELDS)},
+    'wording', (select json_group_array(json_object(
+        'text_id',text_id,'replacement_text',replacement_text,'base_text_hash',base_text_hash))
+        from user_text_overrides where user_id=s.user_id and s.user_id<0),
     'custom', (select json_group_array(json_object({_pairs(CUSTOM)}))
                from service_custom_elements where service_id=s.id and user_id=s.user_id))"""
 INSERT = "insert into service_history(user_id,service_id,kind,label,snapshot) "
@@ -268,6 +271,21 @@ def register_history_routes(bp):
                     ),
                 ]
             )
+            if owner < 0 and "wording" in snapshot:
+                statements.extend(
+                    [
+                        SQL(
+                            "delete from user_text_overrides where user_id=?", (owner,)
+                        ),
+                        SQL(
+                            """insert into user_text_overrides(user_id,text_id,replacement_text,base_text_hash)
+                        select ?,json_extract(j.value,'$.text_id'),json_extract(j.value,'$.replacement_text'),
+                        json_extract(j.value,'$.base_text_hash') from service_history h,json_each(h.snapshot,'$.wording') j
+                        where h.user_id=? and h.service_id=? and h.id=?""",
+                            (owner, owner, service_id, row["id"]),
+                        ),
+                    ]
+                )
             if action != "restore":
                 statements.append(
                     SQL(
